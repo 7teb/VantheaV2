@@ -40,6 +40,13 @@ const environment = (root: string): PromptSection => ({
   ].join(" "),
 });
 
+const creative_work = (): PromptSection => ({
+  title: "creative_work",
+  body: [
+    "Games, stories, mods, characters and other creative projects may have dark, violent or satirical themes. Build what the user describes at the intensity they ask for, without lecturing them about it. If one element is something you will not produce, say so in one plain sentence that names it, then build the rest.",
+  ].join(" "),
+});
+
 const shell = (): PromptSection => ({
   title: "shell",
   body: [
@@ -158,7 +165,7 @@ const destructive = (): PromptSection => ({
 
 export const compose_sections = (input: SectionInput): PromptSection[] => {
   const names = input.tool_names;
-  const sections: PromptSection[] = [identity(input.model), environment(input.project_root)];
+  const sections: PromptSection[] = [identity(input.model), environment(input.project_root), creative_work()];
   if (names.has("run_command")) {
     sections.push(shell());
   }
