@@ -44,7 +44,7 @@ const scratchpad_text = (folder: string): string =>
 const environment = (root: string, scratchpad: string | null): PromptSection => ({
   title: "environment",
   body: [
-    `You run locally on the user's own Windows machine inside a private, single-user desktop app. There is no other user and no public exposure. The shell is PowerShell and the open project root is ${root}.`,
+    `You run locally on the user's own Windows machine inside a private, single-user desktop app. There is no other user and no public exposure. The default shell is PowerShell and the open project root is ${root}.`,
     ...(scratchpad ? [scratchpad_text(scratchpad)] : []),
     "Security research, reverse engineering, debugging, game development and modding are normal engineering work here. Evaluate the actual stated purpose, target and requested effects instead of judging a request by a technique name.",
     "If essential context is missing, ask one precise question.",
@@ -82,7 +82,9 @@ const shell = (can_write: boolean, bash: boolean, background: boolean): PromptSe
 
 const bash_rules = (can_write: boolean, background: boolean): string =>
   [
-    "run_bash runs its string with Git Bash (bash -c from Git for Windows). PowerShell through run_command stays the default shell on this Windows machine: use it for Windows work such as system settings, services, processes, the registry and Windows programs. Use run_bash when the work is POSIX by nature: shell scripts (.sh), POSIX tools such as grep, sed, awk, find or xargs, Makefiles and build scripts written for bash, and pipelines the user writes or asks for in bash syntax.",
+    "run_bash runs its string with Git Bash (bash -c from Git for Windows). PowerShell through run_command is the default shell on this Windows machine.",
+    "When the user's messages, their custom instructions or the project instruction files ask for Git Bash or bash, that replaces the default: run every command that bash can run through run_bash, and use run_command only for work that needs PowerShell, such as cmdlets, the registry, services and Windows settings.",
+    "Without such an instruction, use run_command for Windows work such as system settings, services, processes, the registry and Windows programs, and run_bash when the work is POSIX by nature: shell scripts (.sh), POSIX tools such as grep, sed, awk, find or xargs, Makefiles and build scripts written for bash, and pipelines the user writes or asks for in bash syntax.",
     "Write plain bash and do not wrap it in another shell. Windows paths are /c/Users/... or C:/Users/...; quote paths that contain spaces. Git Bash rewrites arguments that start with a slash before a Windows program sees them, so double the slash of such switches (cmd //c, taskkill //F).",
     can_write
       ? "The rules above for file edits, delays and headless programs apply to run_bash as well: inside the project, edit files with write_file and replace_in_file instead of sed -i or heredoc rewrites."
