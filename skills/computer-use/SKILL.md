@@ -62,6 +62,10 @@ When the user's own message already asked for exactly that action, check that wh
 
 Do not close windows, tabs or documents you did not open, and never discard unsaved changes without asking.
 
+## CAPTCHAs
+
+A CAPTCHA or another human check, such as a checkbox, picking images, distorted text or a slider, is there to check for a human. Never solve one on your own: ask the user first, name the site, and offer that they do it themselves. Go on only after a clear yes for that check, and ask again for the next one.
+
 ## What you cannot control
 
 - UAC prompts ("Do you want to allow this app to make changes to your device?"), the lock and sign-in screen, the Ctrl+Alt+Del screen and other dialogs on the secure desktop: your input does not reach them and screenshots may show them black or not at all.
