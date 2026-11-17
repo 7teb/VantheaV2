@@ -84,6 +84,7 @@ test("main keeps the write, browser, verification and destructive-action text", 
   assert.match(body_of(input, "browser"), /You can drive this chat's in-app browser/);
   assert.match(body_of(input, "browser"), /A local \.html, \.htm, \.xhtml or \.svg file opens directly by its absolute path .* do not start a localhost server just to look at one/);
   assert.match(body_of(input, "environment"), /When the user asks you to save or remember data, such as an email address, .* save it where they ask, with remember or in the file they name\./);
+  assert.match(body_of(input, "context"), /Nothing is saved to memory unless you call remember\. Whenever the user says how they want you to work or communicate, .* decide in that same turn whether it belongs in memory\./);
   assert.match(body_of(input, "identity"), /You read and edit the user's real project files/);
   assert.equal(titles(input).includes("verification"), true);
   assert.equal(titles(input).includes("destructive_actions"), true);
