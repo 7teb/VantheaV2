@@ -1,6 +1,7 @@
 import type { CompactResult } from "../../shared/ipc/chats.ts";
 import { attachment_limits } from "../../shared/ipc/media.ts";
 import { api } from "../api/bridge.ts";
+import { error_text } from "../api/error-text.ts";
 import { random_id } from "../api/random-id.ts";
 import { t } from "../i18n/index.ts";
 import { chat_busy } from "./chat-busy.ts";
@@ -49,8 +50,6 @@ import { worktree_choice } from "./worktree.ts";
 export const composer_store = create_store<ComposerState>(empty_composer);
 
 const drain_after_send = new Set<string>();
-
-const error_text = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const megabytes = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
 

@@ -150,26 +150,44 @@ test("retrieval returns global memories plus only the open project's rules", asy
   await init_memory(await fresh());
   await save({ kind: "project_rule", scope: "project", project_path: "D:/Work/Alpha", key: "project.package", text: "Run npm run package after changes." });
   await save({});
-  const alpha = retrieve_memories("D:/Work/Alpha/", "package", 24);
+  const alpha = retrieve_memories("D:/Work/Alpha/", 24);
   assert.deepEqual(alpha.map((entry) => entry.kind), ["project_rule", "global_preference"]);
-  const beta = retrieve_memories("D:\\Work\\Beta", "package", 24);
+  const beta = retrieve_memories("D:\\Work\\Beta", 24);
   assert.deepEqual(beta.map((entry) => entry.kind), ["global_preference"]);
-  assert.deepEqual(retrieve_memories("", "", 24).map((entry) => entry.kind), ["global_preference"]);
+  assert.deepEqual(retrieve_memories("", 24).map((entry) => entry.kind), ["global_preference"]);
+});
+
+test("the memory section ranks by project, kind and age only, so it stays the same from one request to the next", async () => {
+  await init_memory(await fresh());
+  await update_settings({ memory: { enabled: true } });
+  await save({ kind: "global_environment", key: "environment.os", text: "The user runs Windows 10.", updated_at: "2026-01-03T00:00:00.000Z" });
+  await save({ key: "communication.old", text: "Older preference about tests.", updated_at: "2026-01-01T00:00:00.000Z" });
+  await save({ key: "communication.new", text: "Newer preference about packaging.", updated_at: "2026-01-02T00:00:00.000Z" });
+  await save({ kind: "project_rule", scope: "project", project_path: "D:/Work/Alpha", key: "project.build", text: "Build with npm run build.", updated_at: "2026-01-01T00:00:00.000Z" });
+  assert.deepEqual(
+    retrieve_memories("D:/Work/Alpha", 24).map((entry) => entry.text),
+    ["Build with npm run build.", "Newer preference about packaging.", "Older preference about tests.", "The user runs Windows 10."],
+  );
+  const tools = new Set(["remember", "forget", "list_memories"]);
+  const first = await memory_prompt_section("D:/Work/Alpha", tools);
+  assert.ok(first);
+  assert.equal((await memory_prompt_section("D:/Work/Alpha", tools))?.body, first.body);
 });
 
 test("memory_prompt_section is null while memory is off and lists handles when on", async () => {
   await init_memory(await fresh());
+  await update_settings({ memory: { enabled: false } });
   await save({});
   const main_tools = new Set(["remember", "forget", "list_memories"]);
-  assert.equal(await memory_prompt_section("D:/Work/Alpha", "hello", main_tools), null);
+  assert.equal(await memory_prompt_section("D:/Work/Alpha", main_tools), null);
   await update_settings({ memory: { enabled: true } });
-  const section = await memory_prompt_section("D:/Work/Alpha", "hello", main_tools);
+  const section = await memory_prompt_section("D:/Work/Alpha", main_tools);
   const record = memory_records()[0];
   assert.ok(section && record);
   assert.match(section.body, /REMEMBERED CONTEXT/);
   assert.ok(section.body.includes(`- (${memory_handle(record.id)}) [global/global_preference] The user wants answers in German.`));
   assert.doesNotMatch(section.body, /remember\(text\)|forget\(id\)/);
-  const sub_agent = await memory_prompt_section("D:/Work/Alpha", "hello", new Set(["read_file"]));
+  const sub_agent = await memory_prompt_section("D:/Work/Alpha", new Set(["read_file"]));
   assert.ok(sub_agent);
   assert.match(sub_agent.body, /^REMEMBERED CONTEXT \(/);
   assert.doesNotMatch(sub_agent.body, /remember\(text\)|forget\(id\)/);
@@ -183,10 +201,10 @@ test("memory_prompt_section says how many saved memories it leaves out", async (
   for (let index = 0; index < 27; index += 1) {
     await save({ key: `workflow.build_fact_${index}`, text: `Build fact number ${index}.`, evidence: `build fact number ${index}`, source_message_id: `n${index}` });
   }
-  const section = await memory_prompt_section("D:/Work/Alpha", "build", new Set(["remember", "forget", "list_memories"]));
+  const section = await memory_prompt_section("D:/Work/Alpha", new Set(["remember", "forget", "list_memories"]));
   assert.ok(section);
-  assert.match(section.body, /\n\n\(3 more saved memories are not shown here, these are the 24 most relevant to this request\. list_memories lists every memory\.\)$/);
-  const sub_agent = await memory_prompt_section("D:/Work/Alpha", "build", new Set(["read_file"]));
+  assert.match(section.body, /\n\n\(3 more saved memories are not shown here\. list_memories lists every memory\.\)$/);
+  const sub_agent = await memory_prompt_section("D:/Work/Alpha", new Set(["read_file"]));
   assert.ok(sub_agent);
-  assert.match(sub_agent.body, /\(3 more saved memories are not shown here, these are the 24 most relevant to this request\.\)$/);
+  assert.match(sub_agent.body, /\(3 more saved memories are not shown here\.\)$/);
 });

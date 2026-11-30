@@ -36,7 +36,7 @@ test("a completion with a schema sends text.format and drops every OpenRouter fi
   assert.deepEqual(result, {
     text: '{"ok":true}',
     usage: { prompt_tokens: 120, completion_tokens: 30, reasoning_tokens: 12, cached_tokens: 64, cache_write_tokens: 8 },
-    meta: { id: "resp_1", finish_reason: "stop", cached_tokens: 64, cache_write_tokens: 8, cost: null },
+    meta: { finish_reason: "stop", cached_tokens: 64, cache_write_tokens: 8, cost: null },
   });
   assert.equal(fake.sent[0]?.url, plan_responses_url);
   assert.equal(fake.sent[0]?.headers["session-id"], "vx-review:chat-1");
@@ -58,16 +58,14 @@ test("a completion with a schema sends text.format and drops every OpenRouter fi
   }
 });
 
-test("json mode sends json_object and a plain completion sends no text field", async () => {
+test("a plain completion sends no text field", async () => {
   const fake = fake_fetch([{ frames: answer_frames("{}") }]);
   const { source } = fake_source();
   await with_source(source, async () => {
-    await complete_plan({ model_id: "openai/gpt-6-luna", messages: [{ role: "user", content: "json please" }], json: true }, undefined, fake.transport);
     await complete_plan({ model_id: flex_id("openai/gpt-6-luna"), messages: [{ role: "user", content: "title" }] }, undefined, fake.transport);
   });
-  assert.deepEqual(fake.sent[0]?.body.text, { format: { type: "json_object" } });
-  assert.deepEqual(Object.keys(fake.sent[1]?.body ?? {}), ["model", "input", "store", "stream"]);
-  assert.equal(fake.sent[1]?.body.model, "gpt-6-luna");
+  assert.deepEqual(Object.keys(fake.sent[0]?.body ?? {}), ["model", "input", "store", "stream"]);
+  assert.equal(fake.sent[0]?.body.model, "gpt-6-luna");
 });
 
 test("a non-OpenAI model id is refused before any request", async () => {

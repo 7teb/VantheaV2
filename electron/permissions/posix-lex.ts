@@ -256,8 +256,6 @@ export const body_end = (source: string, from: number, tag: string, dashed: bool
   return { body: lines.join("\n"), next: source.length };
 };
 
-export const feeds_shell = /(?:^|[\s;&|(])(?:[^\s;&|]*\/)?(?:bash|sh|dash|eval)(?=\s|$)/i;
-
 export const token_boundary = (char: string | undefined): boolean => char === undefined || /[\s;|&()]/.test(char);
 
 export type CaseGroup = { branches: { start: number; end: number }[]; expansions: string[]; expressions: { text: string; start: number }[] };

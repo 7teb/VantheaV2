@@ -4,7 +4,7 @@ import { event_names } from "../../shared/api/routes.ts";
 import type { EventPayload } from "../../shared/ipc/index.ts";
 import { api_client } from "../ipc/clients.ts";
 import type { EventTap } from "../ipc/handle.ts";
-import { backlog_limit, create_ring, ping_interval_ms, resume_point, ring_limit } from "../remote/ring.ts";
+import { backlog_limit, create_ring, last_event_id, ping_interval_ms, resume_point, ring_limit } from "../remote/ring.ts";
 
 type MappedName = keyof typeof event_names;
 
@@ -78,11 +78,6 @@ const forward: EventTap = (target, name, payload) => {
 
 export const publish = (type: Settled["type"], data: Settled["data"], session_id: string): void => {
   push(type, data, session_id);
-};
-
-const last_event_id = (request: IncomingMessage, url: URL) => {
-  const header = request.headers["last-event-id"];
-  return (Array.isArray(header) ? header[0] : header) || url.searchParams.get("last") || "";
 };
 
 export const open_stream = (request: IncomingMessage, response: ServerResponse, url: URL): void => {

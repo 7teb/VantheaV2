@@ -10,6 +10,12 @@
     box-shadow: inset 2px 0 0 var(--rail);
   }
 
+  .message-kind {
+    margin-bottom: 2px;
+    font-size: var(--font-size-caption);
+    color: var(--text-tertiary);
+  }
+
   .markdown.agent-note-markdown {
     --md-size: var(--font-size-ui);
     color: var(--text-secondary);

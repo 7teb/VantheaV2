@@ -1,4 +1,5 @@
 import { input_values, type InputRef } from "./build-inputs.ts";
+import { single } from "./command-values.ts";
 import { against_location, concat, resolved, unresolved, type Step, type StepWord, type Value } from "./command-walk.ts";
 import { powershell_entry } from "./powershell-arguments.ts";
 import { launch_gap } from "./launch-targets.ts";
@@ -46,8 +47,6 @@ export type StepRefs = {
 type Arg = { written: string; value: Value; parts: Value[]; quoted: boolean };
 
 type Launcher = { step: Step; refs: StepRefs; how: string; bases: Value[]; child: Value; search: Step["search"]; same_process: boolean };
-
-const single = (value: Value | undefined): string | null => (value && "values" in value && value.values.length === 1 && !value.list ? (value.values[0] ?? null) : null);
 
 const flag_of = (arg: Arg | undefined): string => (single(arg?.value) ?? "").toLowerCase();
 

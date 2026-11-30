@@ -5,10 +5,9 @@ import type { ReviewActor } from "../../shared/review.ts";
 import { command_tools, shell_run_tools, type ShellKind } from "../../shared/shell.ts";
 import { get_chat, update_message } from "../chats/store.ts";
 import { error_text } from "../storage/coerce.ts";
+import { clip, normalize } from "./text-format.ts";
 
 const max_subject_chars = 2000;
-
-const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max)}…`);
 
 const request_subject = (request: ApprovalRequest): { tool: string; subject: string; cwd: string; reason: string } => {
   switch (request.kind) {
@@ -150,8 +149,6 @@ export const mirror_decision = (chat_id: string, message_id: string, call_id: st
     ...step,
     decisions: [...(step.decisions ?? []).filter((item) => item.id !== decision.id), decision],
   }));
-
-const normalize = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
 
 export const same_subject = (a: string, b: string): boolean => normalize(a) === normalize(b);
 

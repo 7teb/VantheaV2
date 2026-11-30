@@ -4,16 +4,12 @@ import type { ScriptFile } from "./sources.ts";
 export const request_cap_tokens = 200000;
 
 export const section_caps = {
-  project: 3000,
   instruction_file: 35000,
-  reviewed_agent: 200,
   delegated_floor: 6000,
   earlier_decisions: 30000,
   agent_actions: 20000,
-  reviewed_scripts: 6000,
   later_blocks: 16000,
   scripts_run: 60000,
-  inspection_gaps: 2000,
   agent_edits: 8000,
   target_facts: 2000,
 } as const;

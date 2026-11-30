@@ -59,7 +59,7 @@ const save_shot = (ctx: ToolContext, page: PageFolder) => async (name: string, p
   await fs.mkdir(dir, { recursive: true });
   await with_dir_lock(dir, () => write_file_atomic(target.target, png));
   const sha256 = createHash("sha256").update(png).digest("hex");
-  record_write(ctx.chat_id, target.target, { actor: actor_label(ctx.review.actor), tool: "check_page", call_id: ctx.call_id, at: Date.now(), sha256, prior_birthtime: prior?.birthtimeMs ?? null });
+  record_write(ctx.chat_id, target.target, { actor: actor_label(ctx.review.actor), tool: "check_page", at: Date.now(), sha256, prior_birthtime: prior?.birthtimeMs ?? null });
 };
 
 const shot_image = (shot: Shot): ToolImage => ({

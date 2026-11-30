@@ -61,7 +61,7 @@ const update_label = "\n\nUpdate:\n";
 
 const field_of = (text: string, label: string) => new RegExp(`^${label}: (.*)$`, "m").exec(text)?.[1]?.trim() ?? "";
 
-const powershell_path = (value: string) => `'${value.replaceAll("'", "''")}'`;
+export const powershell_path = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 const report_read_instruction = "YOU MUST READ THE COMPLETE REPORT BEFORE USING ITS FINDINGS OR WRITING YOUR FINAL ANSWER. DO NOT SKIP IT.";
 
@@ -188,8 +188,6 @@ const update_note = (chunk: string): AgentNote => {
     body: (end < 0 ? tail : tail.slice(0, end)).trim(),
   };
 };
-
-export const parse_update_events = (text: string): AgentNote[] => text.split(update_event_marker).slice(1).map(update_note);
 
 export const parse_update_batch = (text: string): AgentNote[] => {
   const [lead = "", ...events] = text.split(update_event_marker);

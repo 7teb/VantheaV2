@@ -54,6 +54,8 @@ export const error_code = (error: unknown): string =>
 
 export const error_text = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+export const error_code_or_text = (error: unknown): string => error_code(error) || error_text(error);
+
 export const missing_path = (error: unknown): boolean => error_code(error) === "ENOENT" || error_code(error) === "ENOTDIR";
 
 export const require_boolean = (value: unknown, label: string): boolean => {

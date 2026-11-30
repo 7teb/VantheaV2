@@ -110,7 +110,7 @@ const gap_lines = (gaps: string[]): string[] => {
   return lines;
 };
 
-export type CurrentPart = { text: string; gaps: string[] };
+export type CurrentPart = { text: string };
 
 export const current_part = (action: ActionView, placement: ScriptPlacement, history: RetainedScript[], tag: string, level: TrimLevel = 0, parallel: string[] = []): CurrentPart => {
   const capped = trimmed(level, "scripts_run");
@@ -140,5 +140,5 @@ export const current_part = (action: ActionView, placement: ScriptPlacement, his
     section(review_headers.agent_edits, edits),
     section(review_headers.target_facts, facts ? [facts] : []),
   ].join("");
-  return { text, gaps };
+  return { text };
 };

@@ -55,7 +55,7 @@ export const use_slash_menu = (text: string, context: CommandContext, replace_te
     set_stored(state);
   }
 
-  const rows = composer_commands.filter((command) => command.shown?.(context) ?? true).map((command) => command_row(command, context));
+  const rows = token === null ? [] : composer_commands.filter((command) => command.shown?.(context) ?? true).map((command) => command_row(command, context));
   const parent = state.parent === null ? null : (rows.find((row) => row.id === state.parent && row.options) ?? null);
   const entries: SlashEntry[] = parent?.options
     ? parent.options().map((option) => ({
@@ -102,7 +102,7 @@ export const use_slash_menu = (text: string, context: CommandContext, replace_te
   };
 
   const back = () => {
-    const index = filter_matches(rows, token?.query ?? "").findIndex((row) => row.id === state.parent);
+    const index = token === null ? -1 : filter_matches(rows, token.query).findIndex((row) => row.id === state.parent);
     set_stored((current) => ({ ...current, parent: null, active: index }));
   };
 

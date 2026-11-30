@@ -1,12 +1,11 @@
 import type { OpenQuestion, QuestionAnswer } from "../../shared/questions.ts";
+import { without } from "./record.ts";
 
 export type QuestionDraft = { current: string | null; answers: Record<string, string>; texts: Record<string, string> };
 
 export const empty_draft: QuestionDraft = { current: null, answers: {}, texts: {} };
 
 const index_of = (open: OpenQuestion[], id: string | null): number => open.findIndex((question) => question.id === id);
-
-const without = (entries: Record<string, string>, id: string): Record<string, string> => Object.fromEntries(Object.entries(entries).filter(([key]) => key !== id));
 
 export const current_index = (open: OpenQuestion[], draft: QuestionDraft): number => Math.max(0, index_of(open, draft.current));
 

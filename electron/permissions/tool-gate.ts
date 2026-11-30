@@ -11,8 +11,6 @@ import { deny_text, workaround_text } from "./verdict-text.ts";
 
 export type ToolGate = { kind: "run" } | { kind: "ask"; note: ReviewNote | null } | { kind: "denied"; text: string; reason: string };
 
-export type GateOptions = { review_in_ask?: boolean };
-
 export type CallReview = { record: ReviewRecord; note: ReviewNote; text: string; seen: ReadonlySet<string> };
 
 export const review_call = async (ctx: ToolContext, tool: string, cwd: string, subject: string, call: ActionCall, granted: boolean): Promise<CallReview> => {
@@ -39,8 +37,8 @@ export const review_call = async (ctx: ToolContext, tool: string, cwd: string, s
   return { record, note: review_note(record), text, seen: verdict.seen };
 };
 
-export const tool_gate = async (ctx: ToolContext, tool: string, subject: string, options: GateOptions = {}): Promise<ToolGate> => {
-  if (!options.review_in_ask && effective_mode(ctx.chat_id, ctx.mode) === "ask") {
+export const tool_gate = async (ctx: ToolContext, tool: string, subject: string): Promise<ToolGate> => {
+  if (effective_mode(ctx.chat_id, ctx.mode) === "ask") {
     return { kind: "ask", note: null };
   }
   const result = await review_and_record(ctx, () => review_call(ctx, tool, ctx.project_root, subject, { kind: "tool" }, false));

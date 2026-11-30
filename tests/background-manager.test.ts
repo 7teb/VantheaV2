@@ -19,6 +19,7 @@ import {
   on_background_finished,
   remove_chat_background,
   result_was_read,
+  running_background_count,
   shutdown_background_sync,
   start_background,
   type BackgroundStart,
@@ -126,6 +127,26 @@ test("cancel kills the process tree and a later exit does not change the status"
   child?.emit("close", 1);
   assert.equal(find_background(task.id, "chat-d").task?.status, "cancelled");
   assert.throws(() => cancel_background("bg_missing"), /not found/);
+});
+
+test("the running count of a chat follows starts, exits and cancels and ignores other chats", async () => {
+  const first = await start("chat-count", "First", "npm run a");
+  const first_child = children.at(-1);
+  const second = await start("chat-count", "Second", "npm run b");
+  const other = await start("chat-count-other", "Other", "npm run c");
+  assert.equal(running_background_count("chat-count"), 2);
+  assert.equal(running_background_count("chat-count-other"), 1);
+  assert.equal(running_background_count("chat-count-none"), 0);
+  first_child?.emit("close", 0);
+  await wait_for(() => find_background(first.id, "chat-count").task?.status === "completed");
+  assert.equal(running_background_count("chat-count"), 1);
+  cancel_background(second.id);
+  assert.equal(running_background_count("chat-count"), 0);
+  assert.equal(running_background_count("chat-count-other"), 1);
+  cancel_background(other.id);
+  assert.equal(running_background_count("chat-count-other"), 0);
+  remove_chat_background("chat-count");
+  remove_chat_background("chat-count-other");
 });
 
 test("a shell that exits while a descendant holds its output open finishes after the exit grace, once", async () => {

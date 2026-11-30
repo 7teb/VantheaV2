@@ -9,12 +9,12 @@ import type { ToolContext, ToolResult } from "../electron/tools/types.ts";
 import { run_workflow_tool } from "../electron/tools/workflows/run.ts";
 import { stop_workflow_tool } from "../electron/tools/workflows/stop.ts";
 import { register_active } from "../electron/turn/active.ts";
-import { settled_workflow, stop_workflow_run } from "../electron/workflows/runtime.ts";
+import { stop_workflow_run } from "../electron/workflows/runtime.ts";
 import { list_saved } from "../electron/workflows/saved.ts";
 import { chat_runs, on_workflow_changed, user_roles_dir, user_saved_dir } from "../electron/workflows/store.ts";
 import { block_until_abort, completed, model, project, scripts, settings, stop_runner } from "./agents-runner-harness.ts";
-import { answer, review_stub } from "./review-stub.ts";
-import { contents, ended, head, start_workflows, summary, wait_until } from "./workflow-run-kit.ts";
+import { review_stub } from "./review-stub.ts";
+import { contents, ended, head, settled_workflow, start_workflows, summary, wait_until } from "./workflow-run-kit.ts";
 
 before(async () => {
   await start_workflows();
@@ -28,7 +28,7 @@ after(stop_runner);
 
 const approvals: ApprovalRequest[] = [];
 
-const ctx = (chat_id: string, verdict: "allow" | "deny" = "allow"): ToolContext => {
+const ctx = (chat_id: string): ToolContext => {
   register_active(chat_id, `turn-${chat_id}`, () => undefined, model, "");
   return {
     chat_id,
@@ -48,7 +48,7 @@ const ctx = (chat_id: string, verdict: "allow" | "deny" = "allow"): ToolContext 
       return { approved: true, grant: "once", feedback: "" };
     },
     side_model: async () => "",
-    review: review_stub([answer(verdict, verdict === "deny" ? "the script deletes files the user did not mention" : "fine")]),
+    review: review_stub(),
     message_main: null,
     send_peer: null,
     context: () => ({ used: 0, limit: 0, compact_at: null }),
@@ -93,10 +93,15 @@ test("args sent as a JSON-encoded object or array string reach the script parsed
   }
 });
 
-test("the gate reviews the script, a denial creates no run", async () => {
-  const result = await run_workflow_tool.execute(ctx("chat-deny", "deny"), { script: `${head()}return 1` });
-  assert.equal(result.status, "denied");
-  assert.equal(chat_runs("chat-deny").length, 0);
+test("run_workflow starts without a review call or a card", async () => {
+  const stub = review_stub();
+  const before = approvals.length;
+  const result = await run_workflow_tool.execute({ ...ctx("chat-unreviewed"), review: stub }, { script: `${head()}return 1` });
+  assert.equal(result.status, "done", result.text);
+  assert.equal(stub.calls.length, 0);
+  assert.equal(approvals.length, before);
+  assert.equal(chat_runs("chat-unreviewed").length, 1);
+  await ended(run_id_of(result));
 });
 
 test("a syntax error is the tool result and nothing runs", async () => {

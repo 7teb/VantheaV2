@@ -7,7 +7,6 @@
   padding: 0 var(--safe-right) 0 var(--safe-left);
   background: var(--surface-shell);
   outline: none;
-  --pop-shift: 8px;
 }
 
 .settings-page[data-state="open"] {

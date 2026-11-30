@@ -22,7 +22,6 @@ const script = (id: string, chars: number, extra: Partial<ScriptFile> = {}): Scr
   outside: false,
   role: "started",
   sha256: id.padEnd(64, "0"),
-  bytes: chars,
   chars,
   text: "x".repeat(chars),
   binary: false,
@@ -39,7 +38,8 @@ test("the estimate is UTF-8 bytes / 2 for ASCII, German and CJK text", () => {
 });
 
 test("the never-trimmed parts and floors fit under the 200k cap", () => {
-  const floors = estimate_review_tokens(review_system_prompt) + 2 * section_caps.instruction_file + section_caps.inspection_gaps + section_caps.agent_edits + section_caps.delegated_floor;
+  const inspection_gaps = 2000;
+  const floors = estimate_review_tokens(review_system_prompt) + 2 * section_caps.instruction_file + inspection_gaps + section_caps.agent_edits + section_caps.delegated_floor;
   assert.ok(floors < request_cap_tokens);
   assert.equal(section_caps.scripts_run, 60000);
 });
@@ -93,7 +93,7 @@ test("trimming keeps every human message and every blocking line, and clips olde
   assert.match(text, /earlier allowed actions of this agent not shown/);
   assert.ok(review.sent.has("s1"));
   assert.ok(review.sent.has("s2"));
-  assert.deepEqual(review.gaps, []);
+  assert.doesNotMatch(text, /INSPECTION GAPS:/);
   const crowded = assemble_review(huge_input("budget-trim-crowded", 12000, [script("s3", 110000)]), request_cap_tokens, () => "cccccccccccc");
   clear_review_chat("budget-trim-crowded");
   assert.equal(crowded.too_large, false);
@@ -244,7 +244,7 @@ test("a cloned tree sends its entry script and lists library modules that do not
   assert.match(action_text, /"why":"over the review budget, created in this chat at \d\d-\d\d \d\d:\d\d:\d\d"/);
   const util = path.join(await fs.realpath(root), "build_util.py");
   await fs.writeFile(util, library("util", 130000));
-  record_write(chat_id, util, { actor: "main", tool: "write_file", call_id: "c1", at: Date.now(), sha256: await sha256(util), prior_birthtime: null });
+  record_write(chat_id, util, { actor: "main", tool: "write_file", at: Date.now(), sha256: await sha256(util), prior_birthtime: null });
   const mine = await inspect_command_sources(root, root, "python mfile.py", scope);
   const fit = fit_scripts(mine.files);
   assert.equal(fit.gaps.length, 1);

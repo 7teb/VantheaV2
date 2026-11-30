@@ -22,7 +22,6 @@ const answer = (name: string, args: unknown[]) => {
     const created = tab(`tab-${calls.length}`, args[1] as string);
     const current = main_tabs[chat_id] ?? { chat_id, tabs: [], active_id: "" };
     main_tabs[chat_id] = { chat_id, tabs: [...current.tabs, created], active_id: created.tab_id };
-    return created.tab_id;
   }
   return undefined;
 };

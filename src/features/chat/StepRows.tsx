@@ -59,8 +59,9 @@ export const NoticeRow = memo(({ step }: { step: NoticeStep }) => {
   if (step.notice === "agent_update" && holds_peer_alert(step.text)) {
     return null;
   }
-  if (step.notice === "peer_message" && parse_peer_notice(step.text)) {
-    return <PeerMessageRow />;
+  const peer = step.notice === "peer_message" ? parse_peer_notice(step.text) : null;
+  if (peer) {
+    return <PeerMessageRow message={peer} />;
   }
   const workflow = step.notice === "workflow_result" ? parse_workflow_notice(step.text) : null;
   if (workflow) {

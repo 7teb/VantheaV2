@@ -4,8 +4,8 @@ import { update_notice_text } from "../shared/agent-notes.ts";
 import type { AssistantMessage, Message, NoticeKind, Step, UserMessage } from "../shared/chat.ts";
 import type { ModelEntry } from "../shared/models.ts";
 import { alert_note_content, digest_note_content, update_note_content } from "../electron/agents/reports.ts";
-import { peer_alert_text } from "../shared/peer-notes.ts";
 import { build_api_messages } from "../electron/turn/history.ts";
+import { peer_alert_text } from "./fixtures/peer-alert.ts";
 
 const model: ModelEntry = {
   id: "m",

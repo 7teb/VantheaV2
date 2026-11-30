@@ -40,11 +40,11 @@ set_key_source(() => "sk-or-test-key");
 
 test("complete sends the documented body and returns trimmed text with usage", async () => {
   const { overrides, seen } = transport([{ status: 200, body: completion("  Short title \n") }]);
-  const result = await complete({ model_id: "side/model", messages: [{ role: "user", content: "hi" }], max_tokens: 50, temperature: 0, json: true }, undefined, overrides);
+  const result = await complete({ model_id: "side/model", messages: [{ role: "user", content: "hi" }], max_tokens: 50, temperature: 0 }, undefined, overrides);
   assert.deepEqual(result, {
     text: "Short title",
     usage: { prompt_tokens: 3, completion_tokens: 4, reasoning_tokens: 0, cached_tokens: 0, cache_write_tokens: 0 },
-    meta: { id: "gen-1", finish_reason: "stop", cached_tokens: 0, cache_write_tokens: 0, cost: null },
+    meta: { finish_reason: "stop", cached_tokens: 0, cache_write_tokens: 0, cost: null },
   });
   assert.equal(seen[0]?.url, "https://openrouter.ai/api/v1/chat/completions");
   assert.deepEqual(JSON.parse(seen[0]?.body ?? "{}"), {
@@ -52,7 +52,6 @@ test("complete sends the documented body and returns trimmed text with usage", a
     messages: [{ role: "user", content: "hi" }],
     max_completion_tokens: 50,
     temperature: 0,
-    response_format: { type: "json_object" },
   });
 });
 
@@ -67,10 +66,10 @@ test("a completion without max_tokens sends no output cap and reports a length f
   assert.equal(result.text, "partial");
 });
 
-test("a response schema wins over the json flag and is sent as strict json_schema", async () => {
+test("a response schema is sent as strict json_schema", async () => {
   const { overrides, seen } = transport([{ status: 200, body: completion("{}") }]);
   const schema = { name: "shape", schema: { type: "object", properties: {} }, strict: true };
-  await complete({ model_id: "m", messages: [], max_tokens: 10, json: true, schema }, undefined, overrides);
+  await complete({ model_id: "m", messages: [], max_tokens: 10, schema }, undefined, overrides);
   assert.deepEqual(JSON.parse(seen[0]?.body ?? "{}").response_format, { type: "json_schema", json_schema: schema });
 });
 

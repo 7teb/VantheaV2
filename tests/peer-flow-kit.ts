@@ -3,7 +3,6 @@ import { agent_label, type PeerType } from "../shared/peer-notes.ts";
 import type { ToolView } from "../shared/tool-view.ts";
 import { live_run, live_runs } from "../electron/agents/live.ts";
 import type { HeldEntry, PeerEntry } from "../electron/agents/inbox.ts";
-import type { PeerSender } from "../electron/agents/peers.ts";
 import { current_run } from "../electron/agents/records.ts";
 import { cancel_agent, type RunContext, type StartedRun } from "../electron/agents/runner.ts";
 import { get_agent } from "../electron/agents/store.ts";
@@ -63,7 +62,7 @@ export const label = (started: StartedRun) => agent_label(started.agent.name, st
 
 export const peer_request = (to: string, type: PeerType, text: string, in_reply_to: string | null = null): PeerRequest => ({ to, type, about: "src/parser/tokens.ts", summary: text.slice(0, 40), text, in_reply_to });
 
-export const sender_of = (started: StartedRun): PeerSender => {
+export const sender_of = (started: StartedRun) => {
   const agent = get_agent(started.agent.agent_id);
   const run = agent ? current_run(agent) : null;
   const live = run ? live_run(run.run_id) : null;

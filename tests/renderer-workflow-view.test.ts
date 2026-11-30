@@ -176,7 +176,7 @@ test("a started agent opens its transcript in the dock, a cached or unstarted on
   store_with([live_summary()]);
   show(panel(live_summary()));
   const mains = with_class("workflow-agent-main");
-  assert.deepEqual(mains.map((main) => main.hasAttribute("disabled")), [false, false, true, true]);
+  assert.deepEqual(mains.map((main) => main.getAttribute("aria-disabled")), ["false", "false", "true", "true"]);
   calls.length = 0;
   press(mains[1] as FakeElement);
   await settle();

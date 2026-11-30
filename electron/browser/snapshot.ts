@@ -60,11 +60,13 @@ const field_is_protected = async (tab: BrowserTab, entry: AxEntry, session_id: s
 
 const protected_node_ids = async (tab: BrowserTab, nodes: AxNode[], nodes_by_id: Map<string, AxNode>, in_scope: (node: AxNode) => boolean, session_id: string, signal: AbortSignal) => {
   const masked = new Set<string>();
+  const parsed: AxEntry[] = [];
   for (const node of nodes) {
     if (!in_scope(node)) {
       continue;
     }
     const entry = read_ax_node(node);
+    parsed.push(entry);
     if (!text_input_roles.has(entry.role) || !entry.backend_node_id) {
       continue;
     }
@@ -72,7 +74,7 @@ const protected_node_ids = async (tab: BrowserTab, nodes: AxNode[], nodes_by_id:
       descendants(entry.ax_node_id, nodes_by_id, masked);
     }
   }
-  return masked;
+  return { masked, parsed };
 };
 
 const scope_node_ids = (nodes: AxNode[], nodes_by_id: Map<string, AxNode>, scope: SnapshotRef | null) => {
@@ -112,13 +114,9 @@ const read_frame = async (tab: BrowserTab, frame: FrameInfo, frames: Map<string,
   const nodes_by_id = new Map(nodes.map((node) => [String(node.nodeId ?? ""), node]));
   const scoped = scope_node_ids(nodes, nodes_by_id, scope);
   const in_scope = (node: AxNode) => !scoped || scoped.has(String(node.nodeId ?? ""));
-  const masked = await protected_node_ids(tab, nodes, nodes_by_id, in_scope, session_id, signal);
+  const { masked, parsed } = await protected_node_ids(tab, nodes, nodes_by_id, in_scope, session_id, signal);
   const entries: Collected[] = [];
-  for (const node of nodes) {
-    if (!in_scope(node)) {
-      continue;
-    }
-    const entry = read_ax_node(node);
+  for (const entry of parsed) {
     const is_masked = masked.has(entry.ax_node_id);
     if (is_masked && !text_input_roles.has(entry.role)) {
       continue;
@@ -191,7 +189,7 @@ const snapshot_once = async (tab: BrowserTab, options: SnapshotOptions, signal: 
       truncated = true;
       break;
     }
-    refs.set(ref_name, { ...entry, tab_id: tab.tab_id, epoch: start_epoch, created_at });
+    refs.set(ref_name, { ...entry, epoch: start_epoch });
     ref_lines.push({ ref: ref_name, line, box: entry.box ?? null });
     length += line.length + 1;
   }
@@ -199,7 +197,7 @@ const snapshot_once = async (tab: BrowserTab, options: SnapshotOptions, signal: 
   if (truncated) {
     notes.push("[snapshot truncated]");
   }
-  const snapshot = store_snapshot(tab, { tab_id: tab.tab_id, epoch: start_epoch, created_at, consumed: false, refs, frames });
+  const snapshot = store_snapshot(tab, { epoch: start_epoch, created_at, consumed: false, refs, frames });
   const content = [...lines, ...ref_lines.map((entry) => entry.line), ...notes].join("\n");
   return { snapshot_id: snapshot.snapshot_id, tab_id: tab.tab_id, url, title, loading: tab.loading, content, lines: ref_lines, notes, node_count: refs.size, truncated };
 };

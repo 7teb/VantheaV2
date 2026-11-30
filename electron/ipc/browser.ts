@@ -59,7 +59,9 @@ const valid_viewport = (value: unknown): BrowserViewport => {
 
 export const register_browser_ipc = () => {
   handle("browser:tabs", (chat_id) => chat_state(chat_text(chat_id)));
-  handle("browser:open", (chat_id, url) => open_user_tab(chat_text(chat_id), url_text(url)).tab_id);
+  handle("browser:open", (chat_id, url) => {
+    open_user_tab(chat_text(chat_id), url_text(url));
+  });
   handle("browser:close", (chat_id, tab_id) => close_tab(chat_text(chat_id), tab_text(tab_id)));
   handle("browser:select", (chat_id, tab_id) => {
     select_tab(chat_text(chat_id), tab_text(tab_id));

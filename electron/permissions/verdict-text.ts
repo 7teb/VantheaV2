@@ -1,6 +1,7 @@
 import type { ApprovalDecision } from "../../shared/approval.ts";
 import type { ReviewEarlier, ReviewNote, RuleSource } from "../../shared/review.ts";
 import { review_statuses, type ReviewStatus } from "./review-prompt.ts";
+import { clip } from "./text-format.ts";
 
 export type Subject = "command" | "tool call";
 
@@ -24,7 +25,6 @@ const rule_line = (review: ReviewedReason): string | null =>
 const earlier_status = (status: ReviewStatus): ReviewEarlier["status"] => {
   switch (status) {
     case review_statuses.user_denied:
-    case review_statuses.repeat_denied:
       return "user_denied";
     case review_statuses.review_denied:
       return "review_denied";
@@ -41,8 +41,6 @@ const earlier_phrases: Record<ReviewEarlier["status"], string> = {
   blocked: "the app blocks",
   waiting: "the user has not approved yet",
 };
-
-const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max)}…`);
 
 export const earlier_line = (action: string, status: ReviewStatus, agent: string | null): ReviewEarlier => ({ action: clip(action, action_chars), status: earlier_status(status), agent });
 

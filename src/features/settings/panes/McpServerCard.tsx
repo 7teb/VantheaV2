@@ -89,6 +89,14 @@ export const McpServerCard = ({ server }: { server: McpServerStatus }) => {
           {error ?? server.error}
         </div>
       )}
+      <SettingsRow label={t("mcp.skip_review")} hint={t("mcp.skip_review_sub")}>
+        <Toggle
+          checked={server.config.skip_review}
+          disabled={busy}
+          label={t("mcp.skip_review")}
+          on_change={(skip_review) => void run("mcp:upsert", () => upsert_mcp_server(server.name, { ...server.config, skip_review }))}
+        />
+      </SettingsRow>
       {gated && (
         <SettingsRow label={t("mcp.trust_dangerous")} hint={t("mcp.trust_sub")}>
           <Toggle

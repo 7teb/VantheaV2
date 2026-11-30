@@ -74,7 +74,7 @@ test("a clean round posts the Responses body with the plan token and returns tex
     ],
     store: false,
     stream: true,
-    reasoning: { effort: "high", summary: "detailed" },
+    reasoning: { effort: "high", summary: "detailed", context: "all_turns" },
     text: { verbosity: "medium" },
   });
 });
@@ -84,7 +84,7 @@ test("the round body carries tools as one input item, tool_choice none only with
   const body = with_tools.sent[0]?.body ?? {};
   assert.deepEqual(Object.keys(body), ["model", "input", "store", "stream", "reasoning", "text", "tool_choice"]);
   assert.equal(body.tool_choice, "none");
-  assert.deepEqual(body.reasoning, { effort: "xhigh", summary: "detailed" });
+  assert.deepEqual(body.reasoning, { effort: "xhigh", summary: "detailed", context: "all_turns" });
   assert.deepEqual((body.input as Record<string, unknown>[])[1], {
     type: "additional_tools",
     role: "developer",

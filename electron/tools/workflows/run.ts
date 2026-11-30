@@ -6,7 +6,6 @@ import { start_workflow, type ArgsValue } from "../../workflows/runtime.ts";
 import { inline_source, path_source, saved_source, type ScriptSource } from "../../workflows/saved.ts";
 import { error_text } from "../../storage/coerce.ts";
 import { get_run, read_calls, read_script_file, user_saved_dir } from "../../workflows/store.ts";
-import { agent_text_gate, agent_text_subject } from "../agents/text-gate.ts";
 import { read_string } from "../browser/common.ts";
 import { guarded } from "../fs/common.ts";
 import { define_tool, ToolArgumentError, type ToolContext, type ToolResult } from "../types.ts";
@@ -74,8 +73,6 @@ const pick_source = async (ctx: ToolContext, args: RunArgs, resume: Resume | nul
   return inline_source(resume.script);
 };
 
-const args_text = (args: ArgsValue): string => (args.present ? JSON.stringify(args.value, null, 2) ?? "null" : "(no args)");
-
 const view_of = (summary: WorkflowSummary) => ({ kind: "workflow" as const, run_id: summary.run_id, name: summary.name, status: summary.status, script_path: summary.script_path });
 
 const started_text = (summary: WorkflowSummary, resume: Resume | null): string => {
@@ -83,7 +80,7 @@ const started_text = (summary: WorkflowSummary, resume: Resume | null): string =
   return [
     `Started workflow ${summary.name} (run ${summary.run_id}) in the background: ${summary.description}`,
     ...(resume ? [`It resumes ${resume.run_id}: up to ${reused} journaled agent result${reused === 1 ? "" : "s"} return at once while the script makes the same calls in the same order; the first changed or new call and everything after it runs live.`] : []),
-    "Its return value arrives automatically as a workflow result notice when it ends. Do not poll, do not wait with sleeps and do not guess the result; continue with independent work or end your response with one short sentence that says you are waiting for the workflow.",
+    "A workflow result notice arrives automatically when it ends; its return value is saved in a result file the notice names, and you read that file with run_command. Do not poll, do not wait with sleeps and do not guess the result; continue with independent work or end your response with one short sentence that says you are waiting for the workflow.",
     `The script is saved at ${summary.script_path}. To change it after this run ended, edit that file and call run_workflow with script_path and resume_from ${summary.run_id}, or pass the edited script inline with resume_from. stop_workflow with run_id ${summary.run_id} stops it and all its agents.`,
   ].join("\n");
 };
@@ -96,17 +93,6 @@ const run_workflow = async (ctx: ToolContext, args: RunArgs): Promise<ToolResult
   const resume = args.resume_from ? await resume_of(ctx, args.resume_from) : null;
   const source = await pick_source(ctx, args, resume);
   const value: ArgsValue = args.args.present ? args.args : (resume?.args ?? { present: false, value: undefined });
-  const { meta } = source.read;
-  const header = [
-    `run_workflow, workflow ${meta.name}: ${meta.description}`,
-    `source ${source.path ?? "inline script"}${resume ? `, resuming ${resume.run_id}` : ""}`,
-    `args ${args_text(value)}`,
-    "the script (plain JavaScript; every agent it starts runs under this chat's permission mode with its own approvals and reviews)",
-  ];
-  const gate = await agent_text_gate(ctx, { tool: "run_workflow", to_name: meta.name, to_id: null, about: meta.description, text: `${source.text}\n\nargs: ${args_text(value)}` }, agent_text_subject(header, source.text));
-  if (gate.kind !== "pass") {
-    return { status: "denied", text: gate.text, view: null };
-  }
   ctx.signal.throwIfAborted();
   const started = await start_workflow({
     context: {

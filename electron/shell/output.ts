@@ -33,12 +33,6 @@ const settle_lines = (text: string): string => text.split("\n").map((line, index
 
 const unsettled = (line: string): string => (line.length > 1 ? line.slice(line.lastIndexOf("\r", line.length - 2) + 1) : line);
 
-const placed = (kept: OutputPieces, text: string): OutputPieces => {
-  const room = Math.max(0, head_limit - kept.head.length);
-  const rest = text.slice(room);
-  return { head: kept.head + text.slice(0, room), tail: rest ? (kept.tail + rest).slice(-tail_limit) : kept.tail, chars: kept.chars + text.length };
-};
-
 const omitted_marker = (chars: number): string =>
   `[output over the ${result_cap_tokens}-token cap per tool result: ${chars} characters omitted here. Redirect the output to a file and read that file, or filter the output, to see them.]`;
 
@@ -81,13 +75,59 @@ const fit_pieces = (head: string, tail: string, gap: number, total: number, max_
 };
 
 export const output_collector = (from: OutputPieces = { head: "", tail: "", chars: 0 }): OutputCollector => {
-  let kept: OutputPieces = { head: from.head.slice(0, head_limit), tail: from.tail.slice(-tail_limit), chars: Math.max(from.chars, from.head.length + from.tail.length) };
-  let newlines = (kept.head + kept.tail).split("\n").length - 1;
+  let head = from.head.slice(0, head_limit);
+  const restored = from.tail.slice(-tail_limit);
+  let total = Math.max(from.chars, from.head.length + from.tail.length);
+  let newlines = (head + restored).split("\n").length - 1;
+  let parts = restored ? [restored] : [];
+  let parts_length = restored.length;
+  let joined: string | null = restored;
+  let capped: string | undefined;
   let held = "";
   let line = "";
-  const view = (): OutputPieces => placed(kept, settle_line(line, true));
+  const committed_tail = (): string => {
+    joined ??= parts.join("").slice(-tail_limit);
+    return joined;
+  };
+  const commit = (text: string) => {
+    const room = Math.max(0, head_limit - head.length);
+    const rest = text.slice(room);
+    head += text.slice(0, room);
+    total += text.length;
+    if (!rest) {
+      return;
+    }
+    joined = null;
+    if (rest.length >= tail_limit) {
+      parts = [rest.slice(-tail_limit)];
+      parts_length = tail_limit;
+      return;
+    }
+    parts.push(rest);
+    parts_length += rest.length;
+    if (parts_length > tail_limit * 2) {
+      parts = [committed_tail()];
+      parts_length = tail_limit;
+    }
+  };
+  const view = (): OutputPieces => {
+    const settled = settle_line(line, true);
+    const room = Math.max(0, head_limit - head.length);
+    const rest = settled.slice(room);
+    return { head: head + settled.slice(0, room), tail: rest ? (committed_tail() + rest).slice(-tail_limit) : committed_tail(), chars: total + settled.length };
+  };
+  const fitted = (max_tokens: number): string => {
+    const shown = view();
+    const gap = shown.chars - shown.head.length - shown.tail.length;
+    if (gap > 0) {
+      return fit_pieces(shown.head, shown.tail, gap, shown.chars, max_tokens);
+    }
+    const whole = shown.head + shown.tail;
+    return estimate_tokens(whole) <= max_tokens ? whole : fit_pieces(whole, whole, 0, shown.chars, max_tokens);
+  };
   return {
     append: (chunk) => {
+      capped = undefined;
       newlines += chunk.split("\n").length - 1;
       const raw = held + chunk;
       const open = raw.match(open_escape);
@@ -95,22 +135,20 @@ export const output_collector = (from: OutputPieces = { head: "", tail: "", char
       const text = line + strip_ansi(raw.slice(0, raw.length - held.length));
       const end = text.lastIndexOf("\n");
       if (end >= 0) {
-        kept = placed(kept, settle_lines(text.slice(0, end + 1)));
+        commit(settle_lines(text.slice(0, end + 1)));
       }
       line = unsettled(text.slice(end + 1));
       if (line.length > tail_limit) {
-        kept = placed(kept, line);
+        commit(line);
         line = "";
       }
     },
     text: (max_tokens) => {
-      const { head, tail, chars } = view();
-      const gap = chars - head.length - tail.length;
-      if (gap > 0) {
-        return fit_pieces(head, tail, gap, chars, max_tokens);
+      if (max_tokens !== result_cap_tokens) {
+        return fitted(max_tokens);
       }
-      const whole = head + tail;
-      return estimate_tokens(whole) <= max_tokens ? whole : fit_pieces(whole, whole, 0, chars, max_tokens);
+      capped ??= fitted(max_tokens);
+      return capped;
     },
     tail: (chars) => {
       const shown = view();

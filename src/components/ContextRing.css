@@ -47,17 +47,6 @@
   background: var(--fill-track);
 }
 
-.context-popover-mark {
-  position: absolute;
-  top: -3px;
-  width: 2px;
-  height: 10px;
-  border-radius: 1px;
-  background: var(--text-secondary);
-  transform: translateX(-1px);
-  transition: left var(--duration-base) var(--ease-out);
-}
-
 .context-popover-bar span {
   display: block;
   height: 100%;
@@ -68,20 +57,4 @@
 
 .context-popover-bar span[data-level="high"] {
   background: var(--text-danger);
-}
-
-.context-popover-result {
-  margin: 0;
-  font-size: var(--font-size-caption);
-  line-height: var(--leading-ui);
-  color: var(--text-tertiary);
-}
-
-.context-popover-result {
-  color: var(--text-secondary);
-  animation: fade-up var(--duration-base) var(--ease-out) both;
-}
-
-.context-popover-result[data-status="failed"] {
-  color: var(--text-danger);
 }

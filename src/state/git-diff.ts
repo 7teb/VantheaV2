@@ -2,8 +2,8 @@ import type { GitFileDiff, GitView, LineCount } from "../../shared/git-view.ts";
 import type { FilesChange } from "../../shared/ipc/files.ts";
 import { api } from "../api/bridge.ts";
 import { create_store } from "./create-store.ts";
-import { files_store, shown_view } from "./files.ts";
-import { git_store, shown_root } from "./git.ts";
+import { files_store } from "./files.ts";
+import { git_store, shown_files_scope, shown_root } from "./git.ts";
 
 export type GitLoad<T> = { status: "loading" | "ready" | "failed"; value: T | null; fresh: boolean };
 
@@ -31,8 +31,6 @@ const set_diff = (key: string, change: (load: GitLoad<GitFileDiff> | undefined) 
 const set_counts = (root: string, change: (load: GitLoad<LineCount[]> | undefined) => GitLoad<LineCount[]>) =>
   git_diff_store.update((state) => ({ ...state, counts: { ...state.counts, [root]: change(state.counts[root]) } }));
 
-const shown_scope = () => shown_view(files_store.get()).scope;
-
 export const load_diff = async (root: string, path: string) => {
   const key = diff_key(root, path);
   if (inflight.has(key)) {
@@ -42,7 +40,7 @@ export const load_diff = async (root: string, path: string) => {
   set_diff(key, starting);
   let finish: (load: GitLoad<GitFileDiff> | undefined) => GitLoad<GitFileDiff>;
   try {
-    const diff = await api.invoke("git:diff", shown_scope(), path);
+    const diff = await api.invoke("git:diff", shown_files_scope(), path);
     finish = (load) => settled(load, "ready", diff);
   } catch (error) {
     console.error(`[git] git:diff failed for ${path} in ${root}`, error);
@@ -61,7 +59,7 @@ export const load_counts = async (root: string) => {
   set_counts(root, starting);
   let finish: (load: GitLoad<LineCount[]> | undefined) => GitLoad<LineCount[]>;
   try {
-    const counts = await api.invoke("git:line_counts", shown_scope());
+    const counts = await api.invoke("git:line_counts", shown_files_scope());
     finish = (load) => settled(load, "ready", counts);
   } catch (error) {
     console.error(`[git] git:line_counts failed in ${root}`, error);

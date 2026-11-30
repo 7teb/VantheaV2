@@ -50,7 +50,6 @@ test("text deltas, usage and the wrapper of finished items in output order", () 
   assert.equal(assembly.reasoning, "think");
   assert.equal(assembly.finish_reason, "stop");
   assert.deepEqual(assembly.usage, { prompt_tokens: 120, completion_tokens: 30, reasoning_tokens: 12, cached_tokens: 64, cache_write_tokens: 8 });
-  assert.equal(assembly.response_id, "resp_9");
   assert.equal(assembly.cached_tokens, 64);
   assert.equal(assembly.cache_write_tokens, 8);
   assert.deepEqual(assembly.reasoning_details, [{ type: output_wrapper_type, items: [reasoning_item("rs_1", "think"), message_item("hello world")] }]);
@@ -140,7 +139,6 @@ test("function_call_arguments.done completes the collected arguments or replaces
     accumulator.finish(ids()).tool_calls.map((call) => call.arguments),
     ['{"path":"a"}', '{"path":"b"}'],
   );
-  assert.equal(accumulator.finish(ids()).response_id, "resp_9");
 });
 
 test("a write tool gets a draft decoder and an unfinished call keeps the arguments collected so far", () => {

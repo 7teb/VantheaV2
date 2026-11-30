@@ -225,6 +225,16 @@ export const running_background_roots = (): string[] =>
 export const list_background = (chat_id: string): BackgroundTask[] =>
   [...tasks.values()].filter((record) => record.chat_id === chat_id).sort(listing_order).map(public_task);
 
+export const running_background_count = (chat_id: string): number => {
+  let count = 0;
+  for (const record of tasks.values()) {
+    if (record.chat_id === chat_id && record.status === "running") {
+      count += 1;
+    }
+  }
+  return count;
+};
+
 export const find_background = (id: string, chat_id: string): TaskLookup => {
   const owned = [...tasks.values()].filter((record) => record.chat_id === chat_id);
   const exact = owned.find((record) => record.id === id);

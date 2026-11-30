@@ -3,6 +3,7 @@ import { zstdCompress } from "node:zlib";
 import { ModelError, parse_retry_after } from "../errors.ts";
 import { attempt_failure, type Transport, type Watchdog } from "../transport.ts";
 import { plan_error, read_plan_error } from "./errors.ts";
+import { record_rejected_request } from "./request-shape.ts";
 import { plan_source } from "./source.ts";
 
 export const plan_responses_url = "https://api.openai.com/v1/responses";
@@ -65,14 +66,18 @@ const post = async (sent: Payload, token: string, cache_key: string | undefined,
   }
 };
 
-const failure = async (response: Response, token: string): Promise<ModelError> => {
+const failure = async (response: Response, token: string, body: string): Promise<ModelError> => {
   let text = "";
   try {
     text = await response.text();
   } catch (error) {
     console.warn(`[plan] POST /v1/responses returned ${response.status} and its error body could not be read: ${String(error)}`);
   }
-  return plan_error(response.status, read_plan_error(text), {
+  const error_body = read_plan_error(text);
+  if (response.status === 400 && !error_body?.code && !error_body?.param) {
+    await record_rejected_request(body, request_id_of(response));
+  }
+  return plan_error(response.status, error_body, {
     retry_after_ms: parse_retry_after(response.headers.get("retry-after")),
     request_id: request_id_of(response),
     token,
@@ -99,7 +104,7 @@ export const send_plan = async (body: string, cache_key: string | undefined, wat
     response = await post(sent, token, cache_key, watchdog, transport);
   }
   if (!response.ok) {
-    throw await failure(response, token);
+    throw await failure(response, token, body);
   }
   return { response, token, request_id: request_id_of(response) };
 };

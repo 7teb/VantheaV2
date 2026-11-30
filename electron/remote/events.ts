@@ -4,7 +4,7 @@ import { remote_hidden_events } from "../../shared/remote-policy.ts";
 import { client_id_pattern, encode_wire, stream_control } from "../../shared/remote-wire.ts";
 import { client_gone, client_session, known_clients, remote_client_id, set_client_connected, type ClientId } from "../ipc/clients.ts";
 import { add_event_tap } from "../ipc/handle.ts";
-import { backlog_limit, create_ring, ping_interval_ms, resume_point, ring_limit } from "./ring.ts";
+import { backlog_limit, create_ring, last_event_id, ping_interval_ms, resume_point, ring_limit } from "./ring.ts";
 
 type Stream = { client: ClientId; response: ServerResponse };
 
@@ -59,11 +59,6 @@ const forward = (target: ClientId | null, name: EventName, payload: unknown) => 
       write(stream, value.text);
     }
   }
-};
-
-const last_event_id = (request: IncomingMessage, url: URL) => {
-  const header = request.headers["last-event-id"];
-  return (Array.isArray(header) ? header[0] : header) || url.searchParams.get("last") || "";
 };
 
 const forget_idle_pages = (client: ClientId, session_id: string) => {

@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { error_code, error_text, missing_path } from "../storage/coerce.ts";
+import { error_code_or_text, missing_path } from "../storage/coerce.ts";
 import { read_head } from "../storage/text-codec.ts";
 import { read_env, resolved, type Matcher, type Value, type WalkState } from "./command-walk.ts";
 import { expand_entry, glob_pattern } from "./script-loads.ts";
@@ -37,8 +37,6 @@ export const network_path = (file: string): boolean => /^(?:\\\\|\/\/)/.test(fil
 
 export const wildcard_path = (file: string): boolean => /[*?[]/.test(file);
 
-const failure = (error: unknown): string => error_code(error) || error_text(error);
-
 export const env_value = (state: WalkState, name: string): Value =>
   state.values.env.has(name) || state.values.env_reason ? read_env(state.values, name, true) : resolved([state.values.base_env.get(name) ?? ""]);
 
@@ -47,7 +45,7 @@ export const launch_kind = async (file: string): Promise<LaunchKind> => {
   try {
     info = await fs.stat(file);
   } catch (error) {
-    return missing_path(error) ? { kind: "missing" } : { kind: "unreadable", failure: failure(error) };
+    return missing_path(error) ? { kind: "missing" } : { kind: "unreadable", failure: error_code_or_text(error) };
   }
   if (info.isDirectory()) return { kind: "directory" };
   if (!native_extension.test(file)) return { kind: "file", bytes: info.size, mtime: info.mtimeMs, birthtime: info.birthtimeMs };
@@ -55,7 +53,7 @@ export const launch_kind = async (file: string): Promise<LaunchKind> => {
     const head = await read_head(file);
     return { kind: head[0] === 0x4d && head[1] === 0x5a ? "native" : "file", bytes: info.size, mtime: info.mtimeMs, birthtime: info.birthtimeMs };
   } catch (error) {
-    return { kind: "unreadable", failure: failure(error) };
+    return { kind: "unreadable", failure: error_code_or_text(error) };
   }
 };
 
@@ -83,7 +81,7 @@ const listing = async (dir: string): Promise<Map<string, string> | null> => {
     listings.set(dir.toLowerCase(), { mtime: info.mtimeMs, names });
     return names;
   } catch (error) {
-    if (!missing_path(error)) console.warn(`[permissions] listing the PATH directory ${dir} failed: ${failure(error)}`);
+    if (!missing_path(error)) console.warn(`[permissions] listing the PATH directory ${dir} failed: ${error_code_or_text(error)}`);
     return null;
   }
 };
@@ -123,7 +121,7 @@ export const location_matches: Matcher = (pattern) => {
   try {
     return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && leaf.test(entry.name)).map((entry) => path.win32.join(dir, entry.name));
   } catch (error) {
-    if (!missing_path(error)) console.warn(`[permissions] listing ${dir} for the location pattern ${pattern} failed: ${failure(error)}`);
+    if (!missing_path(error)) console.warn(`[permissions] listing ${dir} for the location pattern ${pattern} failed: ${error_code_or_text(error)}`);
     return [];
   }
 };

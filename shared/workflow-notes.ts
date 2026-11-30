@@ -1,8 +1,7 @@
+import { powershell_path } from "./agent-notes.ts";
 import { workflow_counts, workflow_seconds, type WorkflowStatus, type WorkflowSummary } from "./workflow.ts";
 
 export const workflow_event_marker = "[WORKFLOW RESULT EVENT]";
-
-export const inline_result_chars = 40_000;
 
 export type WorkflowNoticeInput = {
   summary: WorkflowSummary;
@@ -24,12 +23,22 @@ const count_line = (summary: WorkflowSummary): string => {
 };
 
 const value_lines = (value_json: string, result_path: string | null): string[] => {
-  if (value_json.length <= inline_result_chars) {
-    return [`Return value (JSON${result_path ? `, also saved in ${result_path}` : ""}):`, value_json];
+  if (value_json === "null") {
+    return ["Return value: null. The workflow returned nothing."];
+  }
+  if (!result_path) {
+    return ["Return value (JSON; it could not be saved to a file, so it follows here):", value_json];
   }
   return [
-    `Return value (JSON, ${value_json.length} characters; the first ${inline_result_chars} follow, read the complete value from ${result_path ?? "the result file"} before relying on the rest):`,
-    value_json.slice(0, inline_result_chars),
+    "YOU MUST READ THE COMPLETE RESULT BEFORE USING ITS FINDINGS OR WRITING YOUR FINAL ANSWER. DO NOT SKIP IT.",
+    "If the result remains unread, explicitly identify it and explain why in your final answer. Do not present unread findings as verified.",
+    `Result file: ${result_path}`,
+    "The complete return value is saved there as UTF-8 Markdown. Its contents have not been loaded into your context. Read it with run_command; if output is truncated, read the remaining sections. Search matches or a partial preview do not count as reading the complete result.",
+    "Read the result:",
+    `Get-Content -LiteralPath ${powershell_path(result_path)} -Encoding UTF8`,
+    "Search within the result:",
+    `Select-String -Pattern 'search text' -LiteralPath ${powershell_path(result_path)}`,
+    "Project-scoped file tools may not reach this app storage path; use run_command for this saved file.",
   ];
 };
 

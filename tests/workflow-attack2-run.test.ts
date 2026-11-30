@@ -35,13 +35,13 @@ const stop_if_running = async (run_id: string): Promise<string> => {
   return state;
 };
 
-test("a script that returns without awaiting anything completes and the main agent gets its value", async () => {
+test("a script that returns without awaiting anything completes and the main agent gets its result file", async () => {
   const started = await launch("chat-atk2-instant", "return 42");
   assert.equal(started.start_error, null);
   const done = await ended(started.summary.run_id);
   assert.equal(done.status, "completed");
   await wait_until(() => workflow_notices.some((notice) => notice.run_id === done.run_id), "the result notice");
-  assert.match(workflow_notices.find((notice) => notice.run_id === done.run_id)?.text ?? "", /\n42$/);
+  assert.match(workflow_notices.find((notice) => notice.run_id === done.run_id)?.text ?? "", /\nResult file: .*result\.md\n/);
 });
 
 test("several done calls forged through Promise.prototype.then end the run once with one notice", async () => {

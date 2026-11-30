@@ -19,7 +19,7 @@ test("events fan out to every stream, targeted events reach one page and hidden 
   await second.wait(1);
   const session = kit.cookie.split("=")[1].split(".")[0];
   assert.equal(kit.vx.client_connected(`remote:${session}.${page}`), true);
-  kit.vx.emit("window:changed", { maximized: true, fullscreen: false, focused: true, zoom: 0 });
+  kit.vx.emit("window:changed", { maximized: true, focused: true });
   kit.vx.emit("remote:changed", kit.vx.remote_status());
   kit.vx.emit("browser:changed", { chat_id: "", tabs: [], active_id: "" });
   kit.vx.emit("chats:removed", { chat_id: "c1" });

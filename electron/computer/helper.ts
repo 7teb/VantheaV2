@@ -62,9 +62,12 @@ export class ComputerHelper {
       child.on("exit", (code) => fail(new Error(`Computer helper exited (${code}). ${errors}`)));
       child.stdout?.on("data", (data: string) => {
         if (this.child !== child) return;
+        const offset = output.length;
         output += data;
         if (output.length > 134217728) { fail(new Error("Computer helper response is too large")); return; }
-        let end = output.indexOf("\n");
+        const found = data.indexOf("\n");
+        if (found < 0) return;
+        let end = offset + found;
         while (end >= 0) {
           const line = output.slice(0, end).trim();
           output = output.slice(end + 1);

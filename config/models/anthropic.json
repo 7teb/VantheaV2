@@ -11,7 +11,8 @@
     "vision": true,
     "context_length": 1000000,
     "default_context": { "limit": 100000, "compact_percent": 95 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "anthropic/claude-sonnet-5.5",
@@ -25,7 +26,8 @@
     "vision": true,
     "context_length": 1000000,
     "default_context": { "limit": null, "compact_percent": 95 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "anthropic/claude-opus-5.5",
@@ -39,7 +41,8 @@
     "vision": true,
     "context_length": 1000000,
     "default_context": { "limit": null, "compact_percent": 95 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "anthropic/claude-fable-5.2",
@@ -53,6 +56,7 @@
     "vision": true,
     "context_length": 1000000,
     "default_context": { "limit": null, "compact_percent": 95 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   }
 ]

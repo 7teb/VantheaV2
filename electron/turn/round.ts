@@ -1,5 +1,5 @@
 import type { ContextCalibration } from "../../shared/chat.ts";
-import { calibrate, calibration_scale, measure_request, output_budget, sent_estimate } from "../context/calibration.ts";
+import { budget_for_estimate, calibrate, calibration_scale, measure_request, sent_estimate } from "../context/calibration.ts";
 import { next_compaction } from "../context/compact.ts";
 import { fit_images, image_slots, shrink_images } from "../context/images.ts";
 import { shrunk_data_url } from "../media/fitted-image.ts";
@@ -9,7 +9,7 @@ import { round_body } from "../model/stream.ts";
 import type { ApiAssistantMessage, ApiMessage, ApiToolCall, RoundRequest, RoundResult, RoundUsage } from "../model/types.ts";
 import type { ContextReading, ToolProfile } from "../tools/types.ts";
 import { tool_batches } from "./batches.ts";
-import { api_call_id, engine_call_id, parse_args, run_call, type EngineCall } from "./call.ts";
+import { api_call_id, details_with_api_ids, engine_call_id, parse_args, run_call, type EngineCall } from "./call.ts";
 import { carrier, type CarrierImage } from "./carriers.ts";
 import { create_status_driver } from "./reasoning-status.ts";
 import type { TurnSession } from "./session.ts";
@@ -26,10 +26,10 @@ export type RoundOutcome = {
   text: string;
 };
 
-const assistant_api_message = (result: RoundResult): ApiAssistantMessage => {
+const assistant_api_message = (result: RoundResult, details: unknown[]): ApiAssistantMessage => {
   const assistant: ApiAssistantMessage = { role: "assistant", content: result.content || null };
-  if (result.reasoning_details.length) {
-    assistant.reasoning_details = result.reasoning_details;
+  if (details.length) {
+    assistant.reasoning_details = details;
   } else if (result.reasoning) {
     assistant.reasoning = result.reasoning;
   }
@@ -97,20 +97,21 @@ export const run_round = async (session: TurnSession, round: number, api_message
   };
   await fit_request(request);
   const estimate = sent_estimate(request.messages, request.tools, session.model);
-  request.max_tokens = output_budget(request.messages, request.tools, session.model, calibration);
+  request.max_tokens = budget_for_estimate(estimate, session.model, calibration);
   const result = await stream_with_status(session, round, request);
-  const assistant = assistant_api_message(result);
+  const scope = session.call_scope ?? session.message_id;
+  const details = details_with_api_ids(result.reasoning_details, result.tool_calls, scope, round);
+  const assistant = assistant_api_message(result, details);
   api_messages.push(assistant);
   if (result.status === "cancelled" || session.signal.aborted) {
     return aborted_outcome(result, estimate);
   }
-  if (result.reasoning_details.length) {
-    session.emit({ type: "reasoning_details", round, details: result.reasoning_details });
+  if (details.length) {
+    session.emit({ type: "reasoning_details", round, details });
   }
   if (!result.tool_calls.length) {
     return { aborted: false, tool_calls: 0, finish_reason: result.finish_reason, usage: result.usage, estimate, plan_presented: false, text: result.content };
   }
-  const scope = session.call_scope ?? session.message_id;
   const calls: EngineCall[] = result.tool_calls.map((call, position) => ({
     ...call,
     engine_id: engine_call_id(round, position),

@@ -7,7 +7,7 @@ import { action_lines, decision_feed, parallel_actions, type FeedLine, type Feed
 import { review_system_prompt } from "./review-prompt.ts";
 import { human_line_bytes, type AgentView, type ChatView } from "./review-sections.ts";
 import { feed_id, review_parts } from "./review-state.ts";
-import { retained_scripts, type RetainedScript } from "./script-retention.ts";
+import { retained_scripts } from "./script-retention.ts";
 
 export type ReviewInput = {
   chat: ChatView;
@@ -25,8 +25,6 @@ export type AssembledReview = {
   too_large: boolean;
   lines: FeedLine[];
   sent: ReadonlySet<string>;
-  gaps: string[];
-  retained: RetainedScript[];
 };
 
 const random_tag = (): string => randomBytes(6).toString("hex");
@@ -51,9 +49,9 @@ export const assemble_review = (input: ReviewInput, cap_tokens: number = request
       parts: all,
       schema: { name: review_schema_name, schema: review_schema },
     };
-    return { review: { call, estimated_tokens, sent: placement.sent, gaps: current.gaps }, script_tokens: placement.tokens };
+    return { review: { call, estimated_tokens, sent: placement.sent }, script_tokens: placement.tokens };
   };
-  const result = (built: ReturnType<typeof build>, too_large: boolean): AssembledReview => ({ ...built.review, too_large, lines, retained });
+  const result = (built: ReturnType<typeof build>, too_large: boolean): AssembledReview => ({ ...built.review, too_large, lines });
   for (let level = 0; level < trim_steps.length; level += 1) {
     const built = build(level, trimmed(level, "scripts_run") ? section_caps.scripts_run : cap_tokens, 0);
     if (built.review.estimated_tokens <= cap_tokens) {

@@ -4,16 +4,19 @@ import { place_visible } from "./Floating.tsx";
 import type { Placed, Placement } from "./placement.ts";
 import "./Tooltip.css";
 
+export type TooltipDetail = { name: string; value: string; mono?: boolean };
+
 type TooltipProps = {
   label: string;
   hint?: string;
+  details?: TooltipDetail[];
   placement?: Placement;
   children: ReactNode;
 };
 
 const show_delay_ms = 450;
 
-export const Tooltip = ({ label, hint, placement = "bottom-center", children }: TooltipProps) => {
+export const Tooltip = ({ label, hint, details = [], placement = "bottom-center", children }: TooltipProps) => {
   const anchor = useRef<HTMLSpanElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
@@ -75,10 +78,21 @@ export const Tooltip = ({ label, hint, placement = "bottom-center", children }: 
             role="tooltip"
             className="tooltip raised-surface"
             data-placed={placed ? "true" : "false"}
+            data-card={details.length > 0 || undefined}
             style={{ left: placed?.left ?? 0, top: placed?.top ?? 0 }}
           >
-            <span>{label}</span>
+            <span className="tooltip-label">{label}</span>
             {hint && <kbd className="tooltip-hint">{hint}</kbd>}
+            {details.length > 0 && (
+              <dl className="tooltip-details">
+                {details.map((detail) => (
+                  <div key={detail.name} className="tooltip-detail">
+                    <dt>{detail.name}</dt>
+                    <dd data-mono={detail.mono || undefined}>{detail.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>,
           document.body,
         )}

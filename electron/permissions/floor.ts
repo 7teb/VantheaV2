@@ -151,10 +151,11 @@ const carried_reason = (command: Command, walk: Walk, carries: string): string =
   return system_arguments(targets, walk) ? system_delete_reason : "";
 };
 
-const feeds_removal = (elements: StatementElement[], walk: Walk): string => {
+const feeds_removal = (elements: StatementElement[], walk: Walk, commands: Command[]): string => {
   let carries = "";
   for (const element of elements) {
     const command = command_of(element.text);
+    commands.push(command);
     if (carries && (removes(command) || (each_verb.test(command.verb) && removes_each_item(command.text)))) {
       return carries;
     }
@@ -187,15 +188,16 @@ const track_loop = (command: Command, walk: Walk): void => {
   }
 };
 
-const walk_floor_reason = (command: string, statements: string[], scope: FloorScope): string => {
-  for (const sequence of [statements, split_pipelines(command)]) {
+const walk_floor_reason = (statements: string[], pipelines: string[], scope: FloorScope): string => {
+  for (const sequence of [statements, pipelines]) {
     const walk: Walk = { scope, location: scope.cwd ? path.win32.resolve(scope.cwd) : null, variables: new Map(), app_variables: new Set() };
     for (const pipeline of sequence) {
       for (const part of statement_parts(pipeline)) {
-        const feed = feeds_removal(part.elements, walk);
+        const commands: Command[] = [];
+        const feed = feeds_removal(part.elements, walk, commands);
         if (feed) return feed;
-        for (const element of part.elements) {
-          const current = command_of(element.text);
+        for (const [index, element] of part.elements.entries()) {
+          const current = commands[index];
           if (location_verb.test(current.verb)) {
             walk.location = moved_location(current.args, walk);
             continue;
@@ -252,9 +254,9 @@ const feeder_source = (command: Command): string | null => {
   return only ? literal(only) : null;
 };
 
-const piped_bash_payloads = (command: string): string[] => {
+const piped_bash_payloads = (pipelines: string[]): string[] => {
   const payloads: string[] = [];
-  for (const pipeline of split_pipelines(String(command || ""))) {
+  for (const pipeline of pipelines) {
     for (const part of statement_parts(pipeline)) {
       for (let sink = 1; sink < part.elements.length; sink += 1) {
         const target = command_of((part.elements[sink] as StatementElement).text);
@@ -279,18 +281,19 @@ const powershell_floor_reason = (command: string, scope: FloorScope): string => 
       return reason;
     }
   }
-  const piped_delete = split_pipelines(String(command || "")).some(
+  const pipelines = split_pipelines(String(command || ""));
+  const piped_delete = pipelines.some(
     (pipeline) => pipeline.includes("|") && deletes(pipeline) && touches_system_path(pipeline),
   );
   if (piped_delete) {
     return `${system_delete_reason} through a pipeline`;
   }
-  const launched = [...posix_launch_payloads(statements), ...piped_bash_payloads(command)];
+  const launched = [...posix_launch_payloads(statements), ...piped_bash_payloads(pipelines)];
   const nested = launched.map((payload) => posix_floor_reason(payload, scope, powershell_floor_reason)).find(Boolean);
   if (nested) {
     return nested;
   }
-  return walk_floor_reason(String(command || ""), statements, scope);
+  return walk_floor_reason(statements, pipelines, scope);
 };
 
 export const command_floor = (command: string, scope: FloorScope, dialect: Dialect = "powershell"): FloorAnalysis => {

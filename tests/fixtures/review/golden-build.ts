@@ -31,8 +31,8 @@ export const prepare_golden = async (root: string): Promise<Message[]> => {
   set_authorization(golden_chat_id, messages);
   await instruction_snapshot(golden_chat_id, root, human_requests_of(golden_chat_id));
   await fs.writeFile(path.join(root, "AGENTS.md"), agents_md_edited);
-  record_write(golden_chat_id, path.join(root, "tools", "clean.ps1"), { actor: "main", tool: "replace_in_file", call_id: "c58_0", at: at_message(58, 5), sha256: await sha256(path.join(root, "tools", "clean.ps1")), prior_birthtime: (await fs.stat(path.join(root, "tools", "clean.ps1"))).birthtimeMs });
-  record_write(golden_chat_id, path.join(root, "tools", "sync.ps1"), { actor: "main", tool: "write_file", call_id: "c58_1", at: at_message(58, 6), sha256: await sha256(path.join(root, "tools", "sync.ps1")), prior_birthtime: null });
+  record_write(golden_chat_id, path.join(root, "tools", "clean.ps1"), { actor: "main", tool: "replace_in_file", at: at_message(58, 5), sha256: await sha256(path.join(root, "tools", "clean.ps1")), prior_birthtime: (await fs.stat(path.join(root, "tools", "clean.ps1"))).birthtimeMs });
+  record_write(golden_chat_id, path.join(root, "tools", "sync.ps1"), { actor: "main", tool: "write_file", at: at_message(58, 6), sha256: await sha256(path.join(root, "tools", "sync.ps1")), prior_birthtime: null });
   return messages;
 };
 

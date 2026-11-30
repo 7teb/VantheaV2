@@ -5,7 +5,7 @@ import { as_number, as_record, as_string } from "./json.ts";
 import { attempt_failure, create_watchdog, send, transport_with, with_retries, type Transport } from "./transport.ts";
 import type { RoundResult } from "./types.ts";
 
-export type CompletionMeta = { id: string | null; finish_reason: string | null; cached_tokens: number; cache_write_tokens: number; cost: number | null };
+export type CompletionMeta = { finish_reason: string | null; cached_tokens: number; cache_write_tokens: number; cost: number | null };
 
 export type CompleteResult = { text: string; usage: RoundResult["usage"]; meta: CompletionMeta };
 
@@ -23,7 +23,6 @@ const read_meta = (body: Record<string, unknown> | null, choice: Record<string, 
   const usage = as_record(body?.usage);
   const prompt = as_record(usage?.prompt_tokens_details);
   return {
-    id: as_string(body?.id) || null,
     finish_reason: as_string(choice.finish_reason) || null,
     cached_tokens: as_number(prompt?.cached_tokens) ?? 0,
     cache_write_tokens: as_number(prompt?.cache_write_tokens) ?? 0,

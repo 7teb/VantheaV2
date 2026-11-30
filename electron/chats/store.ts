@@ -6,7 +6,7 @@ import { load_chat_index } from "./boot.ts";
 import { compose_chat, delete_chat_files, read_chat_file } from "./files.ts";
 import { flush_chat, forget_saves, persist_index, reset_saves, save_now, save_pending, schedule_save } from "./persist.ts";
 import { stored_question_states } from "./question-coerce.ts";
-import { attachment_ids, change_refs, is_held, same_ids } from "./refs.ts";
+import { attachment_ids, change_refs, same_ids } from "./refs.ts";
 import { settle_streaming } from "./settle.ts";
 import { bodies, chat_events, metas, reset_chat_state, sorted_metas, type ChatBody, type ChatDirs, type ChatEvents, type ChatRemovedListener } from "./state.ts";
 
@@ -15,7 +15,7 @@ export { search_chats } from "./search.ts";
 
 export type ChatsInit = { dirs: ChatDirs; legacy_root: string; events: ChatEvents };
 
-export type MetaPatch = Partial<Pick<ChatMeta, "title" | "pinned" | "archived" | "workspace" | "project_path" | "choice" | "updated_at">>;
+export type MetaPatch = Partial<Pick<ChatMeta, "title" | "pinned" | "archived" | "project_path" | "choice" | "updated_at">>;
 
 const max_cached_chats = 16;
 
@@ -174,7 +174,7 @@ export const update_meta = async (chat_id: string, patch: MetaPatch): Promise<Ch
     title: patch.title === undefined ? meta.title : patch.title.trim().slice(0, 200),
     pinned: patch.pinned ?? meta.pinned,
     ...(archived ? { archived } : {}),
-    workspace: patch.workspace ?? meta.workspace,
+    workspace: meta.workspace,
     project_path: patch.project_path ?? meta.project_path,
     ...(patch.choice ? { choice: patch.choice } : {}),
     updated_at: patch.updated_at ?? meta.updated_at,
@@ -249,7 +249,7 @@ const delete_media = async (chat_id: string, ids: Iterable<string>) => {
 };
 
 export const delete_released = async (chat_id: string, ids: string[]) => {
-  await delete_media(chat_id, ids.filter((id) => !is_held(id)));
+  await delete_media(chat_id, ids);
 };
 
 const remove_chat = async (chat_id: string): Promise<void> => {
@@ -336,7 +336,7 @@ export const append_message = async (chat_id: string, message: Message, touch = 
   chat_events().appended(chat_id, message);
 };
 
-export const update_message = (chat_id: string, message_id: string, fn: (message: Message) => Message): void => {
+export const update_message = (chat_id: string, message_id: string, fn: (message: Message) => Message, refs_can_change = true): void => {
   const body = bodies.get(chat_id);
   if (!body) {
     if (metas.has(chat_id)) {
@@ -354,7 +354,7 @@ export const update_message = (chat_id: string, message_id: string, fn: (message
   messages[at] = after;
   bodies.set(chat_id, { ...body, messages });
   schedule_save(chat_id);
-  if (same_ids(attachment_ids([before]), attachment_ids([after]))) {
+  if (!refs_can_change || same_ids(attachment_ids([before]), attachment_ids([after]))) {
     return;
   }
   const released = change_refs(attachment_ids(body.messages), attachment_ids(messages));

@@ -29,7 +29,6 @@ export type Accumulator = {
   push(chunk: unknown): ChunkOutcome;
   tool(index: number): RoundToolCall | null;
   draft(index: number): DraftSource | null;
-  finish_reason(): string;
   content(): string;
   reasoning(): string;
   finish(known_tools: Set<string>, make_id: () => string): Assembly;
@@ -195,7 +194,6 @@ export const create_accumulator = (): Accumulator => {
     push,
     tool: (index) => tools.get(index) ?? null,
     draft: (index) => drafts.get(index) ?? null,
-    finish_reason: () => finish_reason,
     content: () => content,
     reasoning: () => reasoning,
     finish,

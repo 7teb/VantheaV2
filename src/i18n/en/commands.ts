@@ -14,7 +14,6 @@ export const commands = {
   "commands.sources": "Skills and MCP servers",
   "commands.manage_skills": "Manage skills",
   "commands.manage_mcp": "Manage MCP servers",
-  "commands.added": "Added to this message",
   "commands.visualize": "Visualize",
   "commands.menu": "Commands",
   "commands.back": "Back",

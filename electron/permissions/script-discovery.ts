@@ -1,5 +1,5 @@
 import path from "node:path";
-import { error_code, error_text } from "../storage/coerce.ts";
+import { error_code_or_text } from "../storage/coerce.ts";
 import { expand_entry, is_file, type Loads } from "./script-loads.ts";
 import type { Discovery } from "./step-refs.ts";
 
@@ -28,7 +28,7 @@ export const test_sources = async (runner: Discovery["runner"], paths: string[],
     try {
       if (await is_file(file)) files.push(file);
     } catch (error) {
-      gaps.push(`Test source could not be read: ${file} (${error_code(error) || error_text(error)}).`);
+      gaps.push(`Test source could not be read: ${file} (${error_code_or_text(error)}).`);
     }
   }
   return { files, gaps };

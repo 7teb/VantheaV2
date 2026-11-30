@@ -72,15 +72,11 @@ export const retained_line = (entry: RetainedScript): string =>
     ...(entry.sent ? {} : { sent: false }),
   });
 
-export const fit_retained = (entries: RetainedScript[], max_bytes: number, drop_allows: boolean): string[] => {
-  const kept = [...entries];
-  const size = () => kept.reduce((total, entry) => total + Buffer.byteLength(retained_line(entry)) + 1, 0);
-  let dropped = 0;
-  while ((drop_allows || size() > max_bytes) && kept.some((entry) => entry.verdict === "allow")) {
-    const index = kept.findIndex((entry) => entry.verdict === "allow");
-    kept.splice(index, 1);
-    dropped += 1;
-    if (!drop_allows && size() <= max_bytes) break;
+export const fit_retained = (entries: RetainedScript[], drop_allows: boolean): string[] => {
+  if (!drop_allows) {
+    return entries.map(retained_line);
   }
+  const kept = entries.filter((entry) => entry.verdict !== "allow");
+  const dropped = entries.length - kept.length;
   return [...(dropped ? [`(${dropped} earlier allowed scripts not shown)`] : []), ...kept.map(retained_line)];
 };

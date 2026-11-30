@@ -182,7 +182,6 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
       personality: settings.personality,
       project_root: plan.project_root,
       chat_id: plan.chat_id,
-      user_text: plan.user_request,
       tools: offered,
       user_attachments: true,
       effort: plan.effort,

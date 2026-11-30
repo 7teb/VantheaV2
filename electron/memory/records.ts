@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { as_array, as_iso, as_number, as_record, as_string, pick } from "../storage/coerce.ts";
 import { path_key } from "../storage/paths.ts";
-import { clean_text, memory_kinds, memory_text_chars, normalize_memory_key, redact_secrets, words_for, type MemoryKind } from "./text.ts";
+import { clean_text, memory_kinds, memory_text_chars, normalize_memory_key, redact_secrets, type MemoryKind } from "./text.ts";
 
 export type MemoryStatus = "pending" | "confirmed" | "rejected";
 
@@ -102,14 +102,4 @@ export const compact_state = (state: MemoryState): MemoryState => {
 export const same_scope = (left: MemoryEntry, right: MemoryEntry) =>
   left.scope === right.scope && (left.scope !== "project" || left.project_path === right.project_path);
 
-export const relevance = (entry: MemoryEntry, query: Set<string>, project: string): number => {
-  const words = words_for(`${entry.key} ${entry.text}`);
-  let overlap = 0;
-  for (const word of query) {
-    if (words.has(word)) {
-      overlap += 1;
-    }
-  }
-  const project_score = entry.scope === "project" && entry.project_path === project ? 12 : 0;
-  return project_score + kind_scores[entry.kind] + overlap * 4;
-};
+export const memory_rank = (entry: MemoryEntry, project: string): number => (entry.scope === "project" && entry.project_path === project ? 12 : 0) + kind_scores[entry.kind];

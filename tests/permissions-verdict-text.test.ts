@@ -38,7 +38,6 @@ test("an expired card reads as an automatic denial with the review's reason", ()
 test("the workaround text names the earlier action by status", () => {
   const phrases: [ReviewStatus, string][] = [
     [review_statuses.user_denied, "the user denied"],
-    [review_statuses.repeat_denied, "the user denied"],
     [review_statuses.review_denied, "the automatic review denied"],
     [review_statuses.blocked, "the app blocks"],
     [review_statuses.waiting, "the user has not approved yet"],
@@ -48,7 +47,7 @@ test("the workaround text names the earlier action by status", () => {
     const text = workaround_text("command", ruled, earlier_line("git push origin main", status, null));
     assert.ok(text.includes(`an earlier action that ${phrase}: git push origin main\n`), status);
   }
-  const long = earlier_line("x".repeat(400), review_statuses.repeat_denied, "tests#1a2b3c4d");
+  const long = earlier_line("x".repeat(400), review_statuses.user_denied, "tests#1a2b3c4d");
   assert.deepEqual({ ...long, action: long.action.length }, { action: 301, status: "user_denied", agent: "tests#1a2b3c4d" });
   assert.match(workaround_text("command", ruled, long), /x{300}… \(by tests#1a2b3c4d\)/);
 });

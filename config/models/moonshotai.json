@@ -9,6 +9,7 @@
     "vision": true,
     "context_length": 1048576,
     "max_output": 131072,
-    "reasoning_passback": true
+    "reasoning_passback": true,
+    "reasoning_required": true
   }
 ]

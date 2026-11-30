@@ -53,7 +53,7 @@ test("an outside script read at runtime from a network path is never opened", as
 
 const facts = (sources: Awaited<ReturnType<typeof inspect>>) => sources.programs.map((fact) => [fact.written, fact.how, fact.path, fact.kind]);
 
-const write_ledger = (file: string) => record_write("c-scripts", file, { actor: "main", tool: "write_file", call_id: "w1", at: Date.now(), sha256: "x", prior_birthtime: null });
+const write_ledger = (file: string) => record_write("c-scripts", file, { actor: "main", tool: "write_file", at: Date.now(), sha256: "x", prior_birthtime: null });
 
 test("a Python argv constant resolves to the program it starts, a second binding keeps the gap", async () => {
   const setup = await fixture_env({

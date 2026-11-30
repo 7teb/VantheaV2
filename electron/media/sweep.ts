@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { chat_id_pattern, read_chat_file } from "../chats/files.ts";
-import { attachment_ids, is_held, is_referenced } from "../chats/refs.ts";
+import { attachment_ids, is_referenced } from "../chats/refs.ts";
 import { chat_dirs } from "../chats/state.ts";
 import { delete_attachment, list_media } from "./files.ts";
 import { session_upload_ids } from "./uploads.ts";
@@ -40,7 +40,7 @@ export const sweep_attachments = async (): Promise<number> => {
   const session = session_upload_ids();
   let removed = 0;
   for (const file of await list_media("attachment")) {
-    if (file.modified_ms >= started || referenced.has(file.id) || session.has(file.id) || is_held(file.id) || is_referenced(file.id)) {
+    if (file.modified_ms >= started || referenced.has(file.id) || session.has(file.id) || is_referenced(file.id)) {
       continue;
     }
     try {

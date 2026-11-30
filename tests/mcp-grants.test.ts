@@ -4,7 +4,7 @@ import type { McpServerConfig } from "../shared/settings.ts";
 import { observe_servers } from "../electron/mcp/client.ts";
 import { has_grant, is_trusted, record_grant, set_server_trust, type GrantTarget } from "../electron/mcp/grants.ts";
 
-const config = (over: Partial<McpServerConfig> = {}): McpServerConfig => ({ command: "node", args: ["server.js"], cwd: "C:/srv", env: { PORT: "1" }, enabled: true, ...over });
+const config = (over: Partial<McpServerConfig> = {}): McpServerConfig => ({ command: "node", args: ["server.js"], cwd: "C:/srv", env: { PORT: "1" }, enabled: true, skip_review: false, ...over });
 
 const memory: GrantTarget = { server: "mem", tool: "write_memory", tier: "dangerous", scope: null };
 

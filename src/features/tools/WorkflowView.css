@@ -109,7 +109,7 @@
     grid-template-columns: minmax(0, 1fr) var(--size-control);
   }
 
-  .workflow-agent:has(.workflow-agent-main:not(:disabled)):hover {
+  .workflow-agent:has(.workflow-agent-main:not([aria-disabled="true"])):hover {
     background: var(--fill-hover);
   }
 
@@ -126,11 +126,11 @@
     transition: color var(--duration-fast) var(--ease-out);
   }
 
-  .workflow-agent-main:disabled {
+  .workflow-agent-main[aria-disabled="true"] {
     cursor: default;
   }
 
-  .workflow-agent-main:hover:not(:disabled) {
+  .workflow-agent-main:hover:not([aria-disabled="true"]) {
     color: var(--text-primary);
   }
 

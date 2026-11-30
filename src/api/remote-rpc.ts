@@ -1,11 +1,10 @@
 import { client_header, decode_wire, encode_wire, rpc_path, type RpcReply } from "../../shared/remote-wire.ts";
+import { error_text } from "./error-text.ts";
 
 export type RemoteRpc = {
   invoke: (channel: string, args: unknown[]) => Promise<unknown>;
   send: (channel: string, args: unknown[]) => void;
 };
-
-const error_text = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const read_reply = (status: number, text: string): RpcReply => {
   if (text === "") {

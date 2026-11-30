@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 
 export type Resume = { kind: "fresh" } | { kind: "replay"; after: number } | { kind: "resync" };
 
@@ -59,6 +60,11 @@ export const create_ring = <T>(limit_bytes: number): Ring<T> => {
       bytes = 0;
     },
   };
+};
+
+export const last_event_id = (request: IncomingMessage, url: URL) => {
+  const header = request.headers["last-event-id"];
+  return (Array.isArray(header) ? header[0] : header) || url.searchParams.get("last") || "";
 };
 
 export const resume_point = (last: string, current_boot: string, current_seq: number, oldest: number): Resume => {

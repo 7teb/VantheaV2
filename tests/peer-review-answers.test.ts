@@ -63,7 +63,7 @@ test("two different questions answered with the same short text both get their a
     const asker_live = asker_run ? live_run(asker_run.run_id) : null;
     assert.ok(asker_agent && asker_run && asker_live);
     for (const text of ["Do you own tokens.ts?", "Will you change TokenKind?"]) {
-      const sent = await send_peer({ agent: asker_agent, run: asker_run, live: asker_live }, { to: answerer_label, type: "question", about: "tokens.ts", summary: text, text, in_reply_to: null });
+      const sent = await send_peer({ agent: asker_agent, live: asker_live }, { to: answerer_label, type: "question", about: "tokens.ts", summary: text, text, in_reply_to: null });
       ids.push(sent.view?.kind === "peer_message" ? sent.view.message_id : "");
     }
     await wait_for(() => reports.some((report) => report.run_id === answerer.run.run_id));

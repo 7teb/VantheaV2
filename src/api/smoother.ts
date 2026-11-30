@@ -116,7 +116,14 @@ export const create_smoother = (deliver: (batch: Delivery[]) => void, clock: Smo
     return lane;
   };
 
-  const busy = () => [...lanes.values()].some((lane) => lane.pending.length > 0);
+  const busy = () => {
+    for (const lane of lanes.values()) {
+      if (lane.pending.length > 0) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   const cancel_timer = () => {
     if (timer !== null) {

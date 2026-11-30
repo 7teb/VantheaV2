@@ -1,19 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
-import type { BackgroundStatus, BackgroundTask } from "../../../../shared/ipc/work.ts";
+import type { BackgroundTask } from "../../../../shared/ipc/work.ts";
 import { IconButton } from "../../../components/Button.tsx";
 import { Collapsible } from "../../../components/Collapsible.tsx";
-import { CircleAlertIcon, CircleCheckIcon, CircleSlashIcon, CircleStopIcon, CircleSpinnerIcon, type IconComponent } from "../../../components/icons.tsx";
+import { CircleStopIcon } from "../../../components/icons.tsx";
 import { use_t } from "../../../i18n/index.ts";
 import { cancel_background_task } from "../../../state/background.ts";
 import { format_duration } from "../../tools/tool-summary.ts";
-
-const status_icons: Record<BackgroundStatus, IconComponent> = {
-  running: CircleSpinnerIcon,
-  completed: CircleCheckIcon,
-  failed: CircleAlertIcon,
-  cancelled: CircleSlashIcon,
-  interrupted: CircleAlertIcon,
-};
+import { status_icons } from "../agents/agent-meta.ts";
 
 const OutputTail = ({ text }: { text: string }) => {
   const element = useRef<HTMLPreElement>(null);

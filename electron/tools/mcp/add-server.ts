@@ -76,6 +76,7 @@ export const add_mcp_server_tool = define_tool<AddArgs>({
       cwd: detected?.config.cwd ?? "",
       env: args.env ?? detected?.config.env ?? {},
       enabled: true,
+      skip_review: false,
     };
     const replaces = server_exists(name);
     const subject = [

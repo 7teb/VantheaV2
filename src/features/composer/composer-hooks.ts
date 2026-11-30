@@ -1,10 +1,10 @@
-import { compact_fraction, type ContextUsage, type Message } from "../../../shared/chat.ts";
+import { compact_fraction, type ContextUsage, type Step } from "../../../shared/chat.ts";
 import { context_setting, with_context_setting, type ModelChoice, type ModelEntry } from "../../../shared/models.ts";
 import type { ModelContext } from "../../../shared/settings.ts";
-import { latest_todos, open_todos } from "../../../shared/todos.ts";
+import { latest_todos, open_todos, type TodoSource } from "../../../shared/todos.ts";
 import type { MessageKey, Translate } from "../../i18n/translate.ts";
 import { chats_store } from "../../state/chats.ts";
-import { entry_streaming, last_assistant, type ChatViewState } from "../../state/chat-view-reduce.ts";
+import { chat_messages, entry_streaming, last_assistant, type ChatViewState } from "../../state/chat-view-reduce.ts";
 import { chat_view_store } from "../../state/chat-view.ts";
 import { layout_store } from "../../state/layout.ts";
 import { resolve_choice } from "../../state/model-choice.ts";
@@ -19,13 +19,13 @@ export const use_chat_busy = (chat_id: string | null): boolean => {
   return streaming ?? listed;
 };
 
-const no_messages: Message[] = [];
+const todo_steps = new WeakMap<Step[], Step | null>();
 
-export const chat_messages = (state: ChatViewState, chat_id: string): Message[] => state.entries[chat_id]?.chat?.messages ?? no_messages;
+export const chat_todos = (state: ChatViewState, chat_id: string): TodoSource | null => latest_todos(chat_messages(state, chat_id), todo_steps);
 
 export const use_open_todo_count = (chat_id: string | null): number =>
   use_store(chat_view_store, (state) => {
-    const todos = chat_id === null ? null : latest_todos(chat_messages(state, chat_id))?.todos;
+    const todos = chat_id === null ? null : chat_todos(state, chat_id)?.todos;
     return todos ? open_todos(todos).length : 0;
   });
 
@@ -54,7 +54,7 @@ export const use_model_choice = (chat_id: string | null): ModelChoice | null => 
   const catalog = use_store(models_store, (state) => state.catalog);
   const settings = use_store(settings_store, (state) => state);
   const stored = use_store(chats_store, (state) => (chat_id === null ? undefined : state.list.find((chat) => chat.id === chat_id)?.choice));
-  const messages = use_store(chat_view_store, (state) => (chat_id === null ? undefined : state.entries[chat_id]?.chat?.messages));
+  const messages = use_store(chat_view_store, (state) => (chat_id === null || stored != null ? undefined : state.entries[chat_id]?.chat?.messages));
   const new_chat_pro = use_store(ui_store, (state) => state.new_chat_pro);
   const new_chat_tier = use_store(ui_store, (state) => state.new_chat_tier);
   return resolve_choice(chat_id, stored, messages, catalog, settings, new_chat_pro, new_chat_tier);

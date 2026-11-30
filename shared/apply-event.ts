@@ -64,7 +64,7 @@ const draft_progress = (progress: ToolProgress | null, event: DraftEvent): ToolP
 const append_text = (steps: Step[], event: Extract<Event, { type: "text" }>): Step[] => {
   const last = steps.at(-1);
   if (last?.kind === "text" && last.round === event.round) {
-    return [...steps.slice(0, -1), { ...last, text: last.text + event.delta }];
+    return steps.with(-1, { ...last, text: last.text + event.delta });
   }
   return [...steps, { id: `text:${event.seq}`, round: event.round, kind: "text", text: event.delta }];
 };
@@ -72,7 +72,7 @@ const append_text = (steps: Step[], event: Extract<Event, { type: "text" }>): St
 const append_reasoning = (steps: Step[], event: Extract<Event, { type: "reasoning" }>): Step[] => {
   const last = steps.at(-1);
   if (last?.kind === "reasoning" && last.round === event.round && last.ended_at === null) {
-    return [...steps.slice(0, -1), { ...last, text: last.text + event.delta }];
+    return steps.with(-1, { ...last, text: last.text + event.delta });
   }
   return [
     ...steps,

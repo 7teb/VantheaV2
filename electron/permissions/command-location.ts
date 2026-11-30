@@ -73,22 +73,6 @@ export const against_location = (value: Value, location: Value): Value => {
   return resolved(found, value.maybe_unset);
 };
 
-export const start_process_targets = (file: Value, location: Value, working: Value | null): Value => {
-  if (!working || "unresolved" in file) return against_location(file, location);
-  const folder = against_location(working, location);
-  const found: string[] = [];
-  for (const candidate of file.values) {
-    if (absolute_path(candidate)) {
-      found.push(path.win32.resolve(candidate));
-      continue;
-    }
-    if ("unresolved" in folder) return folder;
-    if ("unresolved" in location) return location;
-    found.push(...location.values.map((base) => path.win32.resolve(base, candidate)), ...folder.values.map((base) => path.win32.resolve(base, candidate)));
-  }
-  return resolved(found, file.maybe_unset);
-};
-
 const flag_of = (word: Word): string | null => {
   const piece = word.pieces.length === 1 ? word.pieces[0] : undefined;
   const match = piece?.kind === "text" && piece.quote === "none" ? /^-([A-Za-z]+):?$/.exec(piece.text) : null;

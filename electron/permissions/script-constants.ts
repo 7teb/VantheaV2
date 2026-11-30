@@ -67,13 +67,22 @@ const call_spans = (masked: string, language: SourceLanguage): Span[] =>
 const first_argument = (masked: string, span: Span, at: number, length: number): boolean =>
   span.process && !masked.slice(span.start, at).trim() && /^\s*(?:,|$)/.test(masked.slice(at + length, span.end));
 
-const call_uses = (masked: string, spans: Span[], name: string, at: number, range: Scope, program: boolean): boolean => {
-  const pattern = new RegExp(identifier.source, "g");
-  pattern.lastIndex = range.start;
+const identifier_positions = (masked: string): Map<string, number[]> => {
+  const positions = new Map<string, number[]>();
+  for (const match of masked.matchAll(identifier)) {
+    const list = positions.get(match[0]);
+    if (list) list.push(match.index ?? 0);
+    else positions.set(match[0], [match.index ?? 0]);
+  }
+  return positions;
+};
+
+const call_uses = (masked: string, spans: Span[], positions: number[], name: string, at: number, range: Scope, program: boolean): boolean => {
   let used = false;
-  for (let match = pattern.exec(masked); match && match.index < range.end; match = pattern.exec(masked)) {
-    const index = match.index;
-    if (match[0] !== name || index === at) continue;
+  for (const index of positions) {
+    if (index < range.start) continue;
+    if (index >= range.end) break;
+    if (index === at) continue;
     used = true;
     const inside = spans.some((span) => index >= span.start && index < span.end && (!program || first_argument(masked, span, index, name.length)));
     if (!inside) return false;
@@ -156,7 +165,12 @@ export const script_constants = (text: string, language: SourceLanguage, file = 
   for (const match of language === "js" ? text.matchAll(package_import) : []) {
     if (masked.startsWith("import", match.index ?? 0) && package_spec(match[3] ?? "")) keep(match[1] ?? "", match.indices?.[1]?.[0] ?? -1, "", match[3] ?? "");
   }
-  const calls_only = (name: string, at: number, range: Scope, program: boolean) => hidden_uses(shape, clean, name, range).uses === 0 && call_uses(masked, spans, name, at, range, program);
+  let positions: Map<string, number[]> | null = null;
+  const positions_of = (name: string): number[] => {
+    positions ??= identifier_positions(masked);
+    return positions.get(name) ?? [];
+  };
+  const calls_only = (name: string, at: number, range: Scope, program: boolean) => hidden_uses(shape, clean, name, range).uses === 0 && call_uses(masked, spans, positions_of(name), name, at, range, program);
   const whole = { start: 0, end: masked.length };
   for (const [name, bindings] of found) {
     const only = bindings.length === 1 ? bindings[0] : undefined;

@@ -10,9 +10,7 @@ export const main_window = () => window;
 
 export const window_state = (): WindowState => ({
   maximized: Boolean(window?.isMaximized()),
-  fullscreen: Boolean(window?.isFullScreen()),
   focused: Boolean(window?.isFocused()),
-  zoom: window?.webContents.getZoomLevel() ?? 0,
 });
 
 const is_external_url = (url: string) => /^https?:\/\//i.test(url);

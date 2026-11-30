@@ -11,7 +11,7 @@ const inspect = (setup: FixtureEnv, command: string, chat_id = "c-scan", chat_st
   inspect_command_sources(setup.root, setup.root, command, { chat_id, chat_started_at, env: setup.env });
 
 const written = (chat_id: string, setup: FixtureEnv, files: string[]) => {
-  for (const file of files) record_write(chat_id, path.join(setup.root, file), { actor: "main", tool: "write_file", call_id: "w", at: Date.now(), sha256: "x", prior_birthtime: null });
+  for (const file of files) record_write(chat_id, path.join(setup.root, file), { actor: "main", tool: "write_file", at: Date.now(), sha256: "x", prior_birthtime: null });
 };
 
 test("only the program and the script or code element of a process call must be literal", () => {

@@ -1,6 +1,6 @@
 import { emit, invoke } from "./channel.ts";
 
-export type WindowState = { maximized: boolean; fullscreen: boolean; focused: boolean; zoom: number };
+export type WindowState = { maximized: boolean; focused: boolean };
 
 export const app_channels = {
   "window:minimize": invoke<[], void>(),
@@ -8,7 +8,7 @@ export const app_channels = {
   "window:close": invoke<[], void>(),
   "window:fullscreen": invoke<[], void>(),
   "window:state": invoke<[], WindowState>(),
-  "window:zoom": invoke<[delta: number], number>(),
+  "window:zoom": invoke<[delta: number], void>(),
   "window:changed": emit<WindowState>(),
   "shell:open_external": invoke<[url: string], void>(),
   "shell:reveal_path": invoke<[path: string], void>(),

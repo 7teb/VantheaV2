@@ -18,7 +18,7 @@ There is no switch to turn workflows on; when the main agent runs one depends on
 
 ## Watching and stopping
 
-Before a workflow starts, the script passes the automatic review like a task for an agent. When the review cannot decide or is unavailable, the card "May I run the workflow <name>?" ("Darf ich den Workflow <name> ausführen?") shows its description, the script and the args as code.
+A workflow starts at once in every permission mode; its script and args are not reviewed.
 
 In the chat the run_workflow call is one compact tool row that never opens in place. While the workflow runs it reads "Running workflow <name>" ("Workflow <name> läuft") with the shimmer. Afterwards it reads "Ran workflow <name>" ("Workflow <name> ausgeführt"), "Workflow <name> failed" ("Workflow <name> fehlgeschlagen"), "Stopped workflow <name>" ("Workflow <name> gestoppt") or "Workflow <name> interrupted" ("Workflow <name> unterbrochen"). The row shows no agent count; that sits in the Background Tasks panel. A click on the row opens the Background Tasks panel at that workflow (tooltip "Show in Background Tasks", "In Background Tasks anzeigen"); a row whose run no longer exists cannot be clicked. The tool group the row sits in stays closed like any group, and while the workflow runs its head names the running workflow. The turn that started the workflow keeps "Working for" ("In Bearbeitung seit") and does not fold until the workflow has ended.
 
@@ -26,7 +26,7 @@ In the Background Tasks panel a workflow is an entry of its own in Running or Fi
 
 - The lines the script wrote with log(). An error that parallel() or pipeline() caught shows in orange.
 - The agents grouped by phase, in the order they were started: the phase title with done/total and its detail from meta, then one row per agent with a status icon (empty circle starting, spinner running, check completed or cached, slashed circle skipped or stopped, red alert failed or interrupted), its label, its role (Explore, Worker, the role name, or "Own role" ("Eigene Rolle") for a role defined inline), a status word where the icon is not enough (Starting, Waiting for approval, Cached, Skipped, Stopped, Failed, Interrupted) and its time. The reason a failed, skipped or stopped agent ended sits under its row. Hovering an agent shows its model, effort and worktree branch. Agents without a phase have no title above them.
-- After the end: the script's error or the stop reason, or "Return value" ("Rückgabewert") with the start of the returned JSON (600 characters; the main agent gets the whole value).
+- After the end: the script's error or the stop reason, or "Return value" ("Rückgabewert") with the start of the returned JSON (600 characters). The main agent does not get the value in its context: its notice names the result file, and it reads the complete file with PowerShell, like an agent report.
 - A footer with the counts ("2 running, 14 completed, 3 cached", "2 laufend, 14 abgeschlossen, 3 aus dem Cache") and, after the end, its end state.
 
 When the workflow has ended, a row "Result of workflow <name>" ("Ergebnis von Workflow <name>") shows where the main agent received the result, marked Failed, Stopped or Interrupted when it did not complete. It does not open.
@@ -48,4 +48,4 @@ A `.js` file in `.vantheax\workflows\` of the project or in `%APPDATA%\VantheaX\
 
 ## Where the data lives
 
-`%APPDATA%\VantheaX\v2\workflows\runs\<run id>\` holds `script.js`, `state.json` (status, phases, agents, log lines), `journal.jsonl` (every agent call and result) and `result.json` (the return value). Runs stay until their chat is deleted.
+`%APPDATA%\VantheaX\v2\workflows\runs\<run id>\` holds `script.js`, `state.json` (status, phases, agents, log lines), `journal.jsonl` (every agent call and result) and `result.md` (the return value: a returned string as it is, any other value as JSON in a code block). Runs stay until their chat is deleted.

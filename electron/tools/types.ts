@@ -21,7 +21,7 @@ export type ToolSpec = { name: string; description: string; parameters: JsonSche
 
 export type SideMessage = { role: "system" | "user" | "assistant"; content: string };
 
-export type SideModelCall = ((role: SideModelRole, messages: SideMessage[], max_tokens: number | null, signal: AbortSignal) => Promise<string>) & { model_id?: (role: SideModelRole) => Promise<string> };
+export type SideModelCall = (role: SideModelRole, messages: SideMessage[], max_tokens: number | null, signal: AbortSignal) => Promise<string>;
 
 export type ReviewCall = { session_id: string; system: string; parts: { text: string; marker: boolean }[]; schema: { name: string; schema: JsonSchema } };
 
@@ -42,8 +42,6 @@ export type ActorReview = {
 export type Reviewer = Omit<ActorReview, "mirror"> & { record: (entry: ReviewRecord) => Promise<void> };
 
 export type PeerRequest = { to: string; type: PeerType; about: string; summary: string; text: string; in_reply_to: string | null };
-
-export type TextGate = { kind: "pass" } | { kind: "denied"; text: string; reason: string } | { kind: "declined"; text: string };
 
 export type PeerSend = (request: PeerRequest) => Promise<ToolResult>;
 

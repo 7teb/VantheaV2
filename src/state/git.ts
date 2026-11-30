@@ -5,6 +5,7 @@ import { is_secret_path } from "../../shared/secret-path.ts";
 import { api } from "../api/bridge.ts";
 import { create_store } from "./create-store.ts";
 import { files_store, shown_view, type FilesState } from "./files.ts";
+import { without } from "./record.ts";
 
 export type GitSurface = "files" | "changes" | "history" | "diff";
 
@@ -29,6 +30,13 @@ export const shown_root = (state: FilesState): string | null => shown_view(state
 export const git_view_of = (state: GitState, root: string | null): GitView => (root === null ? none : (state.views[root] ?? none));
 
 export const git_ui_of = (state: GitState, key: string): GitUi => state.ui[key] ?? default_ui;
+
+export const branch_of = (root: string): string | null => {
+  const view = git_store.get().views[root];
+  return view?.kind === "repo" ? (view.branch.name ?? "") : null;
+};
+
+export const shown_files_scope = () => shown_view(files_store.get()).scope;
 
 const listed = new WeakMap<GitView, GitEntry[]>();
 
@@ -102,23 +110,21 @@ export const remember_history_top = (key: string, top: number) => patch_ui_of(ke
 export const set_viewer_mode = (path: string, mode: ViewerMode) =>
   patch_ui((ui) => ((ui.modes[path] ?? "file") === mode ? ui : { ...ui, modes: { ...ui.modes, [path]: mode } }));
 
-const without_ui = (state: GitState, key: string): Record<string, GitUi> => Object.fromEntries(Object.entries(state.ui).filter(([entry]) => entry !== key));
-
 export const adopt_git = (from_key: string, chat_id: string) =>
   git_store.update((state) => {
     const ui = state.ui[from_key];
-    return ui ? { ...state, ui: { ...without_ui(state, from_key), [chat_id]: ui } } : state;
+    return ui ? { ...state, ui: { ...without(state.ui, from_key), [chat_id]: ui } } : state;
   });
 
 export const refresh_git = () => {
-  const { scope } = shown_view(files_store.get());
+  const scope = shown_files_scope();
   api.invoke("git:refresh", scope).catch((error: unknown) => console.error(`[git] git:refresh failed for chat ${scope.chat_id ?? "none"} in ${scope.project_path || "no project"}`, error));
 };
 
 export const init_git = (): (() => void) => {
   const stop_changed = api.on("git:changed", apply_change);
   const stop_removed = api.on("chats:removed", ({ chat_id }) =>
-    git_store.update((state) => (state.ui[chat_id] ? { ...state, ui: without_ui(state, chat_id) } : state)),
+    git_store.update((state) => (state.ui[chat_id] ? { ...state, ui: without(state.ui, chat_id) } : state)),
   );
   let key = files_store.get().key;
   const stop_key = files_store.subscribe(() => {

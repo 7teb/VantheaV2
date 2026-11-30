@@ -7,7 +7,7 @@ import { turn_layout } from "../src/features/chat/origin-steps.ts";
 import { member_facts, turn_shape } from "../src/features/chat/turn-shape.ts";
 import { group_head } from "../src/features/tools/group-head.ts";
 import { tool_label, tool_meta } from "../src/features/tools/tool-meta.ts";
-import { group_label } from "../src/features/tools/tool-summary.ts";
+import { group_phrases, joined_phrases } from "../src/features/tools/tool-summary.ts";
 import {
   agent_meta,
   agent_ms,
@@ -76,15 +76,15 @@ test("tool rows name the workflow from the view, the approval, the args or the s
 
 test("groups count started and stopped workflows in their own words", () => {
   const steps = [tool_step("run_workflow", workflow_tool_view(), "done", {}, "a"), tool_step("stop_workflow", workflow_tool_view("stopped"), "done", { run_id }, "b"), tool_step("run_workflow", workflow_tool_view(), "done", {}, "c")];
-  assert.equal(group_label(t, steps), "Ran workflows, stopped a workflow");
-  assert.equal(group_label(de, [steps[0]!]), "Einen Workflow ausgeführt");
+  assert.equal(joined_phrases(group_phrases(t, steps)), "Ran workflows, stopped a workflow");
+  assert.equal(joined_phrases(group_phrases(de, [steps[0]!])), "Einen Workflow ausgeführt");
 });
 
-test("a group head shows a running workflow once nothing else streams, with the workflow start time", () => {
+test("a group head shows a running workflow once nothing else streams", () => {
   const read = tool_step("read_file", null, "done", { path: "a.ts" }, "r");
   const steps = [read, tool_step("run_workflow", workflow_tool_view(), "done", {}, "w")];
   const live = summary_of("running", []);
-  assert.deepEqual(group_head(t, steps, false, false, live), { kind: "workflow", key: "workflow:Running workflow review-changes", label: "Running workflow review-changes", started_at: Date.parse(at(0)) });
+  assert.deepEqual(group_head(t, steps, false, false, live), { kind: "workflow", key: "workflow:Running workflow review-changes", label: "Running workflow review-changes" });
   assert.deepEqual(group_head(t, steps, false, false, null), { kind: "done", key: "done:Read a file, ran a workflow:0", label: "Read a file, ran a workflow", phrases: ["read a file", "ran a workflow"], denied: 0 });
   const streaming = [read, tool_step("run_command", null, "running", { command: "npm test" }, "c")];
   assert.deepEqual(group_head(t, streaming, true, false, live), { kind: "tool", key: "tool:Running npm test", label: "Running npm test" });

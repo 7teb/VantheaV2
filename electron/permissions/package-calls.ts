@@ -1,3 +1,4 @@
+import { single } from "./command-values.ts";
 import { resolved, type Value } from "./command-walk.ts";
 import { launch_gap } from "./launch-targets.ts";
 import { npm_command } from "./npm-command.ts";
@@ -19,8 +20,6 @@ const local_path = /^(?:\.{1,2}(?:[\\/]|$)|[A-Za-z]:[\\/]|[\\/])|^[^:]*[\\/]/;
 const yarn_commands = /^(?:add|audit|autoclean|bin|cache|check|config|constraints|create|dedupe|dlx|exec|generate-lock-entry|global|help|import|info|init|install|licenses|link|list|login|logout|node|npm|outdated|owner|pack|patch|patch-commit|plugin|policies|publish|rebuild|remove|search|self-update|set|tag|team|unlink|unplug|up|upgrade|upgrade-interactive|version|versions|why|workspace|workspaces)$/;
 
 const pnpm_commands = /^(?:add|approve-builds|audit|bin|cache|catalog|config|create|dedupe|deploy|dlx|doctor|env|exec|explain|fetch|help|import|init|install|link|list|login|logout|ls|outdated|pack|patch|patch-commit|patch-remove|pm|prefix|prune|publish|rebuild|remove|root|self-update|server|setup|store|unlink|update|up|version|view|why)$/;
-
-const single = (value: Value | undefined): string | null => (value && "values" in value && value.values.length === 1 && !value.list ? (value.values[0] ?? null) : null);
 
 export const package_call = (args: CallArg[], manager: string): { call: PackageCall | null; gaps: string[] } => {
   let index = 0;

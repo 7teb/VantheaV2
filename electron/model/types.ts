@@ -64,7 +64,7 @@ const reasoning_text = (reasoning: string | undefined, required: boolean): strin
   return required ? passback_placeholder : "";
 };
 
-const wire_message = (message: ApiMessage, keep_reasoning: boolean, reasoning_required: boolean): ApiMessage => {
+const wire_message = (message: ApiMessage, keep_details: boolean, keep_text: boolean, reasoning_required: boolean): ApiMessage => {
   if (message.role === "user") {
     return { role: "user", content: message.content };
   }
@@ -72,8 +72,8 @@ const wire_message = (message: ApiMessage, keep_reasoning: boolean, reasoning_re
     return message;
   }
   const { tool_calls, reasoning_details, reasoning, ...rest } = message;
-  const details = keep_reasoning && reasoning_details?.length ? reasoning_details : null;
-  const text = keep_reasoning && !details ? reasoning_text(reasoning, reasoning_required) : "";
+  const details = keep_details && reasoning_details?.length ? reasoning_details : null;
+  const text = keep_text && !details ? reasoning_text(reasoning, reasoning_required) : "";
   return {
     ...rest,
     ...(tool_calls?.length ? { tool_calls } : {}),
@@ -92,5 +92,11 @@ export const sent_messages = (messages: ApiMessage[]): SentMessage[] => {
   return sent.map((message, index) => ({ message, current_turn: index > last_user }));
 };
 
-export const wire_messages = (messages: ApiMessage[], reasoning_passback: boolean): ApiMessage[] =>
-  sent_messages(messages).map(({ message, current_turn }) => wire_message(message, reasoning_passback || current_turn, reasoning_passback && current_turn));
+export type ReasoningReplay = Pick<ModelEntry, "reasoning_passback" | "reasoning_required">;
+
+export const current_turn_reasoning: ReasoningReplay = { reasoning_passback: false };
+
+export const wire_messages = (messages: ApiMessage[], replay: ReasoningReplay): ApiMessage[] =>
+  sent_messages(messages).map(({ message, current_turn }) =>
+    wire_message(message, replay.reasoning_passback || current_turn, current_turn || replay.reasoning_required === true, replay.reasoning_required === true && current_turn),
+  );

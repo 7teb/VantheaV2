@@ -6,7 +6,7 @@ import { clock_label } from "./scheduled-time.ts";
 import type { TrailMark, TrailResult } from "./task-state.ts";
 import "./RunTrail.css";
 
-export const result_keys: Record<TrailResult, MessageKey> = {
+const result_keys: Record<TrailResult, MessageKey> = {
   quiet: "scheduled.no_new_activity",
   new: "scheduled.result_new",
   failed: "scheduled.result_failed",

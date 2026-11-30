@@ -6,15 +6,15 @@ import {
   convert_legacy_state,
   empty_state,
   high_confidence,
+  memory_rank,
   normalize_entry,
   parse_state,
-  relevance,
   same_scope,
   new_memory_id,
   type MemoryEntry,
   type MemoryState,
 } from "./records.ts";
-import { clean_text, manual_memory_key, memory_handle, memory_text_chars, similarity, words_for } from "./text.ts";
+import { clean_text, manual_memory_key, memory_handle, memory_text_chars, similarity } from "./text.ts";
 
 export type MemoryFiles = { file: string; legacy_file: string };
 
@@ -220,11 +220,10 @@ const in_scope = (project: string): MemoryEntry[] => confirmed().filter((entry) 
 
 export const memory_count = (project_path: string): number => in_scope(path_key(project_path)).length;
 
-export const retrieve_memories = (project_path: string, query: string, limit: number): MemoryEntry[] => {
+export const retrieve_memories = (project_path: string, limit: number): MemoryEntry[] => {
   const project = path_key(project_path);
-  const words = words_for(query);
   return in_scope(project)
-    .map((entry) => ({ entry, score: relevance(entry, words, project) }))
+    .map((entry) => ({ entry, score: memory_rank(entry, project) }))
     .sort((a, b) => b.score - a.score || b.entry.updated_at.localeCompare(a.entry.updated_at))
     .slice(0, limit)
     .map((item) => item.entry);

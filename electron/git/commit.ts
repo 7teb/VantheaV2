@@ -1,5 +1,5 @@
 import type { CommitDetail, CommitFile, GitFileDiff } from "../../shared/git-view.ts";
-import { parse_numstat, parse_raw } from "../../shared/git/numstat-parse.ts";
+import { parse_diff_records, parse_raw, type RawRecord } from "../../shared/git/numstat-parse.ts";
 import { decode_text } from "../storage/text-codec.ts";
 import { classify_diff, diff_flags, missing_object, type GitReadAccess } from "./diff.ts";
 import { commit_time } from "./history.ts";
@@ -36,8 +36,8 @@ const read_head = async (access: GitReadAccess, hash: string): Promise<CommitHea
   return parse_commit_head(git_ok(output, `git rev-list ${hash} in ${access.root}`).toString("utf8"));
 };
 
-const listed_files = (text: string, hash: string): ListedFile[] =>
-  parse_raw(text).flatMap((record): ListedFile[] => {
+const listed_files = (raw: RawRecord[], hash: string): ListedFile[] =>
+  raw.flatMap((record): ListedFile[] => {
     const status = file_statuses[record.status];
     if (status) return [{ status, path: record.path, orig_path: record.orig_path }];
     console.warn(`[git] commit ${hash} lists ${record.path} with the unexpected status ${record.status}, the file is left out`);
@@ -45,8 +45,9 @@ const listed_files = (text: string, hash: string): ListedFile[] =>
   });
 
 export const commit_files = (text: string, hash: string): CommitFile[] => {
-  const counts = new Map(parse_numstat(text).map((record) => [`${record.orig_path ?? ""}\0${record.path}`, record]));
-  return listed_files(text, hash).map((file) => {
+  const { numstat, raw } = parse_diff_records(text);
+  const counts = new Map(numstat.map((record) => [`${record.orig_path ?? ""}\0${record.path}`, record]));
+  return listed_files(raw, hash).map((file) => {
     const count = counts.get(`${file.orig_path ?? ""}\0${file.path}`);
     if (!count) {
       throw new Error(`git diff-tree for commit ${hash} printed no line counts for ${file.path}`);
@@ -65,7 +66,7 @@ const read_files = async (access: GitReadAccess, head: CommitHead): Promise<Comm
   }
   const listed = await diff_tree(["--no-renames", "--raw"]);
   const text = git_ok(listed, `git diff-tree --no-renames ${head.hash} in ${top}`).toString("utf8");
-  return { files: listed_files(text, head.hash).map((file) => ({ ...file, added: null, removed: null })), counted: false };
+  return { files: listed_files(parse_raw(text), head.hash).map((file) => ({ ...file, added: null, removed: null })), counted: false };
 };
 
 const read_file_diff = async (access: GitReadAccess, head: CommitHead, file: CommitFile): Promise<GitFileDiff> => {

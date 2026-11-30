@@ -1,4 +1,4 @@
-export { Icon, type IconComponent, type IconProps } from "./icons-base.tsx";
+export type { IconComponent } from "./icons-base.tsx";
 export * from "./icons-brand.tsx";
 export * from "./icons-browser.tsx";
 export * from "./icons-chat.tsx";

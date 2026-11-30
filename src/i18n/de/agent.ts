@@ -1,14 +1,6 @@
 import type { agent as en } from "../en/agent.ts";
 
 export const agent: Record<keyof typeof en, string> = {
-  "agent.not_running": "lief nicht, es wurde nichts gestoppt",
-  "agent.stopped": "gestoppt",
-  "agent.deploying": "Agent wird deployed",
-  "agent.deployed": "Agent deployed",
-  "agent.failed": "Agent fehlgeschlagen",
-  "agent.canceled": "Agent abgebrochen",
-  "agent.interrupted": "Agent unterbrochen",
-  "agent.context_limit": "Agent-Context-Limit erreicht",
   "agent.view_transcript": "Transcript öffnen",
   "agent.transcript": "Agent-Transcript",
   "agent.prompt": "Prompt",
@@ -36,6 +28,5 @@ export const agent: Record<keyof typeof en, string> = {
   "agent.peer_type_question": "Frage",
   "agent.peer_type_answer": "Antwort",
   "agent.peer_about": "Zu {x}",
-  "agent.peer_reply_to": "Antwort auf {x}",
   "agent.main_message": "Nachricht vom übergeordneten Agenten erhalten",
 };

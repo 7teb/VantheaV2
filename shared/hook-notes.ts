@@ -77,7 +77,7 @@ export const parse_hook_notice = (text: string): HookNote | null => {
   return { event, runs, ...(typeof raw.prompt === "string" ? { prompt: raw.prompt } : {}) };
 };
 
-export const hook_blocked_turn = (message: Message | undefined): message is AssistantMessage =>
+const hook_blocked_turn = (message: Message | undefined): message is AssistantMessage =>
   message?.role === "assistant" && (message.status === "blocked" || message.status === "stopped") && message.error?.kind === "hook";
 
 export const without_blocked_prompts = (messages: Message[]): Message[] =>

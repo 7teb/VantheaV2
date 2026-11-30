@@ -38,8 +38,6 @@ export const review_schema: JsonSchema = {
   additionalProperties: false,
 };
 
-export const review_response_format = { type: "json_schema", json_schema: { name: review_schema_name, strict: true, schema: review_schema } };
-
 const max_answer_chars = 8000;
 
 const reason_chars = 400;

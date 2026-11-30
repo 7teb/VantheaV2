@@ -13,16 +13,14 @@ const make_tab = (tab_id = "browser-1:a") => ({
   waiters: new Set<() => void>(),
 });
 
-const button = (tab_id: string, epoch: number, created_at: number): SnapshotRef => ({
+const button = (epoch: number): SnapshotRef => ({
   ...read_ax_node({ backendDOMNodeId: 9, role: { value: "button" }, name: { value: "Save" } }),
-  tab_id,
   session_id: "",
   epoch,
-  created_at,
 });
 
 const snapshot_of = (tab: ReturnType<typeof make_tab>, created_at: number) =>
-  store_snapshot(tab, { tab_id: tab.tab_id, epoch: tab.epoch, created_at, consumed: false, refs: new Map([["b1", button(tab.tab_id, tab.epoch, created_at)]]), frames: new Map() });
+  store_snapshot(tab, { epoch: tab.epoch, created_at, consumed: false, refs: new Map([["b1", button(tab.epoch)]]), frames: new Map() });
 
 test("snapshot ids carry the tab id even when it contains colons", () => {
   const tab = make_tab();

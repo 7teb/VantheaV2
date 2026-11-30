@@ -40,7 +40,7 @@ export const BalanceLine = ({ has_key, revision }: { has_key: boolean; revision:
     return <span className="balance-line is-muted">{t("settings.balance_no_key")}</span>;
   }
   if (state.status === "loading") {
-    return <Skeleton width={150} height={12} radius={5} className="balance-skeleton" />;
+    return <Skeleton width={150} height={12} radius={5} />;
   }
   if (state.status === "failed" || state.balance === null) {
     return <span className="balance-line is-muted">{t("settings.balance_unavailable")}</span>;

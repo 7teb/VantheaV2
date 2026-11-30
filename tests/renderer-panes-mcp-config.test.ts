@@ -47,6 +47,7 @@ test("real trailing commas are removed outside strings only, escaped quotes incl
     cwd: "",
     env: { K: "b,}" },
     enabled: true,
+    skip_review: false,
   });
 });
 
@@ -60,7 +61,7 @@ test("text that is not a server config is rejected", () => {
 
 test("drafts round-trip to configs with trimmed lines and KEY=value env", () => {
   const config = draft_config({ name: "x", command: " uvx ", args: "a\n\n  b c  \r\n", env: "KEY=v=1\nbad\n=nokey\n SPACED = yes ", cwd: " D:\\x " });
-  assert.deepEqual(config, { command: "uvx", args: ["a", "b c"], cwd: "D:\\x", env: { KEY: "v=1", SPACED: "yes" }, enabled: true });
+  assert.deepEqual(config, { command: "uvx", args: ["a", "b c"], cwd: "D:\\x", env: { KEY: "v=1", SPACED: "yes" }, enabled: true, skip_review: false });
   assert.deepEqual(draft_config(config_draft("x", config)), config);
 });
 

@@ -11,7 +11,8 @@
     "vision": true,
     "context_length": 1048576,
     "max_output": 65536,
-    "note": "Google's flagship reasoning model for software engineering and long multi-step agent work. Reads images, 1M window. 2 USD per million input tokens and 10 USD per million output tokens while the launch discount lasts (list price 4 and 20). Not yet measured in VantheaX: check its work on multi-step or tricky tasks."
+    "note": "Google's flagship reasoning model for software engineering and long multi-step agent work. Reads images, 1M window. 2 USD per million input tokens and 10 USD per million output tokens while the launch discount lasts (list price 4 and 20). Not yet measured in VantheaX: check its work on multi-step or tricky tasks.",
+    "reasoning_passback": true
   },
   {
     "id": "google/gemini-4-carbon",
@@ -25,7 +26,8 @@
     "vision": true,
     "context_length": 1048576,
     "max_output": 65536,
-    "note": "Frontier Gemini 4 model from Google for coding, agent work and complex reasoning. Reads images, 1M window. 2 USD per million input tokens and 10 USD per million output tokens. Not yet measured in VantheaX: check its work on multi-step or tricky tasks."
+    "note": "Frontier Gemini 4 model from Google for coding, agent work and complex reasoning. Reads images, 1M window. 2 USD per million input tokens and 10 USD per million output tokens. Not yet measured in VantheaX: check its work on multi-step or tricky tasks.",
+    "reasoning_passback": true
   },
   {
     "id": "google/gemini-4-neon",
@@ -39,7 +41,8 @@
     "vision": true,
     "context_length": 1048576,
     "max_output": 65536,
-    "note": "Fast, mid-priced Gemini 4 model from Google for coding and agent work, built for repository and terminal coding. Reads images, 1M window. 3 USD per million input tokens and 15 USD per million output tokens. Not yet measured in VantheaX: check its work on multi-step or tricky tasks."
+    "note": "Fast, mid-priced Gemini 4 model from Google for coding and agent work, built for repository and terminal coding. Reads images, 1M window. 3 USD per million input tokens and 15 USD per million output tokens. Not yet measured in VantheaX: check its work on multi-step or tricky tasks.",
+    "reasoning_passback": true
   },
   {
     "id": "google/gemini-4-hydrogen",
@@ -52,6 +55,7 @@
     "vision": true,
     "context_length": 1048576,
     "max_output": 65536,
-    "note": "High-efficiency Gemini 4 model from Google for high-throughput agent work and coding at lower cost and latency. Reads images, 1M window. 1.5 USD per million input tokens and 7.5 USD per million output tokens. Not yet measured in VantheaX: check its work on multi-step or tricky tasks."
+    "note": "High-efficiency Gemini 4 model from Google for high-throughput agent work and coding at lower cost and latency. Reads images, 1M window. 1.5 USD per million input tokens and 7.5 USD per million output tokens. Not yet measured in VantheaX: check its work on multi-step or tricky tasks.",
+    "reasoning_passback": true
   }
 ]

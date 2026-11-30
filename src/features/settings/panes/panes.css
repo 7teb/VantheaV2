@@ -12,7 +12,6 @@
   font-size: var(--font-size-ui);
 }
 
-.settings-group > .pane-note,
 section + .pane-note {
   padding: var(--space-4) 2px;
 }

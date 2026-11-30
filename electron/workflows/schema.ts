@@ -1,3 +1,5 @@
+import { is_record } from "../storage/coerce.ts";
+
 type Schema = Record<string, unknown>;
 
 const types = ["object", "array", "string", "number", "integer", "boolean", "null"] as const;
@@ -30,8 +32,6 @@ const keywords = new Set([
 
 export const supported_keywords = [...keywords];
 
-const is_schema = (value: unknown): value is Schema => typeof value === "object" && value !== null && !Array.isArray(value);
-
 const type_list = (schema: Schema): TypeName[] | null => {
   const raw = schema.type;
   if (raw === undefined) {
@@ -43,7 +43,7 @@ const type_list = (schema: Schema): TypeName[] | null => {
 const count = (value: unknown): boolean => typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 const check_node = (schema: unknown, at: string): string | null => {
-  if (!is_schema(schema)) {
+  if (!is_record(schema)) {
     return `${at} must be a schema object`;
   }
   for (const key of Object.keys(schema)) {
@@ -58,7 +58,7 @@ const check_node = (schema: unknown, at: string): string | null => {
     }
   }
   if (schema.properties !== undefined) {
-    if (!is_schema(schema.properties)) {
+    if (!is_record(schema.properties)) {
       return `${at}.properties must be an object of schemas`;
     }
     for (const [name, child] of Object.entries(schema.properties)) {
@@ -70,7 +70,7 @@ const check_node = (schema: unknown, at: string): string | null => {
     if (!Array.isArray(schema.required) || schema.required.some((name) => typeof name !== "string")) {
       return `${at}.required must be an array of property names`;
     }
-    const known = is_schema(schema.properties) ? Object.keys(schema.properties) : [];
+    const known = is_record(schema.properties) ? Object.keys(schema.properties) : [];
     const missing = schema.required.filter((name) => !known.includes(name as string));
     if (missing.length && schema.additionalProperties === false) {
       return `${at}.required names ${missing.join(", ")}, which ${at}.properties does not define while additionalProperties is false, so no value can satisfy it`;
@@ -131,10 +131,10 @@ const check_node = (schema: unknown, at: string): string | null => {
 };
 
 export const check_schema = (schema: unknown): string | null => {
-  if (!is_schema(schema)) {
+  if (!is_record(schema)) {
     return "schema must be a JSON Schema object";
   }
-  if (schema.type !== "object" || !is_schema(schema.properties)) {
+  if (schema.type !== "object" || !is_record(schema.properties)) {
     return "the schema root must be { type: 'object', properties: { ... } }";
   }
   const required = Array.isArray(schema.required) ? schema.required : [];
@@ -186,30 +186,30 @@ const validate_node = (schema: Schema, value: unknown, pointer: string, errors: 
   if (Array.isArray(value)) {
     if (count(schema.minItems) && value.length < (schema.minItems as number)) errors.push(`${where(pointer)} must have at least ${schema.minItems} items`);
     if (count(schema.maxItems) && value.length > (schema.maxItems as number)) errors.push(`${where(pointer)} must have at most ${schema.maxItems} items`);
-    if (is_schema(schema.items)) {
+    if (is_record(schema.items)) {
       for (const [index, item] of value.entries()) validate_node(schema.items, item, `${pointer}${pointer_part(index)}`, errors);
     }
   }
   if (actual === "object") {
     const record = value as Record<string, unknown>;
-    const properties = is_schema(schema.properties) ? schema.properties : {};
+    const properties = is_record(schema.properties) ? schema.properties : {};
     for (const name of Array.isArray(schema.required) ? schema.required : []) {
       if (typeof name === "string" && !Object.hasOwn(record, name)) errors.push(`${where(pointer)} is missing the required property ${name}`);
     }
     for (const [name, child] of Object.entries(record)) {
       const declared = properties[name];
-      if (is_schema(declared)) {
+      if (is_record(declared)) {
         validate_node(declared, child, `${pointer}${pointer_part(name)}`, errors);
       } else if (schema.additionalProperties === false) {
         errors.push(`${where(pointer)} has the property ${name}, which the schema does not allow`);
-      } else if (is_schema(schema.additionalProperties)) {
+      } else if (is_record(schema.additionalProperties)) {
         validate_node(schema.additionalProperties, child, `${pointer}${pointer_part(name)}`, errors);
       }
     }
   }
   const branch_errors = (branch: unknown): string[] => {
     const found: string[] = [];
-    if (is_schema(branch)) validate_node(branch, value, pointer, found);
+    if (is_record(branch)) validate_node(branch, value, pointer, found);
     return found;
   };
   if (Array.isArray(schema.allOf)) {

@@ -112,7 +112,8 @@ test("the sent estimate leaves out earlier-turn reasoning the wire form strips, 
     { role: "assistant", content: "b", reasoning: "s".repeat(400) },
   ];
   assert.equal(sent_estimate(messages, [], model), estimate_messages(messages) - 1000);
-  assert.equal(sent_estimate(messages, [], { ...model, reasoning_passback: true }), estimate_messages(messages));
+  assert.equal(sent_estimate(messages, [], { ...model, reasoning_passback: true, reasoning_required: true }), estimate_messages(messages));
+  assert.equal(sent_estimate(messages, [], { ...model, reasoning_passback: true }), estimate_messages(messages) - 1000);
 });
 
 const tool_pair = (id: string, chars: number): ApiMessage[] => [

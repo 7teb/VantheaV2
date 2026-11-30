@@ -27,9 +27,51 @@
     visibility: hidden;
   }
 
-  .tooltip > span {
+  .tooltip-label {
     overflow-wrap: anywhere;
     white-space: pre-line;
+  }
+
+  .tooltip[data-card] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    min-width: 200px;
+    max-width: 320px;
+    padding: 0;
+  }
+
+  .tooltip[data-card] .tooltip-label {
+    padding: 7px 10px 6px;
+    font-weight: var(--weight-semibold);
+  }
+
+  .tooltip-details {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px var(--space-3);
+    margin: 0;
+    padding: 7px 10px 8px;
+    border-top: 1px solid var(--raised-divider);
+  }
+
+  .tooltip-detail {
+    display: contents;
+  }
+
+  .tooltip-detail dt {
+    color: var(--text-tertiary);
+  }
+
+  .tooltip-detail dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .tooltip-detail dd[data-mono] {
+    font-family: var(--font-mono);
   }
 
   .tooltip-hint {

@@ -51,7 +51,6 @@ test("build_system_prompt applies the variant only when claude_plan is set", asy
       personality: "pragmatic" as const,
       project_root: root,
       chat_id: "claude-prompt-chat",
-      user_text: "hello",
       tools: [],
       user_attachments: true,
       effort: "high",

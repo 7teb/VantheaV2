@@ -24,7 +24,6 @@ const run_attempt = async (body: string, cache_key: string | undefined, signal: 
       text: assembly.content.trim(),
       usage: assembly.usage,
       meta: {
-        id: assembly.response_id,
         finish_reason: assembly.finish_reason,
         cached_tokens: assembly.cached_tokens,
         cache_write_tokens: assembly.cache_write_tokens,

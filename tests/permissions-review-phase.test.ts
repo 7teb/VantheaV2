@@ -142,7 +142,7 @@ test("entering the review twice in one scope sets and clears the phase once", as
   assert.deepEqual(phases(p), ["review", "none"]);
 });
 
-const mcp_call = (extra: Partial<McpCall> = {}): McpCall => ({ server: "ce", tool: "write_memory", tier: "state_change", args: { address: "0x10" }, scope: null, trusted: false, ...extra });
+const mcp_call = (extra: Partial<McpCall> = {}): McpCall => ({ server: "ce", tool: "write_memory", tier: "state_change", args: { address: "0x10" }, scope: null, trusted: false, skip_review: false, ...extra });
 
 test("an auto-mode MCP review sets the phase around the model call", async () => {
   const stub = review_stub([answer("deny", "patches the game")]);

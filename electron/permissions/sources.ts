@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { ScriptRole } from "../../shared/review.ts";
 import { is_inside, project_real_root } from "../project/scope.ts";
-import { error_code, error_text, missing_path } from "../storage/coerce.ts";
+import { error_code_or_text, error_text, missing_path } from "../storage/coerce.ts";
 import { path_key } from "../storage/paths.ts";
 import { build_description, build_references } from "./build-inputs.ts";
 import { against_location, join_states, resolved, source_depth, unresolved, walk_command, type Effect, type Step, type Value, type WalkState } from "./command-walk.ts";
@@ -30,7 +30,6 @@ export type ScriptFile = {
   outside: boolean;
   role: ScriptRole;
   sha256: string | null;
-  bytes: number;
   chars: number;
   text: string | null;
   binary: boolean;
@@ -38,7 +37,7 @@ export type ScriptFile = {
   change: ChangeMark | null;
 };
 
-export type CommandSources = { files: ScriptFile[]; gaps: string[]; catastrophic: string[]; complete: boolean; hash: string; pins: ScriptPin[]; programs: ProgramFact[]; notes: string[] };
+export type CommandSources = { files: ScriptFile[]; gaps: string[]; catastrophic: string[]; hash: string; pins: ScriptPin[]; programs: ProgramFact[]; notes: string[] };
 
 export type SourceScope = { chat_id: string; chat_started_at: number; env?: Record<string, string | undefined>; shell?: Dialect; app_roots?: readonly string[] };
 
@@ -156,7 +155,7 @@ export const inspect_command_sources = async (project_root: string, cwd: string,
         pin(file, await file_sha256(file));
       } catch (error) {
         if (missing_path(error)) pin(file, null);
-        else gap("Source is unavailable: " + file + " (" + (error_code(error) || error_text(error)) + ")");
+        else gap("Source is unavailable: " + file + " (" + error_code_or_text(error) + ")");
       }
       if (!command.includes(written)) add_payload(written, dialect ?? "powershell");
       const exit = (await inspect(written, depth + 1, { dialect, origin: file, state, walk_depth: 0, language: language ?? source_language(file), entry: true })) ?? state;
@@ -186,11 +185,11 @@ export const inspect_command_sources = async (project_root: string, cwd: string,
     }
   };
   const installed = (location: Value, depth: number) => discover({ location, language: "js", runner: null, paths: [] }, depth);
-  const launches = launch_resolver({ scope, inside, gap, note, pin, follow, installed });
+  const launches = launch_resolver({ scope, inside, gap, pin, follow, installed });
   const entries = source_entries({ inside, gap, pin, touch, follow, load, discover, locations, add_fact: launches.add_fact, scan: (text, depth, origin, location) => inspect(text, depth, { dialect: script_dialect(origin), origin, state: opening(location, "cmd"), walk_depth: 0 }) });
   const add_payload = (text: string, dialect: Dialect) => {
     if (files.some((file) => file.role === "payload" && file.text === text)) return;
-    files.push({ id: `s${files.length + 1}`, path: "", abs: "", outside: false, role: "payload", sha256: null, bytes: Buffer.byteLength(text), chars: text.length, text, binary: false, over_limit: false, change: null });
+    files.push({ id: `s${files.length + 1}`, path: "", abs: "", outside: false, role: "payload", sha256: null, chars: text.length, text, binary: false, over_limit: false, change: null });
     const hit = floor_reason(text, floor_scope, dialect);
     if (hit) add(catastrophic, "payload: " + hit);
   };
@@ -299,5 +298,5 @@ export const inspect_command_sources = async (project_root: string, cwd: string,
   if (callers_resolved && reaching_main.length) gap("A loaded module reaches into the started script, so arguments taken from its own call sites are not proven: " + reaching_main.join(", "));
   if (sources.unlisted()) note(`loaded files over the limit of ${sources.listed_limit}, not read: ${sources.unlisted()}`);
   const pin_list = [...sources.pins.values()];
-  return { files, gaps, catastrophic, complete: gaps.length === 0, hash: pins_digest(pin_list), pins: pin_list, programs: launches.programs, notes };
+  return { files, gaps, catastrophic, hash: pins_digest(pin_list), pins: pin_list, programs: launches.programs, notes };
 };

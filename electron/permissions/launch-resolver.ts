@@ -1,7 +1,7 @@
 import path from "node:path";
 import { is_secret_path } from "../../shared/secret-path.ts";
 import type { InputRef } from "./build-inputs.ts";
-import { error_code, error_text } from "../storage/coerce.ts";
+import { error_code_or_text } from "../storage/coerce.ts";
 import { against_location, child_state, resolved, type Step, type Value, type WalkState } from "./command-walk.ts";
 import {
   env_value, expand_launch_pattern, launch_extensions, launch_gap, launch_kind, native_extension, network_path, path_dirs, path_lookup, wildcard_path,
@@ -22,7 +22,6 @@ export type LaunchHost = {
   scope: { chat_id: string; chat_started_at: number };
   inside: (file: string) => boolean;
   gap: (reason: string) => void;
-  note: (text: string) => void;
   pin: (file: string, sha256: string | null) => void;
   follow: (file: string, depth: number, dialect: Dialect | null, state: WalkState, same: boolean) => Promise<WalkState | null>;
   installed: (location: Value, depth: number) => Promise<void>;
@@ -80,7 +79,7 @@ export const launch_resolver = (host: LaunchHost) => {
       try {
         sha256 = await file_sha256(file);
       } catch (error) {
-        host.gap("Source is unavailable: " + file + " (" + (error_code(error) || error_text(error)) + ")");
+        host.gap("Source is unavailable: " + file + " (" + error_code_or_text(error) + ")");
         return;
       }
       host.pin(file, sha256);

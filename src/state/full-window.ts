@@ -1,6 +1,6 @@
 import type { FullWindow } from "../../shared/ipc/chats.ts";
 import { api } from "../api/bridge.ts";
-import type { ActionResult } from "./chat-actions.ts";
+import { failure, type ActionResult } from "./chat-actions.ts";
 import { create_store } from "./create-store.ts";
 import { on_active_chat } from "./ui.ts";
 
@@ -40,7 +40,7 @@ export const open_full_window = async (chat_id: string): Promise<ActionResult> =
     return { ok: true };
   } catch (error) {
     console.error(`[permissions] turn:open_full_window failed for chat ${chat_id}`, error);
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    return failure(error);
   }
 };
 
@@ -50,7 +50,7 @@ export const end_full_window = async (chat_id: string): Promise<ActionResult> =>
     return { ok: true };
   } catch (error) {
     console.error(`[permissions] turn:end_full_window failed for chat ${chat_id}`, error);
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    return failure(error);
   }
 };
 

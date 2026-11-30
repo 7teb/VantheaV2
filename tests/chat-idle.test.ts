@@ -15,7 +15,7 @@ const stubs: Record<string, string> = {
     "export const set_next_start = (fn) => { next = fn; };",
     "export const start_internal_turn = (chat_id, origin, text) => { starts.push({ chat_id, origin, text }); return next ? next(chat_id) : Promise.resolve(null); };",
   ].join("\n"),
-  manager: "export const tasks = []; export const list_background = (chat_id) => tasks.filter((task) => task.chat_id === chat_id); export const result_was_read = () => false;",
+  manager: "export const tasks = []; export const running_background_count = (chat_id) => tasks.filter((task) => task.chat_id === chat_id && task.status === 'running').length; export const result_was_read = () => false;",
   agents_live: "export const lives = []; export const live_runs = () => [...lives];",
   workflows_live: "export const flows = []; export const live_workflows = () => [...flows];",
   agents_store: "export const running_in_chat = () => 0;",

@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { report_event_context, report_event_text } from "../shared/agent-notes.ts";
-import type { ApprovalRequest } from "../shared/approval.ts";
 import { live_run } from "../electron/agents/live.ts";
 import { agent_role_section } from "../electron/agents/prompt.ts";
 import { parse_index, public_summary } from "../electron/agents/records.ts";
@@ -18,7 +17,7 @@ import { continue_agent_tool, deploy_agent_tool } from "../electron/tools/agents
 import type { Tool, ToolContext, ToolProfile } from "../electron/tools/types.ts";
 import { register_active, unregister_active } from "../electron/turn/active.ts";
 import { completed, events, model, offered, project, reports, request, root, scripts, settings, start_runner, stop_runner, tools, updates, wait_for } from "./agents-runner-harness.ts";
-import { answer, review_stub, type ReviewStub } from "./review-stub.ts";
+import { review_stub, type ReviewStub } from "./review-stub.ts";
 
 const ran: string[] = [];
 
@@ -61,8 +60,6 @@ const main_ctx = (chat_id: string, review: ReviewStub): ToolContext => ({
 
 const deploy_args = (prompt: string, extra: Record<string, unknown>) => ({ name: "Reader", description: "reads the parser", topic: "parser", prompt, profile: "worker", ...extra });
 
-const reviewed = (stub: ReviewStub) => stub.calls[0]?.parts.at(-1)?.text ?? "";
-
 const with_turn = async (chat_id: string, work: () => Promise<void>) => {
   register_active(chat_id, `turn-${chat_id}`, () => undefined, model, "");
   try {
@@ -87,7 +84,7 @@ test("deploy_agent rejects a name the profile does not have before the review an
     assert.equal(chat_agents("chat-limits-unknown").length, 0);
   }));
 
-test("a restricted deploy stores the list once, shows it to the review, the roster, get_agent_status and the summary, and filters the offered tools", () =>
+test("a restricted deploy stores the list once, shows it in the roster, get_agent_status and the summary, and filters the offered tools", () =>
   with_turn("chat-limits-deploy", async () => {
     const prompt = "read only please";
     let system = "";
@@ -95,11 +92,9 @@ test("a restricted deploy stores the list once, shows it to the review, the rost
       system = String(messages[0]?.content);
       return completed({ content: "read everything" });
     });
-    const stub = review_stub([answer("allow")]);
-    const result = await deploy_agent_tool.execute(main_ctx("chat-limits-deploy", stub), deploy_args(prompt, { without_tools: ["run_command", "run_bash", "run_command"] }));
+    const result = await deploy_agent_tool.execute(main_ctx("chat-limits-deploy", review_stub()), deploy_args(prompt, { without_tools: ["run_command", "run_bash", "run_command"] }));
     assert.equal(result.status, "done", result.text);
     assert.match(result.text, /\(id agent_[\w-]+, worker \(without run_command, run_bash\), model test\/model, topic parser\)/);
-    assert.ok(reviewed(stub).includes("deploy_agent, new sub-agent Reader, profile worker (without run_command, run_bash), model test/model"), reviewed(stub));
     const [agent] = chat_agents("chat-limits-deploy");
     assert.ok(agent);
     assert.deepEqual(agent.without_tools, ["run_command", "run_bash"]);
@@ -147,7 +142,7 @@ test("a call to a removed tool is refused at execution and never runs, while the
   assert.match(running_roster, /Shell#\w+, topic none, no scope, worker \(without run_command\), model test\/model, running since/);
 });
 
-test("the restriction survives a reload from disk and applies to continue_agent runs, whose review sees it", async () => {
+test("the restriction survives a reload from disk and applies to continue_agent runs", async () => {
   const chat_id = "chat-limits-continue";
   const prompt = "first look";
   const systems: string[] = [];
@@ -164,10 +159,8 @@ test("the restriction survives a reload from disk and applies to continue_agent 
   const loaded = get_agent(started.agent.agent_id);
   assert.ok(loaded);
   assert.deepEqual(loaded.without_tools, ["run_bash"]);
-  const stub = review_stub([answer("allow")]);
-  const result = await continue_agent_tool.execute(main_ctx(chat_id, stub), { agent_id: loaded.agent_id, prompt: "look again" });
+  const result = await continue_agent_tool.execute(main_ctx(chat_id, review_stub()), { agent_id: loaded.agent_id, prompt: "look again" });
   assert.equal(result.status, "done", result.text);
-  assert.ok(reviewed(stub).includes(`continue_agent, sub-agent ${label_of(loaded)}, profile worker (without run_bash), model test/model`), reviewed(stub));
   const continued_run = get_agent(loaded.agent_id)?.runs.at(-1)?.run_id ?? "";
   await reported(continued_run);
   assert.deepEqual(offered.get(prompt), [2, 2]);
@@ -184,37 +177,6 @@ test("the restriction survives a reload from disk and applies to continue_agent 
     assert.ok(report_event_context(text).includes("\n\nProfile: worker (without run_bash)\n\n"));
   }
 });
-
-test("a reviewed deploy_agent and continue_agent card names the removed tools", () =>
-  with_turn("chat-limits-card", async () => {
-    const prompt = "card first";
-    scripts.set(prompt, async () => completed({ content: "carded report" }));
-    const asked: ApprovalRequest[] = [];
-    const carded = (reason: string): ToolContext => ({
-      ...main_ctx("chat-limits-card", review_stub([answer("review", reason)])),
-      approve: async (request) => {
-        asked.push(request);
-        return { approved: true, grant: "once", feedback: "" };
-      },
-    });
-    const deployed = await deploy_agent_tool.execute(carded("a worker without a shell"), deploy_args(prompt, { without_tools: ["run_command", "run_bash"] }));
-    assert.equal(deployed.status, "done", deployed.text);
-    const [agent] = chat_agents("chat-limits-card");
-    assert.ok(agent);
-    const first_run = agent.runs.at(-1)?.run_id ?? "";
-    await wait_for(() => live_run(first_run) === null);
-    const continued = await continue_agent_tool.execute(carded("same worker again"), { agent_id: agent.agent_id, prompt: "card again" });
-    assert.equal(continued.status, "done", continued.text);
-    const second_run = get_agent(agent.agent_id)?.runs.at(-1)?.run_id ?? "";
-    await wait_for(() => live_run(second_run) === null);
-    assert.deepEqual(
-      asked.map((request) => (request.kind === "agent_message" ? [request.tool, request.about, request.without_tools, request.review?.reason] : [request.kind])),
-      [
-        ["deploy_agent", "parser", ["run_command", "run_bash"], "a worker without a shell"],
-        ["continue_agent", "parser", ["run_command", "run_bash"], "same worker again"],
-      ],
-    );
-  }));
 
 test("records stored before without_tools existed load with no tools removed", () => {
   const { records } = parse_index(

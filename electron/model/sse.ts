@@ -1,4 +1,4 @@
-export type SseItem = { kind: "event"; event: string; data: string } | { kind: "comment"; text: string };
+export type SseItem = { kind: "event"; data: string } | { kind: "comment" };
 
 export type SseParser = { feed(text: string): SseItem[]; end(): SseItem[] };
 
@@ -6,14 +6,12 @@ export const create_sse_parser = (): SseParser => {
   let buffer = "";
   let scanned = 0;
   let data: string[] = [];
-  let event = "";
 
   const dispatch = (out: SseItem[]) => {
     if (data.length) {
-      out.push({ kind: "event", event: event || "message", data: data.join("\n") });
+      out.push({ kind: "event", data: data.join("\n") });
     }
     data = [];
-    event = "";
   };
 
   const line = (text: string, out: SseItem[]) => {
@@ -22,17 +20,15 @@ export const create_sse_parser = (): SseParser => {
       return;
     }
     if (text.startsWith(":")) {
-      out.push({ kind: "comment", text: text.slice(1).replace(/^ /, "") });
+      out.push({ kind: "comment" });
       return;
     }
     const colon = text.indexOf(":");
     const field = colon < 0 ? text : text.slice(0, colon);
-    const value = colon < 0 ? "" : text.slice(colon + 1).replace(/^ /, "");
-    if (field === "data") {
-      data.push(value);
-    } else if (field === "event") {
-      event = value;
+    if (field !== "data") {
+      return;
     }
+    data.push(colon < 0 ? "" : text.slice(colon + 1).replace(/^ /, ""));
   };
 
   const drain = (final: boolean): SseItem[] => {
@@ -67,7 +63,6 @@ export const create_sse_parser = (): SseParser => {
       buffer = "";
       scanned = 0;
       data = [];
-      event = "";
       return out;
     },
   };

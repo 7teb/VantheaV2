@@ -1,9 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { error_code, missing_path } from "../storage/coerce.ts";
-import { guard_from, owned_scopes, parse_config_list, repo_config, split_key, type ConfigEntry } from "./guard.ts";
+import { guard_from, owned_scopes, repo_config, split_key, type ConfigEntry } from "./guard.ts";
 import { entry_kind, git_location } from "./repo.ts";
-import { exec_git, git_ok, type GitTool } from "./run.ts";
+import type { GitTool } from "./run.ts";
 
 export type RepoWriteGuard = { hooks: boolean; commit_block: string[]; push_block: string[] };
 
@@ -42,8 +42,7 @@ const hook_files = async (dir: string): Promise<boolean> => {
 };
 
 export const read_write_guard = async (tool: GitTool, root: string, signal?: AbortSignal): Promise<RepoWriteGuard> => {
-  const output = await exec_git(tool, { cwd: root, args: ["config", "--list", "--show-scope", "-z"], signal });
-  const entries = parse_config_list(git_ok(output, `git config --list in ${root}`).toString("utf8"), true);
+  const entries = await repo_config(tool, root, signal);
   const blocks = write_blocks(entries);
   const location = await git_location(root);
   const hooks =

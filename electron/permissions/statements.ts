@@ -9,7 +9,7 @@ export type StatementElement = { text: string; start: number };
 
 export type StatementPart = { text: string; start: number; line: number; joiner: "" | "&&" | "||"; elements: StatementElement[] };
 
-export { here_string_end, quote_of, skip_group, skip_quoted, comment_end } from "./powershell-lex.ts";
+export { quote_of, skip_group } from "./powershell-lex.ts";
 
 const inner_groups = (text: string): string[] => {
   const groups: string[] = [];

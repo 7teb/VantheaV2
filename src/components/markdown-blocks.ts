@@ -291,7 +291,7 @@ const math_close = (text: string, open: number): number => {
   return -1;
 };
 
-export const escape_currency = (text: string): string => {
+const escape_currency = (text: string): string => {
   let out = "";
   let from = 0;
   for (let at = 0; at < text.length; at += 1) {

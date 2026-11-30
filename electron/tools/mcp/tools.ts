@@ -29,10 +29,11 @@ const stale = (server: string, tool: string): ToolResult => {
 };
 
 const current = (call: McpCall, info: McpToolInfo) => {
-  if (!current_tool_config(call.server, info)) {
+  const config = current_tool_config(call.server, info);
+  if (!config) {
     return false;
   }
-  return effective_tier(call.server, info) === call.tier && is_trusted(call.server) === call.trusted;
+  return effective_tier(call.server, info) === call.tier && is_trusted(call.server) === call.trusted && config.skip_review === call.skip_review;
 };
 
 const invoke = async (ctx: ToolContext, call: McpCall, info: McpToolInfo, grant: GrantScope | null): Promise<ToolResult> => {
@@ -75,7 +76,7 @@ const run_mcp = async (ctx: ToolContext, server: string, info: McpToolInfo, args
     return stale(server, info.name);
   }
   const tier = effective_tier(server, info);
-  const call: McpCall = { server, tool: info.name, tier, args, scope: tier === "dangerous" ? target_scope(args) : null, trusted: is_trusted(server) };
+  const call: McpCall = { server, tool: info.name, tier, args, scope: tier === "dangerous" ? target_scope(args) : null, trusted: is_trusted(server), skip_review: config.skip_review };
   const server_cwd = path.resolve(config.cwd || process.cwd());
   ctx.execution_cwd = typeof args.cwd === "string" ? path.resolve(server_cwd, args.cwd) : server_cwd;
   let changed: PinChange[] = [];

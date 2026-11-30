@@ -5,7 +5,7 @@ import { require_git_tool } from "../git/locate.ts";
 import { git_location } from "../git/repo.ts";
 import { exec_git, git_ok } from "../git/run.ts";
 import { to_posix } from "../project/scope.ts";
-import { error_code, error_text, missing_path } from "../storage/coerce.ts";
+import { error_code_or_text, error_text, missing_path } from "../storage/coerce.ts";
 import { walk_command, type Step, type StepWord } from "./command-walk.ts";
 import { location_matches, type ProgramFact } from "./launch-targets.ts";
 import { msys_mounts, msys_native } from "./msys-paths.ts";
@@ -61,8 +61,6 @@ const path_like = (token: string): boolean => /[\\/]/.test(token) || /\.[A-Za-z0
 const remote_path = (value: string): boolean => /^(?:\\\\|\/\/)/.test(value) || /^[a-z][a-z0-9+.-]*:\/\//i.test(value);
 
 const resolve_target = (base: string, value: string): string => (remote_path(value) ? value : path.resolve(base, value));
-
-const failure = (error: unknown): string => error_code(error) || error_text(error);
 
 const exists = async (file: string): Promise<boolean> => {
   try {
@@ -220,7 +218,7 @@ const list_dir = async (dir: string, unread: string[]): Promise<Dirent[]> => {
   try {
     return await fs.readdir(dir, { withFileTypes: true });
   } catch (error) {
-    unread.push(`${dir} (${failure(error)})`);
+    unread.push(`${dir} (${error_code_or_text(error)})`);
     return [];
   }
 };
@@ -253,7 +251,7 @@ const shape_of = async (target: string, scope: MarkScope): Promise<Shape> => {
     info = await fs.stat(target);
     if (!info.isDirectory() && write_entry(scope.chat_id, target)) sha256 = await file_sha256(target);
   } catch (error) {
-    return missing_path(error) ? { kind: "missing" } : { kind: "unreadable", failure: failure(error) };
+    return missing_path(error) ? { kind: "missing" } : { kind: "unreadable", failure: error_code_or_text(error) };
   }
   const change = change_mark(scope.chat_id, scope.chat_started_at, target, sha256, { mtime: info.mtimeMs, birthtime: info.birthtimeMs });
   return info.isDirectory() ? count_entries(target, change) : { kind: "file", bytes: info.size, change };
@@ -311,7 +309,7 @@ const worktree_state = async (file: string, entry: IndexEntry, index_mtime_ns: b
   try {
     info = await stat_if_present(file);
   } catch (error) {
-    return `state unknown (${failure(error)})`;
+    return `state unknown (${error_code_or_text(error)})`;
   }
   if (!info || Number(info.size) !== entry.size) return "modified";
   const precision = entry.mtime_ns % 1000000000n === 0n ? 1000000000n : 1n;

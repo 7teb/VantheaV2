@@ -216,7 +216,7 @@ const heuristic_launch = async (root: string, files: string[], interpreter: stri
   return node ? { name: node.name, command: "node", args: [node.entry], env: {}, source: "node", note: "Node entry detected from package.json." } : null;
 };
 
-const config_for = (launch: Launch, root: string): McpServerConfig => ({ command: launch.command, args: launch.args, cwd: root, env: launch.env, enabled: true });
+const config_for = (launch: Launch, root: string): McpServerConfig => ({ command: launch.command, args: launch.args, cwd: root, env: launch.env, enabled: true, skip_review: false });
 
 const read_readme = async (root: string, files: string[]) => {
   const readme = files.filter((file) => {

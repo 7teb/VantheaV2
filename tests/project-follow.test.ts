@@ -89,8 +89,8 @@ test("a renamed project folder moves the project, its chats, memories and images
   assert.equal(find_project(old_dir), null);
   assert.deepEqual(find_project(next_dir), { path: next_dir, name: "site-renamed", pinned: false, folder_id: await read_folder_id(next_dir) });
   assert.equal(chat_meta(chat.id)?.project_path, next_dir);
-  assert.deepEqual(retrieve_memories(next_dir, "package", 5).map((entry) => entry.text), ["Run npm run package after changes."]);
-  assert.deepEqual(retrieve_memories(old_dir, "package", 5), []);
+  assert.deepEqual(retrieve_memories(next_dir, 5).map((entry) => entry.text), ["Run npm run package after changes."]);
+  assert.deepEqual(retrieve_memories(old_dir, 5), []);
   assert.deepEqual(list_artifacts(next_dir).map((entry) => entry.id), [image.id]);
   assert.deepEqual(list_artifacts(old_dir), []);
 });

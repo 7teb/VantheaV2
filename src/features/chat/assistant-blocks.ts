@@ -128,8 +128,20 @@ export const answer_text = (message: AssistantMessage) =>
     .flatMap((step) => (step.kind === "text" && step.text.trim() ? [step.text.trim()] : []))
     .join("\n\n");
 
-const has_plan = (message: Message) =>
-  message.role === "assistant" && message.steps.some((step) => step.kind === "tool" && step.view?.kind === "plan");
+const plan_cache = new WeakMap<AssistantMessage, boolean>();
+
+const has_plan = (message: Message): boolean => {
+  if (message.role !== "assistant") {
+    return false;
+  }
+  const cached = plan_cache.get(message);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const found = message.steps.some((step) => step.kind === "tool" && step.view?.kind === "plan");
+  plan_cache.set(message, found);
+  return found;
+};
 
 type PlanState = { last_plan_id: string | null; accepted: Set<string> };
 

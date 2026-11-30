@@ -85,7 +85,6 @@ export const read_ax_node = (node: AxNode): AxEntry => {
     checked: optional_state(properties, "checked"),
     selected: optional_state(properties, "selected"),
     expanded: optional_state(properties, "expanded"),
-    focused: Boolean(properties.get("focused")),
     level: Number(properties.get("level")) || 0,
   };
 };

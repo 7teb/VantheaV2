@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { error_code, error_text, missing_path } from "../storage/coerce.ts";
+import { error_code_or_text, missing_path } from "../storage/coerce.ts";
 import { import_folders } from "./python-paths.ts";
 import { script_constants, source_language, substitute, values_at, type Constants, type SourceLanguage } from "./script-constants.ts";
 import { script_extension, type ModuleRef } from "./script-refs.ts";
@@ -16,8 +16,6 @@ const walk_limit = 5000;
 const skipped_dirs = new Set([".git", "node_modules"]);
 
 const js_extensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".jsx"];
-
-const failure = (error: unknown): string => error_code(error) || error_text(error);
 
 export const is_file = async (file: string): Promise<boolean> => {
   try {
@@ -81,7 +79,7 @@ const js_imports = async (text: string, file: string, location: string): Promise
       const found = await resolve_js(file ? path.dirname(file) : location, spec);
       if (found) files.push(found);
     } catch (error) {
-      gaps.push(`Import could not be checked: ${spec} in ${where} (${failure(error)}).`);
+      gaps.push(`Import could not be checked: ${spec} in ${where} (${error_code_or_text(error)}).`);
     }
   }
   return { files, gaps };
@@ -100,7 +98,7 @@ export const python_imports = async (text: string, file: string, location: strin
     try {
       files.push(...(await resolve_python(from, dotted)));
     } catch (error) {
-      gaps.push(`Import could not be checked: ${dotted} in ${where} (${failure(error)}).`);
+      gaps.push(`Import could not be checked: ${dotted} in ${where} (${error_code_or_text(error)}).`);
     }
   };
   for (const match of code.matchAll(/(?:^|;)[ \t]*import[ \t]+([\w.]+(?:[ \t]*,[ \t]*[\w.]+)*)/gm)) {
@@ -182,7 +180,7 @@ const read_dir = async (dir: string, gaps: string[]): Promise<Dirent[]> => {
   try {
     return await fs.readdir(dir, { withFileTypes: true });
   } catch (error) {
-    if (!missing_path(error)) gaps.push(`Directory could not be read: ${dir} (${failure(error)}).`);
+    if (!missing_path(error)) gaps.push(`Directory could not be read: ${dir} (${error_code_or_text(error)}).`);
     return [];
   }
 };
@@ -216,7 +214,7 @@ export const expand_entry = async (entry: string, location: string, accept: RegE
       if (!(await fs.stat(base)).isDirectory()) return null;
     } catch (error) {
       if (missing_path(error)) return null;
-      return { files: [], gaps: [`Interpreter entry source could not be read: ${entry} (${failure(error)}).`] };
+      return { files: [], gaps: [`Interpreter entry source could not be read: ${entry} (${error_code_or_text(error)}).`] };
     }
   }
   const absolute = path.isAbsolute(posix);

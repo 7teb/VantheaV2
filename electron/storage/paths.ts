@@ -28,6 +28,7 @@ export type StoragePaths = {
   worktree_ledger: string;
   turn_diffs: string;
   reads: string;
+  plan_errors: string;
   legacy_settings: string;
   legacy_artifacts: string;
   legacy_memories: string;
@@ -63,6 +64,7 @@ const storage_paths_for = (user_data: string): StoragePaths => {
     worktree_ledger: path.join(root, "worktrees", "ledger.json"),
     turn_diffs: path.join(root, "turn-diffs"),
     reads: path.join(root, "reads"),
+    plan_errors: path.join(root, "plan-errors.jsonl"),
     legacy_settings: path.join(user_data, "settings.json"),
     legacy_artifacts: path.join(user_data, "artifacts.json"),
     legacy_memories: path.join(user_data, "memories-v2.json"),

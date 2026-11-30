@@ -17,7 +17,6 @@ test("the server reports itself on, past an occupied port, with links that carry
   assert.deepEqual(status.links, [
     {
       interface: "loopback",
-      address: "127.0.0.1",
       url: `http://127.0.0.1:${kit.port}/`,
       pairing_url: `http://127.0.0.1:${kit.port}/pair?t=${kit.vx.current_token()}`,
     },

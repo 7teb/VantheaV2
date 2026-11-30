@@ -25,7 +25,7 @@ export const computer_marks = (view: ComputerView, shot: ShotView): ShotMark[] =
   }
 };
 
-const shot_ref = (view: ComputerView): ComputerShotRef | null => {
+export const shot_ref = (view: ComputerView): ComputerShotRef | null => {
   switch (view.action) {
     case "click":
     case "move":
@@ -47,22 +47,31 @@ const taken_shot = (step: ToolStep): TakenShot | null => {
   return image && step.view?.kind === "computer" && step.view.action === "screenshot" ? { image, view: step.view } : null;
 };
 
-export const referenced_shot = (messages: Message[], ref: ComputerShotRef): TakenShot | null => {
+export const referenced_step = (messages: Message[], ref: ComputerShotRef): ToolStep | null => {
   const message = messages.find((entry) => entry.id === ref.message_id);
   if (message?.role !== "assistant") {
     return null;
   }
   const step = message.steps.find((entry) => entry.kind === "tool" && entry.call_id === ref.call_id);
-  return step?.kind === "tool" ? taken_shot(step) : null;
+  return step?.kind === "tool" ? step : null;
+};
+
+export const referenced_shot = (messages: Message[], ref: ComputerShotRef): TakenShot | null => {
+  const step = referenced_step(messages, ref);
+  return step ? taken_shot(step) : null;
 };
 
 export type ShotFrame = { image: StepImage; ratio: number; marks: ShotMark[] };
 
+const frame_of = (view: ComputerView, shot: TakenShot | null): ShotFrame | null =>
+  shot ? { image: shot.image, ratio: shot.view.image_w / shot.view.image_h, marks: computer_marks(view, shot.view) } : null;
+
 export const shot_frame = (messages: Message[], step: ToolStep, view: ComputerView): ShotFrame | null => {
   const ref = shot_ref(view);
-  const shot = view.action === "screenshot" ? taken_shot(step) : ref ? referenced_shot(messages, ref) : null;
-  return shot ? { image: shot.image, ratio: shot.view.image_w / shot.view.image_h, marks: computer_marks(view, shot.view) } : null;
+  return frame_of(view, view.action === "screenshot" ? taken_shot(step) : ref ? referenced_shot(messages, ref) : null);
 };
+
+export const shot_frame_from_step = (view: ComputerView, source: ToolStep | null): ShotFrame | null => frame_of(view, source ? taken_shot(source) : null);
 
 export const shows_shot = (step: ToolStep, view: ComputerView): boolean =>
   view.action === "screenshot" ? taken_shot(step) !== null : shot_ref(view) !== null;

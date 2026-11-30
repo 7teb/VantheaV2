@@ -214,7 +214,7 @@ export const start_kit = async (paired: boolean) => {
   kit.blocker = blocker;
   await new Promise<void>((resolve) => blocker.listen(kit.first_port, "127.0.0.1", resolve));
   await kit.vx.start_listeners([{ interface: "loopback", address: "127.0.0.1" }], kit.first_port);
-  kit.port = kit.vx.remote_status().port;
+  kit.port = Number(new URL(kit.vx.remote_status().links[0].url).port);
   if (paired) {
     kit.cookie = await pair_cookie(kit.vx.current_token());
   }

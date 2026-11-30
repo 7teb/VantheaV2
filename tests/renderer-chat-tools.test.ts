@@ -8,8 +8,8 @@ import { question_key_action, type QuestionKeySource } from "../src/components/q
 import { grant_options } from "../src/features/tools/approval-options.ts";
 import { live_draft } from "../src/features/tools/live-draft.ts";
 import { has_body, opens_by_itself } from "../src/features/tools/tool-body.ts";
-import { kind_meta, tool_label, tool_meta, view_kinds, view_kinds_complete } from "../src/features/tools/tool-meta.ts";
-import { format_duration, group_label, step_detail, todo_count } from "../src/features/tools/tool-summary.ts";
+import { kind_meta, tool_label, tool_meta } from "../src/features/tools/tool-meta.ts";
+import { format_duration, group_phrases, joined_phrases, step_detail, todo_count } from "../src/features/tools/tool-summary.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
 
 const t: Translate = (key, vars) => translate("en", key, vars);
@@ -74,14 +74,8 @@ const step = (name: string, view: ToolView | null, status: ToolStep["status"] = 
 
 const unresolved = /\{\w+\}|^[a-z_]+\.[a-z0-9_]+$/;
 
-test("the view kind list covers every ToolView kind exactly once", () => {
-  assert.equal(view_kinds_complete, true);
-  assert.equal(new Set(view_kinds).size, view_kinds.length);
-  assert.deepEqual([...view_kinds].sort(), Object.keys(views).sort());
-});
-
 test("every view kind has an icon and readable labels for running and finished steps", () => {
-  for (const kind of view_kinds) {
+  for (const kind of Object.keys(views) as ToolViewKind[]) {
     const meta = kind_meta(kind);
     assert.ok(meta.icon, kind);
     for (const status of ["running", "done", "failed"] as const) {
@@ -122,12 +116,12 @@ test("group labels count files once per path and keep category order", () => {
     step("grep_files", views.grep),
     step("run_command", views.command),
   ];
-  assert.equal(group_label(t, steps), "Read files, ran commands");
+  assert.equal(joined_phrases(group_phrases(t, steps)), "Read files, ran commands");
 });
 
 test("messages to or from agents count as sent messages, not deployed agents", () => {
   const steps = [step("message_main_agent", null), step("read_file", views.read), step("message_agent", null, "done", { agent_id: "agent_x" })];
-  assert.equal(group_label(t, steps), "Sent messages, read a file");
+  assert.equal(joined_phrases(group_phrases(t, steps)), "Sent messages, read a file");
 });
 
 test("agent, background task, skill and MCP management keep their own group labels", () => {
@@ -142,7 +136,7 @@ test("agent, background task, skill and MCP management keep their own group labe
     step("add_mcp_server", null, "done", { name: "ida" }),
   ];
   assert.equal(
-    group_label(t, steps),
+    joined_phrases(group_phrases(t, steps)),
     "Checked an agent, stopped an agent, continued an agent, checked a background task, stopped a background task, installed a skill, added an MCP server",
   );
   assert.equal(tool_label(t, step("cancel_background_task", null, "done", { id: "bg_1" })), "Stopped background task");
@@ -150,7 +144,7 @@ test("agent, background task, skill and MCP management keep their own group labe
 
 test("listing files counts folders, not searched strings", () => {
   const steps = [step("read_skill", null), step("list_files", null, "done", { path: "src" }), step("list_files", null, "done", { path: "src" })];
-  assert.equal(group_label(t, steps), "Read a skill, read files");
+  assert.equal(joined_phrases(group_phrases(t, steps)), "Read a skill, read files");
 });
 
 test("approval grants match what each request kind supports", () => {
@@ -340,9 +334,9 @@ test("ask_user rows say that questions were asked without quoting them and work 
   assert.equal(tool_label(t, step("ask_user", null, "running", { questions: [{ title: "Which port?" }] })), "Asking a question");
   assert.equal(tool_label(t, step("ask_user", null, "running", { questions: [{ title: "A?" }, { title: "B?" }] })), "Asking 2 questions");
   assert.equal(tool_meta(step("ask_user", view)).icon, "question");
-  assert.equal(group_label(t, [step("ask_user", view), step("read_file", views.read)]), "Asked a question, read a file");
+  assert.equal(joined_phrases(group_phrases(t, [step("ask_user", view), step("read_file", views.read)])), "Asked a question, read a file");
   const two = { kind: "questions", questions: [{ title: "A?", options: [] }, { title: "B?", options: [] }] } as ToolView;
-  assert.equal(group_label(t, [step("ask_user", two), step("ask_user", view)]), "Asked questions");
+  assert.equal(joined_phrases(group_phrases(t, [step("ask_user", two), step("ask_user", view)])), "Asked questions");
 });
 
 test("a done todo update row opens to its list without opening by itself and counts the done items", () => {

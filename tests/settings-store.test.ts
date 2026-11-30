@@ -80,7 +80,7 @@ test("normalize_settings validates enums, clamps numbers and drops invalid entri
   assert.deepEqual(settings.web_search, { enabled: false, max_results: 20, topic: "news" });
   assert.equal(settings.image_gen.quality, "auto");
   assert.deepEqual(settings.projects, [{ path: "D:\\a", name: "a", pinned: false, folder_id: "" }]);
-  assert.deepEqual(settings.mcp_servers, { ok: { command: "uvx", args: ["x"], cwd: "", env: { A: "1" }, enabled: true } });
+  assert.deepEqual(settings.mcp_servers, { ok: { command: "uvx", args: ["x"], cwd: "", env: { A: "1" }, enabled: true, skip_review: false } });
   assert.deepEqual(settings.mcp_tools, { "ok/tool": { risk: "dangerous", enabled: false }, "ok/other": { risk: null, enabled: true } });
 });
 
@@ -107,7 +107,7 @@ test("model context settings keep a limit or null, clamp both values and drop ba
 });
 
 test("merge_settings merges struct fields, replaces maps and keeps current values for invalid input", () => {
-  const current = { ...default_settings(), mcp_servers: { a: { command: "x", args: [], cwd: "", env: {}, enabled: true } } };
+  const current = { ...default_settings(), mcp_servers: { a: { command: "x", args: [], cwd: "", env: {}, enabled: true, skip_review: false } } };
   const next = merge_settings(current, { web_search: { enabled: true }, mode: "bogus", mcp_servers: {}, unknown: 1 });
   assert.deepEqual(next.web_search, { ...current.web_search, enabled: true });
   assert.equal(next.mode, "auto");
@@ -139,6 +139,7 @@ test("convert_legacy_settings maps camelCase fields and drops removed features",
     cwd: "",
     env: { IDA_PATH: "C:\\Program Files\\IDA Pro 9.1" },
     enabled: true,
+    skip_review: false,
   });
   assert.equal(settings.mcp_servers.blender?.enabled, false);
   assert.deepEqual(settings.mcp_tools, {

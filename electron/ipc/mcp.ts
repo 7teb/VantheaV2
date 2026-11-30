@@ -49,10 +49,10 @@ const valid_config = (value: McpServerConfig): McpServerConfig => {
   if (typeof value?.command !== "string" || !value.command.trim()) {
     throw new Error("command must be a non-empty string");
   }
-  if (typeof value.cwd !== "string" || typeof value.enabled !== "boolean") {
-    throw new Error("cwd must be a string and enabled a boolean");
+  if (typeof value.cwd !== "string" || typeof value.enabled !== "boolean" || typeof value.skip_review !== "boolean") {
+    throw new Error("cwd must be a string, enabled and skip_review booleans");
   }
-  return { command: value.command.trim(), args: string_list(value.args, "args"), cwd: value.cwd, env: string_map(value.env, "env"), enabled: value.enabled };
+  return { command: value.command.trim(), args: string_list(value.args, "args"), cwd: value.cwd, env: string_map(value.env, "env"), enabled: value.enabled, skip_review: value.skip_review };
 };
 
 const valid_patch = (patch: { risk?: McpTier | null; enabled?: boolean }) => {

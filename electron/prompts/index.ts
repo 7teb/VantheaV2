@@ -11,7 +11,7 @@ import { compose_sections, major_review, render_sections, type PromptSection } f
 
 export type { PromptSection } from "./sections.ts";
 
-export type PromptSectionInput = { chat_id: string; user_text: string; tool_names: Set<string> };
+export type PromptSectionInput = { chat_id: string; tool_names: Set<string> };
 
 export type PromptSectionProvider = (input: PromptSectionInput) => Promise<PromptSection[]>;
 
@@ -29,7 +29,6 @@ export type BuildPromptInput = {
   personality: Personality;
   project_root: string;
   chat_id: string;
-  user_text: string;
   tools: Tool[];
   user_attachments: boolean;
   effort: string;
@@ -54,7 +53,7 @@ const extra_sections = async (input: BuildPromptInput, tool_names: Set<string>):
     return [];
   }
   try {
-    return await section_provider({ chat_id: input.chat_id, user_text: input.user_text, tool_names });
+    return await section_provider({ chat_id: input.chat_id, tool_names });
   } catch (error) {
     console.error(`[prompts] extra section provider failed for chat ${input.chat_id}:`, error);
     return [];

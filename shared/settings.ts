@@ -22,6 +22,7 @@ export type McpServerConfig = {
   cwd: string;
   env: Record<string, string>;
   enabled: boolean;
+  skip_review: boolean;
 };
 
 export type McpToolOverride = { risk: McpTier | null; enabled: boolean };

@@ -123,6 +123,7 @@ const parse_model = (value: unknown, index: number): ModelEntry => {
     context_length,
     max_output: as_count(raw.max_output, `${named}.max_output`),
     reasoning_passback: raw.reasoning_passback === undefined ? false : as_flag(raw.reasoning_passback, `${named}.reasoning_passback`),
+    ...(raw.reasoning_required === undefined ? {} : { reasoning_required: as_flag(raw.reasoning_required, `${named}.reasoning_required`) }),
     ...(raw.verbosity === undefined ? {} : { verbosity: parse_verbosity(raw.verbosity, `${named}.verbosity`) }),
     ...(raw.note === undefined ? {} : { note: as_text(raw.note, `${named}.note`) }),
     ...(raw.pro === undefined ? {} : { pro: parse_pro(raw.pro, `${named}.pro`) }),
@@ -281,4 +282,9 @@ export const parse_plan_side = (value: unknown, catalog: ModelCatalog): PlanSide
 export const reasoning_fields = (model: ModelEntry, effort: string): Record<string, string> => ({
   effort: api_effort(model, effort),
   ...(routes_to_openai(model) ? { summary: "detailed" } : {}),
+});
+
+export const round_reasoning_fields = (model: ModelEntry, effort: string): Record<string, string> => ({
+  ...reasoning_fields(model, effort),
+  ...(model.reasoning_passback && routes_to_openai(model) ? { context: "all_turns" } : {}),
 });

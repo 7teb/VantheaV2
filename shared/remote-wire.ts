@@ -14,8 +14,6 @@ export const client_id_pattern = /^[A-Za-z0-9_-]{16,64}$/;
 
 export const rpc_body_limit = Math.ceil((Math.max(2 * attachment_limits.image_bytes, dictation_limit_bytes) * 4) / 3) + 1024 * 1024;
 
-export type RpcRequest = { channel: string; args: unknown[] };
-
 export type RpcReply = { ok: true; result?: unknown } | { ok: false; error: string };
 
 export type StreamFrame = { n: string; p?: unknown };

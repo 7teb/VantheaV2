@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { against_location, location_change, start_location, start_process_targets, type LocationState } from "../electron/permissions/command-location.ts";
+import { against_location, location_change, start_location, type LocationState } from "../electron/permissions/command-location.ts";
 import { create_values, resolved, unresolved, word_value, type Value } from "../electron/permissions/command-values.ts";
 import { shell_words } from "../electron/permissions/shell-words.ts";
 import type { Dialect } from "../electron/permissions/statements.ts";
@@ -58,12 +58,4 @@ test("relative paths resolve against every location and keep an unknown location
   assert.deepEqual(shown(against_location(resolved(["a.exe", "C:\\b.exe"]), resolved(["D:\\x", "D:\\y"]))), ["D:\\x\\a.exe", "D:\\y\\a.exe", "C:\\b.exe"]);
   assert.equal(shown(against_location(resolved(["a.exe"]), unresolved("working directory unknown after: cd $t"))), "working directory unknown after: cd $t");
   assert.deepEqual(shown(against_location(resolved(["\\\\host\\share\\a.exe"]), unresolved("x"))), ["\\\\host\\share\\a.exe"]);
-});
-
-test("Start-Process looks in the location and the working directory", () => {
-  const here = resolved(["D:\\proj"]);
-  assert.deepEqual(shown(start_process_targets(resolved(["u.bat"]), here, resolved(["wd"]))), ["D:\\proj\\u.bat", "D:\\proj\\wd\\u.bat"]);
-  assert.deepEqual(shown(start_process_targets(resolved(["C:\\Tools\\probe.exe"]), here, unresolved("not set"))), ["C:\\Tools\\probe.exe"]);
-  assert.equal(shown(start_process_targets(resolved(["u.bat"]), here, unresolved("not set in the environment"))), "not set in the environment");
-  assert.deepEqual(shown(start_process_targets(resolved(["u.bat"]), here, null)), ["D:\\proj\\u.bat"]);
 });

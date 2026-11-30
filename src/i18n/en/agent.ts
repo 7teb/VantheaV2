@@ -1,12 +1,4 @@
 export const agent = {
-  "agent.not_running": "was not running, nothing was stopped",
-  "agent.stopped": "stopped",
-  "agent.deploying": "Deploying agent",
-  "agent.deployed": "Deployed agent",
-  "agent.failed": "Agent failed",
-  "agent.canceled": "Agent canceled",
-  "agent.interrupted": "Agent interrupted",
-  "agent.context_limit": "Agent context limit reached",
   "agent.view_transcript": "Open transcript",
   "agent.transcript": "Agent transcript",
   "agent.prompt": "Prompt",
@@ -34,6 +26,5 @@ export const agent = {
   "agent.peer_type_question": "Question",
   "agent.peer_type_answer": "Answer",
   "agent.peer_about": "About {x}",
-  "agent.peer_reply_to": "Reply to {x}",
   "agent.main_message": "Received a message from the parent agent",
 };

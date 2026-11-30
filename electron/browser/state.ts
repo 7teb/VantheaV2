@@ -22,17 +22,15 @@ export type AxEntry = {
   checked: CheckState | null;
   selected: CheckState | null;
   expanded: CheckState | null;
-  focused: boolean;
   level: number;
 };
 
 export type Box = { left: number; top: number; right: number; bottom: number };
 
-export type SnapshotRef = AxEntry & { tab_id: string; session_id: string; epoch: number; created_at: number; box?: Box };
+export type SnapshotRef = AxEntry & { session_id: string; epoch: number; box?: Box };
 
 export type Snapshot = {
   snapshot_id: string;
-  tab_id: string;
   epoch: number;
   created_at: number;
   consumed: boolean;
@@ -44,7 +42,6 @@ export type VisualRegion = { ref: string; label: string; box: [number, number, n
 
 export type Visual = {
   screenshot_id: string;
-  tab_id: string;
   epoch: number;
   url: string;
   viewport_width: number;

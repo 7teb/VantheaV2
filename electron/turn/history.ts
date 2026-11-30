@@ -1,5 +1,5 @@
 import { report_event_context } from "../../shared/agent-notes.ts";
-import { has_work, instruction_origin, manual_compaction_only, type AssistantMessage, type ChatSummary, type Message, type ReasoningStep, type Step, type StepImage, type TextStep, type ToolStep, type UserMessage } from "../../shared/chat.ts";
+import { has_work, instruction_origin, manual_compaction_only, type AssistantMessage, type ChatSummary, type Message, type ReasoningStep, type RoundReasoning, type Step, type StepImage, type TextStep, type ToolStep, type UserMessage } from "../../shared/chat.ts";
 import { native_rules } from "../../shared/image-native.ts";
 import { holds_peer_alert, parse_peer_alerts } from "../../shared/peer-notes.ts";
 import type { ModelEntry } from "../../shared/models.ts";
@@ -75,16 +75,6 @@ const build_user = async (message: UserMessage, instruction: boolean, model: Mod
   content: await user_content(event_text(message, agent_tools), message.attachments, model, read_image),
 });
 
-const rounds_of = (steps: Step[]): number[] => {
-  const seen: number[] = [];
-  for (const step of steps) {
-    if (!seen.includes(step.round)) {
-      seen.push(step.round);
-    }
-  }
-  return seen;
-};
-
 const terminal_note = (message: AssistantMessage): string | null => {
   if (message.status === "interrupted") {
     return "[The previous turn was interrupted before it finished.]";
@@ -112,8 +102,7 @@ const replay_image = async (image: StepImage, model: ModelEntry, read_image: Ima
   }
 };
 
-const round_reasoning = (message: AssistantMessage, round: number, steps: Step[]): Pick<ApiAssistantMessage, "reasoning_details" | "reasoning"> => {
-  const details = message.reasoning_details.find((entry) => entry.round === round)?.details ?? [];
+const round_reasoning = (details: unknown[], steps: Step[]): Pick<ApiAssistantMessage, "reasoning_details" | "reasoning"> => {
   if (details.length) {
     return { reasoning_details: details };
   }
@@ -124,12 +113,40 @@ const round_reasoning = (message: AssistantMessage, round: number, steps: Step[]
   return text ? { reasoning: text } : {};
 };
 
-const plan_output = (message: AssistantMessage, round: number, model: ModelEntry): Pick<ApiAssistantMessage, "reasoning_details"> => {
-  const details = message.reasoning_details.find((entry) => entry.round === round)?.details ?? [];
-  return message.model === model.id && is_plan_output(details) ? { reasoning_details: details } : {};
+const plan_output = (message: AssistantMessage, details: unknown[], model: ModelEntry): Pick<ApiAssistantMessage, "reasoning_details"> =>
+  message.model === model.id && is_plan_output(details) ? { reasoning_details: details } : {};
+
+type ReplayInput = { with_reasoning: boolean; model: ModelEntry; read_image: ImageReader; agent_tools: boolean; round_details: (round: number) => unknown[] };
+
+const indexed_details = (message: AssistantMessage) => {
+  let index: Map<number, RoundReasoning> | null = null;
+  return (round: number): unknown[] => {
+    if (!index) {
+      index = new Map();
+      for (const entry of message.reasoning_details) {
+        if (!Number.isNaN(entry.round) && !index.has(entry.round)) {
+          index.set(entry.round, entry);
+        }
+      }
+    }
+    return index.get(round)?.details ?? [];
+  };
 };
 
-type ReplayInput = { with_reasoning: boolean; model: ModelEntry; read_image: ImageReader; agent_tools: boolean };
+const grouped_rounds = (steps: Step[]): { round: number; steps: Step[] }[] => {
+  const buckets = new Map<number, { round: number; steps: Step[] }>();
+  for (const step of steps) {
+    let bucket = buckets.get(step.round);
+    if (!bucket) {
+      bucket = { round: step.round, steps: [] };
+      buckets.set(step.round, bucket);
+    }
+    if (!Number.isNaN(step.round)) {
+      bucket.steps.push(step);
+    }
+  }
+  return [...buckets.values()];
+};
 
 const all_rounds = Number.NEGATIVE_INFINITY;
 
@@ -184,7 +201,7 @@ const replay_round = async (message: AssistantMessage, round: number, steps: Ste
   const assistant: ApiAssistantMessage = {
     role: "assistant",
     content: content || null,
-    ...(with_reasoning ? round_reasoning(message, round, steps) : plan_output(message, round, model)),
+    ...(with_reasoning ? round_reasoning(input.round_details(round), steps) : plan_output(message, input.round_details(round), model)),
   };
   if (tools.length) {
     assistant.tool_calls = tools.map((step) => ({
@@ -219,8 +236,7 @@ type MessageReplay = { rounds: RoundReplay[]; tail: ApiMessage[] };
 
 const replay_assistant = async (message: AssistantMessage, input: ReplayInput, from_round: number): Promise<MessageReplay> => {
   const rounds: RoundReplay[] = [];
-  for (const round of rounds_of(message.steps)) {
-    const steps = message.steps.filter((step) => step.round === round);
+  for (const { round, steps } of grouped_rounds(message.steps)) {
     rounds.push({ round, messages: round < from_round ? await lead_messages(steps, input, true) : await replay_round(message, round, steps, input) });
   }
   const note = replay_note(message);
@@ -236,7 +252,7 @@ const replay_message = async (message: Message, { input, read_image, newest_sche
     return { rounds: [], tail: skipped ? [] : [await build_user(message, instruction, input.model, read_image, input.agent_tools)] };
   }
   const with_reasoning = input.model.reasoning_passback && message.model === input.model.id;
-  return replay_assistant(message, { with_reasoning, model: input.model, read_image, agent_tools: input.agent_tools }, from_round);
+  return replay_assistant(message, { with_reasoning, model: input.model, read_image, agent_tools: input.agent_tools, round_details: indexed_details(message) }, from_round);
 };
 
 type Cut = { index: number; round: number };

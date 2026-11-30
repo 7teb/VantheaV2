@@ -8,12 +8,12 @@ import type { InboxEntry, PeerEntry } from "./inbox.ts";
 import { live_run, reachable_live, unreachable_state, type LiveRun } from "./live.ts";
 import { received_message, sent_message, sent_messages, type SentMessage } from "./peer-steps.ts";
 import { answer_question, ask_question, close_question, close_questions_to, forget_chat_questions } from "./questions.ts";
-import { current_run, type AgentRecord, type RunRecord } from "./records.ts";
+import { current_run, type AgentRecord } from "./records.ts";
 import { queue_digest } from "./reports.ts";
 import { label_of } from "./roster.ts";
 import { find_agent, get_agent, hold_message } from "./store.ts";
 
-export type PeerSender = { agent: AgentRecord; run: RunRecord; live: LiveRun };
+export type PeerSender = { agent: AgentRecord; live: LiveRun };
 
 const streaks = new Map<string, number>();
 
