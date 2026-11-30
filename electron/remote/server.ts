@@ -23,7 +23,7 @@ class StartFailure extends Error {
   }
 }
 
-const off_status: RemoteStatus = { state: "off", port: null, links: [], connected: 0, failure: null };
+const off_status: RemoteStatus = { state: "off", links: [], connected: 0, failure: null };
 
 let status: RemoteStatus = off_status;
 let bound: Bound | null = null;
@@ -50,7 +50,6 @@ export const on_remote_change = (listener: (status: RemoteStatus) => void): void
 const links_of = ({ port, addresses }: Bound): RemoteLink[] =>
   addresses.map((link) => ({
     interface: link.interface,
-    address: link.address,
     url: `http://${link.address}:${port}/`,
     pairing_url: `http://${link.address}:${port}${pair_path}?t=${current_token()}`,
   }));
@@ -110,7 +109,7 @@ export const start_listeners = async (addresses: LanAddress[], first_port = remo
     bound = { port, servers, addresses };
     set_allowed_hosts(addresses.map((link) => `${link.address}:${port}`));
     start_hub((connected) => publish({ connected }));
-    publish({ state: "on", port, links: links_of(bound), connected: connected_count(), failure: null });
+    publish({ state: "on", links: links_of(bound), connected: connected_count(), failure: null });
     return;
   }
   throw new StartFailure({ kind: "no_port" });

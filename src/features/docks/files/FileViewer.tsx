@@ -45,20 +45,18 @@ const CodeView = memo(({ path, text, lines, diff, conflict }: CodeViewProps) => 
   );
 });
 
-const text_meta = (t: Translate, view: TextView): string => {
-  const lines = line_count(view.text);
-  return `${lines === 1 ? t("files.line") : t("files.lines", { n: lines })}, ${format_size(view.size)}`;
-};
+const text_meta = (t: Translate, view: TextView, lines: number): string => `${lines === 1 ? t("files.line") : t("files.lines", { n: lines })}, ${format_size(view.size)}`;
 
 const TextBody = ({ view, git }: { view: TextView; git: TabGit | null }) => {
   const t = use_t();
   const conflict = git?.entry.status === "conflicted";
+  const lines = useMemo(() => line_count(view.text), [view.text]);
   return (
     <>
-      <PathBar path={view.path} meta={text_meta(t, view)} />
+      <PathBar path={view.path} meta={text_meta(t, view, lines)} />
       {view.truncated && <ViewerNote text={t("files.truncated", { shown: format_size(max_view_bytes), size: format_size(view.size) })} />}
       {conflict && <ViewerNote tone="conflict" text={conflict_title(t, git.entry.conflict)} />}
-      <CodeView path={view.path} text={view.text} lines={line_count(view.text)} diff={git?.bars ? git.load : null} conflict={conflict} />
+      <CodeView path={view.path} text={view.text} lines={lines} diff={git?.bars ? git.load : null} conflict={conflict} />
     </>
   );
 };
@@ -72,7 +70,7 @@ const diff_content = (t: Translate, load: DiffLoad) => {
 
 const DiffMode = ({ tab, load }: { tab: FileTab; load: DiffLoad }) => {
   const t = use_t();
-  const file_meta = tab.view?.kind === "text" ? text_meta(t, tab.view) : null;
+  const file_meta = tab.view?.kind === "text" ? text_meta(t, tab.view, line_count(tab.view.text)) : null;
   return (
     <>
       <PathBar path={tab.path} meta={diff_meta(load) ?? file_meta} on_disk={tab.view?.kind !== "missing"} />

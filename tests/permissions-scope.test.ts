@@ -189,7 +189,7 @@ test("a 30,000-character script is read in full with no gap", async () => {
   const root = await temp("vx-scope-source-");
   await fs.writeFile(path.join(root, "scan.py"), `${"x".repeat(30000)}\nprint('tail')`);
   const inspected = await inspect_command_sources(root, root, "python scan.py");
-  assert.equal(inspected.complete, true);
+  assert.ok(inspected.gaps.length === 0);
   assert.deepEqual(inspected.gaps, []);
   assert.match(inspected.files[0]?.text ?? "", /x{30000}\nprint\('tail'\)/);
   await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });

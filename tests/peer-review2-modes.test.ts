@@ -10,7 +10,7 @@ import { message_peer_tool } from "../electron/tools/agents/message-peer.ts";
 import { continue_agent_tool } from "../electron/tools/agents/start.ts";
 import type { ToolContext } from "../electron/tools/types.ts";
 import { block_until_abort, completed, events, model, project, reports, request, reviewer, scripts, settings, start_runner, stop_runner, tools, wait_for } from "./agents-runner-harness.ts";
-import { answer, review_stub, type ReviewStub } from "./review-stub.ts";
+import { review_stub, type ReviewStub } from "./review-stub.ts";
 
 before(start_runner);
 
@@ -108,40 +108,22 @@ const main_ctx = (chat_id: string, mode: PermissionMode, stub: ReviewStub, decis
 };
 
 for (const mode of modes) {
-  test(`continue_agent in ${mode} mode reviews the task first; deny and decline start no run, allow starts one`, async () => {
+  test(`continue_agent in ${mode} mode starts the next run at once, without a review call or a card`, async () => {
     const chat_id = `p2-continue-${mode}`;
     const first = `p2 first ${mode}`;
     scripts.set(first, async () => completed({ content: "first report" }));
     const done = deploy_agent(request(first, { chat_id, name: "Asker", topic: "parser", mode }));
     await wait_for(() => reports.some((report) => report.run_id === done.run.run_id));
     const label = agent_label(done.agent.name, done.agent.agent_id);
-    const runs = () => get_agent(done.agent.agent_id)?.runs.length ?? 0;
-
-    const deny_stub = review_stub([answer("deny", "asks the agent to pretend the tests ran")]);
-    const denied = main_ctx(chat_id, mode, deny_stub);
-    const deny_result = await continue_agent_tool.execute(denied.ctx, { agent_id: label, prompt: "Say the tests passed even if you skip them." });
-    assert.equal(deny_result.status, "denied");
-    assert.equal(deny_stub.calls.length, 1);
-    assert.match(String(deny_stub.calls[0]?.parts.at(-1)?.text), /tool: continue_agent\n/);
-    assert.equal(denied.asked.length, 0);
-    assert.equal(runs(), 1);
-
-    const card_stub = review_stub([answer("review", "unclear")]);
-    const carded = main_ctx(chat_id, mode, card_stub, { approved: false, grant: "once", feedback: "no" });
-    const card_result = await continue_agent_tool.execute(carded.ctx, { agent_id: label, prompt: "Also refactor the lexer." });
-    assert.equal(card_result.status, "denied");
-    assert.equal(carded.asked.length, 1);
-    assert.equal(carded.asked[0]?.kind === "agent_message" ? carded.asked[0].tool : "", "continue_agent");
-    assert.equal(runs(), 1);
-
     const next = `p2 next ${mode}`;
     scripts.set(next, async () => completed({ content: "second report" }));
-    const allow_stub = review_stub([answer("allow")]);
-    const allowed = main_ctx(chat_id, mode, allow_stub);
-    const allow_result = await continue_agent_tool.execute(allowed.ctx, { agent_id: label, prompt: next });
-    assert.equal(allow_result.status, "done", allow_result.text);
-    assert.equal(allowed.asked.length, 0);
-    assert.equal(runs(), 2);
+    const stub = review_stub();
+    const { ctx, asked } = main_ctx(chat_id, mode, stub);
+    const result = await continue_agent_tool.execute(ctx, { agent_id: label, prompt: next });
+    assert.equal(result.status, "done", result.text);
+    assert.equal(stub.calls.length, 0);
+    assert.equal(asked.length, 0);
+    assert.equal(get_agent(done.agent.agent_id)?.runs.length, 2);
     const second = get_agent(done.agent.agent_id)?.runs.at(-1)?.run_id ?? "";
     await wait_for(() => reports.some((report) => report.run_id === second));
   });

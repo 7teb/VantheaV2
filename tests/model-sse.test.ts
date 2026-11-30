@@ -9,43 +9,43 @@ const parse_all = (chunks: string[]): SseItem[] => {
 
 test("data lines are dispatched on a blank line", () => {
   assert.deepEqual(parse_all(['data: {"a":1}\n\n', "data: [DONE]\n\n"]), [
-    { kind: "event", event: "message", data: '{"a":1}' },
-    { kind: "event", event: "message", data: "[DONE]" },
+    { kind: "event", data: '{"a":1}' },
+    { kind: "event", data: "[DONE]" },
   ]);
 });
 
-test("multi-line data joins with a newline and the event field is kept", () => {
+test("multi-line data joins with a newline and a named event still delivers its data", () => {
   assert.deepEqual(parse_all(["event: update\ndata: first\ndata:second\ndata\n\n"]), [
-    { kind: "event", event: "update", data: "first\nsecond\n" },
+    { kind: "event", data: "first\nsecond\n" },
   ]);
 });
 
 test("comment lines are reported as keep-alive items", () => {
   assert.deepEqual(parse_all([": OPENROUTER PROCESSING\n\n", "data: x\n\n"]), [
-    { kind: "comment", text: "OPENROUTER PROCESSING" },
-    { kind: "event", event: "message", data: "x" },
+    { kind: "comment" },
+    { kind: "event", data: "x" },
   ]);
 });
 
 test("CRLF, lone CR and LF all end lines", () => {
   const expected: SseItem[] = [
-    { kind: "event", event: "message", data: "a" },
-    { kind: "event", event: "message", data: "b" },
-    { kind: "event", event: "message", data: "c" },
+    { kind: "event", data: "a" },
+    { kind: "event", data: "b" },
+    { kind: "event", data: "c" },
   ];
   assert.deepEqual(parse_all(["data: a\r\n\r\ndata: b\r\rdata: c\n\n"]), expected);
 });
 
 test("a CRLF split across chunks is one line ending", () => {
-  assert.deepEqual(parse_all(["data: a\r", "\n\r", "\n"]), [{ kind: "event", event: "message", data: "a" }]);
+  assert.deepEqual(parse_all(["data: a\r", "\n\r", "\n"]), [{ kind: "event", data: "a" }]);
 });
 
 test("only one leading space is stripped from a value", () => {
-  assert.deepEqual(parse_all(["data:  two spaces\n\n"]), [{ kind: "event", event: "message", data: " two spaces" }]);
+  assert.deepEqual(parse_all(["data:  two spaces\n\n"]), [{ kind: "event", data: " two spaces" }]);
 });
 
 test("an event without its closing blank line is discarded at the end", () => {
-  assert.deepEqual(parse_all(["data: complete\n\n", "data: cut"]), [{ kind: "event", event: "message", data: "complete" }]);
+  assert.deepEqual(parse_all(["data: complete\n\n", "data: cut"]), [{ kind: "event", data: "complete" }]);
   assert.deepEqual(parse_all(["data: cut\n"]), []);
 });
 

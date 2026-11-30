@@ -2,9 +2,9 @@ import { useCallback } from "react";
 import type { Language } from "../../shared/settings.ts";
 import { create_store } from "../state/create-store.ts";
 import { use_store } from "../state/use-store.ts";
-import { is_language, translate, type MessageKey, type MessageVars, type Translate } from "./translate.ts";
+import { is_language, translate, type MessageKey, type Translate } from "./translate.ts";
 
-export type { MessageKey, MessageVars, Translate };
+export type { MessageKey, Translate };
 
 const storage_key = "vx:language";
 

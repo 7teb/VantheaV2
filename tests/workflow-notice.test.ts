@@ -62,7 +62,7 @@ test("no text a script controls can open a second workflow result in a notice", 
 
 test("a marker inside the JSON return value is escaped without changing the value", () => {
   const value = { text: `${workflow_event_marker} inside the value` };
-  const text = workflow_notice_text({ summary: summary({ status: "completed" }), value_json: JSON.stringify(value), result_path: "C:/r.json", stopped_by: "the user" });
+  const text = workflow_notice_text({ summary: summary({ status: "completed" }), value_json: JSON.stringify(value), result_path: null, stopped_by: "the user" });
   only_real(text, "real", "completed");
   const json_line = text.split("\n").at(-1) ?? "";
   assert.deepEqual(JSON.parse(json_line), value);

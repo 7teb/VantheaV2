@@ -1,6 +1,7 @@
 import { read_only_command } from "./allowlist.ts";
 import { deletes } from "./floor.ts";
 import { split_statements, type Dialect } from "./statements.ts";
+import { normalize } from "./text-format.ts";
 
 export type PrefixGrant = { prefix: string; example: string };
 
@@ -13,8 +14,6 @@ const process_kill = /^(?:stop-process|spps|kill|taskkill|pkill|killall)(?:\.exe
 const posix_removal = /(?:^|[\s;(&{|])(?:unlink|shred|xargs)(?=\s|$)|(?:^|\s)-(?:delete|exec|execdir|ok|okdir)(?=\s|$)/;
 
 const flag_word = /^(?:--?[a-z?]|\/[a-z?]{1,3}$)/i;
-
-const normalize = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
 
 const statement_matches = (statement: string, prefix: string) => {
   const normalized = normalize(statement);

@@ -14,15 +14,13 @@ import {
   type AgentsState,
   type RunRef,
 } from "./agents-reduce.ts";
-import type { ActionResult } from "./chat-actions.ts";
+import { failure, type ActionResult } from "./chat-actions.ts";
 import { create_store } from "./create-store.ts";
 import { on_active_chat, toggle_dock, ui_store } from "./ui.ts";
 
 export const agents_store = create_store<AgentsState>(empty_agents);
 
 let transcript_request = 0;
-
-const failure = (error: unknown): ActionResult => ({ ok: false, error: error instanceof Error ? error.message : String(error) });
 
 export const load_agents = async (chat_id: string | null) => {
   agents_store.update((state) => begin_list(state, chat_id));

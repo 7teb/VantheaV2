@@ -21,7 +21,7 @@ const rank: Record<GitFileStatus, number> = {
   ignored: 0,
 };
 
-export const decoration_key = (path: string): string => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+const decoration_key = (path: string): string => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 
 const parent_of = (key: string): string => {
   const at = key.lastIndexOf("/");

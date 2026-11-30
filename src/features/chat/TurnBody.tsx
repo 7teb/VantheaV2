@@ -104,8 +104,8 @@ export const TurnBody = memo(({ chat_id, facts, folds, folded, final, is_last, b
   const fork = async () => settle(await fork_chat(chat_id, message.id));
   const regenerate = async (source: UserMessage) => settle(await edit_message(chat_id, source.id, source.text));
   const quiet = message.quiet === true && message.status === "done";
-  const answer = quiet ? "" : answer_text(message);
   const actions_shown = final && !streaming && !manual_compaction_only(message);
+  const answer = actions_shown && !quiet ? answer_text(message) : "";
   const answer_copy = useRef<CopyHandle>(null);
   const copies_last = actions_shown && is_last && answer !== "";
   use_shortcut_binding("copy_answer", copies_last, () => {

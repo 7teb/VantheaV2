@@ -145,7 +145,6 @@ export const analyze_page = async (tab: BrowserTab, question: string, signal: Ab
   const analysis = parse_analysis(reply.text, reply.finish_reason === "length");
   const visual: Visual = {
     screenshot_id: random_id(`visual-${tab.tab_id}`),
-    tab_id: tab.tab_id,
     epoch,
     url,
     viewport_width: view.width || size.width,
@@ -218,7 +217,7 @@ const semantic_click = async (tab: BrowserTab, point: { x: number; y: number }, 
   if (!entry || !clickable_roles.has(entry.role)) {
     return { clicked: false, target: entry?.role ?? "" };
   }
-  const ref: SnapshotRef = { ...entry, frame_id: entry.frame_id || String(hit.frameId ?? ""), tab_id: tab.tab_id, session_id, epoch: tab.epoch, created_at: Date.now() };
+  const ref: SnapshotRef = { ...entry, frame_id: entry.frame_id || String(hit.frameId ?? ""), session_id, epoch: tab.epoch };
   const live = await live_node(tab, frames, ref, false, signal);
   await click_point(tab, live.x, live.y, false, live.session_id, signal);
   return { clicked: true, target: describe(entry) };

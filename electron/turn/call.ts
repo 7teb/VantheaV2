@@ -9,6 +9,7 @@ import { human_decision } from "../permissions/decisions.ts";
 import { error_text } from "../storage/coerce.ts";
 import { cap_text, result_cap_tokens } from "../context/estimate.ts";
 import { image_rules } from "../model/image-limits.ts";
+import { as_record } from "../model/json.ts";
 import type { RoundToolCall } from "../model/types.ts";
 import { failure_of, type ContextReading, type Tool, type ToolContext, type ToolImage, type ToolProfile } from "../tools/types.ts";
 import { image_url, type CarrierImage } from "./carriers.ts";
@@ -21,6 +22,23 @@ const progress_interval_ms = 100;
 export const engine_call_id = (round: number, index: number) => `c${round}_${index}`;
 
 export const api_call_id = (scope: string, call_id: string) => `call_${scope.replace(/[^A-Za-z0-9]/g, "").slice(-8)}_${call_id}`;
+
+export const details_with_api_ids = (details: unknown[], calls: RoundToolCall[], scope: string, round: number): unknown[] => {
+  const ids = new Map<string, string>();
+  for (const [position, call] of calls.entries()) {
+    if (call.id) {
+      ids.set(call.id, api_call_id(scope, engine_call_id(round, position)));
+    }
+  }
+  if (!ids.size) {
+    return details;
+  }
+  return details.map((detail) => {
+    const record = as_record(detail);
+    const id = typeof record?.id === "string" ? ids.get(record.id) : undefined;
+    return record && id ? { ...record, id } : detail;
+  });
+};
 
 export const parse_args = (raw: string): Record<string, unknown> | null => {
   try {

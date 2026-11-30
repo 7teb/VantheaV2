@@ -1,12 +1,9 @@
 export const browser = {
   "browser.open": "Browser",
   "browser.new_tab": "New tab",
-  "browser.tab_n": "Tab {n}",
   "browser.add_tab": "New tab",
   "browser.close_tab": "Close tab",
   "browser.close": "Close browser",
-  "browser.fullscreen": "Fullscreen",
-  "browser.exit_fullscreen": "Exit fullscreen",
   "browser.back": "Back",
   "browser.forward": "Forward",
   "browser.reload": "Reload",

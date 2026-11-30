@@ -23,6 +23,7 @@ export const run_hook = async (hook: Hook, input: Record<string, unknown>, cwd: 
       on_output: () => undefined,
       shell: hook.shell,
       input: ascii_json(input),
+      capture: "split",
     });
     if (outcome.kind === "detached") {
       throw new Error(`hook ${hook.id} was detached from its shell`);

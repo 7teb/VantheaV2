@@ -1,14 +1,11 @@
 import type { skills as en } from "../en/skills.ts";
 
 export const skills: Record<keyof typeof en, string> = {
-  "skills.title": "Skills",
   "skills.folder": "Skill-Ordner",
   "skills.open": "Ordner öffnen",
   "skills.reload": "Neu einlesen",
   "skills.remove": "Entfernen",
   "skills.remove_confirm": "Skill \"{x}\" entfernen? Der Ordner wird gelöscht.",
-  "skills.source": "Quelle",
-  "skills.local": "lokal",
   "skills.view": "SKILL.md anzeigen",
   "skills.hide": "SKILL.md ausblenden",
   "skills.builtin": "Integriert",

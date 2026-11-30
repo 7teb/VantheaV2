@@ -11,41 +11,6 @@ import { hook_metas, hook_target_key } from "./tool-meta-hooks.ts";
 import { scheduled_metas, scheduled_target_key } from "./tool-meta-scheduled.ts";
 import type { Label, ToolCategory, ToolMeta } from "./tool-meta-types.ts";
 
-export const view_kinds = [
-  "files",
-  "read",
-  "grep",
-  "outline",
-  "edit",
-  "command",
-  "background",
-  "agent",
-  "workflow",
-  "peer_message",
-  "todos",
-  "plan",
-  "web_search",
-  "image",
-  "generated_images",
-  "shown_images",
-  "browser",
-  "computer",
-  "mcp",
-  "tool_load",
-  "memory",
-  "hooks",
-  "scheduled_tasks",
-  "skill",
-  "models",
-  "questions",
-  "visual",
-  "text",
-] as const satisfies readonly ToolViewKind[];
-
-type MissingKind = Exclude<ToolViewKind, (typeof view_kinds)[number]>;
-
-export const view_kinds_complete: [MissingKind] extends [never] ? true : false = true;
-
 export const text_arg = (step: ToolStep, key: string): string => {
   const value = step.args[key];
   return typeof value === "string" ? value : "";

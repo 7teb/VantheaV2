@@ -3,7 +3,7 @@ import { api } from "../api/bridge.ts";
 import { ipc_error_text } from "../features/settings/panes/ipc-error.ts";
 import { create_store } from "./create-store.ts";
 import { action_target } from "./git-actions.ts";
-import { git_store } from "./git.ts";
+import { branch_of, git_store } from "./git.ts";
 import { github_store, github_view_of } from "./github.ts";
 
 export type PrIssue =
@@ -36,11 +36,6 @@ export const git_pr_store = create_store<GitPrState>({ drafts: {} });
 export const pr_of = (state: GitPrState, root: string | null): PrDraft => (root === null ? closed : (state.drafts[root] ?? closed));
 
 const patch = (root: string, change: Partial<PrDraft>) => git_pr_store.update((state) => ({ drafts: { ...state.drafts, [root]: { ...pr_of(state, root), ...change } } }));
-
-const branch_of = (root: string): string | null => {
-  const view = git_store.get().views[root];
-  return view?.kind === "repo" ? (view.branch.name ?? "") : null;
-};
 
 export const set_pr_text = (root: string, change: Partial<Pick<PrDraft, "title" | "body">>) => patch(root, change);
 

@@ -1,19 +1,9 @@
 import { memo } from "react";
-import { AgentMessageIcon } from "../../components/icons.tsx";
+import type { PeerMessage } from "../../../shared/peer-notes.ts";
 import { use_t } from "../../i18n/index.ts";
-import "./AgentNoteRow.css";
-import "../tools/tools.css";
+import { MessageRow } from "./MessageRow.tsx";
 
-export const PeerMessageRow = memo(() => {
+export const PeerMessageRow = memo(({ message }: { message: PeerMessage }) => {
   const t = use_t();
-  return (
-    <div className="agent-note tool-row enter-fade-up">
-      <button type="button" className="tool-row-head" disabled>
-        <span className="tool-row-icon">
-          <AgentMessageIcon plain />
-        </span>
-        <span className="tool-row-label">{t("agent.peer_from")}</span>
-      </button>
-    </div>
-  );
+  return <MessageRow label={t("agent.peer_from")} kind={t(`agent.peer_type_${message.type}`)} text={message.text} />;
 });

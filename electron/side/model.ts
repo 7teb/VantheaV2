@@ -29,7 +29,5 @@ export const side_complete = async (
   return { text: result.text, finish_reason: result.meta.finish_reason };
 };
 
-export const side_model: SideModelCall = Object.assign(
-  async (role: SideModelRole, messages: SideMessage[], max_tokens: number | null, signal: AbortSignal) => noted_text(await side_complete(role, messages.map(to_api), max_tokens, signal)),
-  { model_id: async (role: SideModelRole) => (await side_choice(role)).model_id },
-);
+export const side_model: SideModelCall = async (role: SideModelRole, messages: SideMessage[], max_tokens: number | null, signal: AbortSignal) =>
+  noted_text(await side_complete(role, messages.map(to_api), max_tokens, signal));

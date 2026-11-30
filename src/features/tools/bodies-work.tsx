@@ -2,7 +2,7 @@ import type { ToolStep } from "../../../shared/chat.ts";
 import { Markdown } from "../../components/Markdown.tsx";
 import { use_t } from "../../i18n/index.ts";
 import type { BodyProps } from "./body-types.ts";
-import { CommandText } from "./CommandCard.tsx";
+import { CommandCard, CommandText } from "./CommandCard.tsx";
 import { OutputBlock } from "./OutputBlock.tsx";
 import { TodoList } from "./TodoList.tsx";
 
@@ -30,6 +30,11 @@ const call_arguments = (step: ToolStep): string => {
     return args.trim();
   }
   return args && typeof args === "object" && Object.keys(args).length > 0 ? JSON.stringify(args) : "";
+};
+
+export const ToolLoadBody = ({ view }: BodyProps<"tool_load">) => {
+  const t = use_t();
+  return <CommandCard shell={t("tools.mcp_search")} command={view.query ?? view.names.join(", ")} prompt={false} output={view.text ?? null} footer={null} wrap />;
 };
 
 export const McpBody = ({ view, step }: BodyProps<"mcp">) => {

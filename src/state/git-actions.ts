@@ -4,7 +4,7 @@ import { api } from "../api/bridge.ts";
 import { ipc_error_text } from "../features/settings/panes/ipc-error.ts";
 import { create_store } from "./create-store.ts";
 import { files_store, shown_view } from "./files.ts";
-import { git_store } from "./git.ts";
+import { branch_of, git_store } from "./git.ts";
 
 export type CommitIssue = Exclude<CommitResult, { kind: "done" }> | { kind: "write_failed"; error: string };
 
@@ -97,11 +97,6 @@ export const push_branch = async () => {
     patch(at.root, (actions) => ({ ...actions, pushing: false, push_issue: issue }));
     void load_write_guard(at);
   }
-};
-
-const branch_of = (root: string): string | null => {
-  const view = git_store.get().views[root];
-  return view?.kind === "repo" ? (view.branch.name ?? "") : null;
 };
 
 const settle_branches = () => {

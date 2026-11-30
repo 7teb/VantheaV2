@@ -6,7 +6,7 @@ import type { StreamEventBody } from "../shared/events.ts";
 import { build_blocks, is_live_block, shows_thinking, type Block } from "../src/features/chat/assistant-blocks.ts";
 import { is_reviewing } from "../src/features/tools/review-phase.ts";
 import { tool_label } from "../src/features/tools/tool-meta.ts";
-import { group_current, group_label } from "../src/features/tools/tool-summary.ts";
+import { group_current, group_phrases, joined_phrases } from "../src/features/tools/tool-summary.ts";
 import { work_tools } from "../src/features/tools/work-steps.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
 
@@ -80,7 +80,7 @@ test("the heading follows the queue: the read once the search is done, the summa
   assert.equal(tool_label(en, group_current(tools_of(reading)) as ToolStep), "Reading loop.ts");
   const finished = play([read_done], reading);
   assert.equal(group_current(tools_of(finished)), null);
-  assert.equal(group_label(en, tools_of(finished)), "Read files");
+  assert.equal(joined_phrases(group_phrases(en, tools_of(finished))), "Read files");
 });
 
 test("a command awaiting approval or under review wins over a queued read", () => {

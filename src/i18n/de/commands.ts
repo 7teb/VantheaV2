@@ -16,7 +16,6 @@ export const commands: Record<keyof typeof en, string> = {
   "commands.sources": "Skills und MCP-Server",
   "commands.manage_skills": "Skills verwalten",
   "commands.manage_mcp": "MCP-Server verwalten",
-  "commands.added": "Zu dieser Nachricht hinzugefügt",
   "commands.visualize": "Visualisieren",
   "commands.menu": "Befehle",
   "commands.back": "Zurück",

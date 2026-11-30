@@ -1,4 +1,5 @@
 import { api } from "../api/bridge.ts";
+import { error_text } from "../api/error-text.ts";
 import { random_id } from "../api/random-id.ts";
 import { draft_key } from "./chat-drafts.ts";
 import { create_store } from "./create-store.ts";
@@ -20,8 +21,6 @@ const pending_input = new Map<string, string>();
 const closed = new Set<string>();
 
 const find_tab = (tab_id: string) => find_terminal_tab(terminal_store.get(), tab_id);
-
-const error_text = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const add_terminal_tab = (chat_id: string | null, project_path: string): string => {
   const id = random_id();

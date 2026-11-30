@@ -17,11 +17,13 @@ const inline_tools = new Set(["datetime", "context_status", "list_agents"]);
 
 const notice_views = new Set<ToolViewKind>(["command", "background"]);
 
-const collapsed_views = new Set<ToolViewKind>(["todos", "read", "browser"]);
+const collapsed_views = new Set<ToolViewKind>(["todos", "read", "browser", "tool_load"]);
 
 const message_tools = new Set(["message_agent", "message_peer", "message_main_agent"]);
 
 export const is_agent_message = (step: ToolStep): boolean => message_tools.has(step.name);
+
+export const message_text = (step: ToolStep): string => (is_agent_message(step) && typeof step.args.text === "string" ? step.args.text : "");
 
 export const view_content = (t: Translate, step: ToolStep, view: ToolView): boolean => {
   switch (view.kind) {
@@ -81,6 +83,7 @@ export const view_content = (t: Translate, step: ToolStep, view: ToolView): bool
     case "browser":
       return view.output !== undefined;
     case "tool_load":
+      return Boolean(view.text);
     case "skill":
     case "questions":
     case "visual":
@@ -122,6 +125,10 @@ export const error_card = (t: Translate, step: ToolStep): ErrorCard | null => {
   if (step.name === "browser_eval") {
     return { kind: "code", label: t("tools.eval_language"), code: text_arg(step, "expression"), prompt: false, text };
   }
+  if (step.name === "load_mcp_tools") {
+    const names = Array.isArray(step.args.names) ? step.args.names.filter((name): name is string => typeof name === "string") : [];
+    return { kind: "code", label: t("tools.mcp_search"), code: [text_arg(step, "query"), names.join(", ")].filter(Boolean).join("\n"), prompt: false, text };
+  }
   const path = file_card_tools.has(step.name) ? text_arg(step, "path") : "";
   return path ? { kind: "file", path, text } : null;
 };
@@ -140,10 +147,10 @@ export const live_command = (step: ToolStep): boolean =>
   (offers_background(step) || Boolean(step.progress.output_tail) || !compact_command(command_arg(step)));
 
 export const opens_by_itself = (step: ToolStep, main_chat: boolean): boolean =>
-  !(step.view && collapsed_views.has(step.view.kind)) && step.name !== "view_image" && !is_reviewing(step) && live_draft(step) === null && !(main_chat && is_shell_run(step.name));
+  !(step.view && collapsed_views.has(step.view.kind)) && step.name !== "view_image" && !is_agent_message(step) && !is_reviewing(step) && live_draft(step) === null && !(main_chat && is_shell_run(step.name));
 
 export const has_body = (t: Translate, step: ToolStep): boolean =>
-  (!is_agent_message(step) || step.status === "failed") &&
+  (!is_agent_message(step) || step.status === "failed" || message_text(step) !== "") &&
   ((is_reviewing(step) && is_command_step(step)) ||
     Boolean(shown_error(t, step)) ||
     error_card(t, step) !== null ||

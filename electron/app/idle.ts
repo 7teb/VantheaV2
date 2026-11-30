@@ -1,7 +1,7 @@
 import type { ChatActivity } from "../../shared/api/contract.ts";
 import { live_runs } from "../agents/live.ts";
 import { has_due_agent_notes } from "../agents/reports.ts";
-import { list_background } from "../background/manager.ts";
+import { running_background_count } from "../background/manager.ts";
 import { add_event_tap } from "../ipc/handle.ts";
 import { is_active, on_active_turns_changed } from "../turn/active.ts";
 import { live_workflows } from "../workflows/live.ts";
@@ -15,7 +15,7 @@ export const chat_activity = (chat_id: string): ChatActivity => ({
   turn: is_active(chat_id),
   agents: live_agents_of(chat_id).length,
   workflows: live_workflows_of(chat_id).length,
-  background: list_background(chat_id).filter((task) => task.status === "running").length,
+  background: running_background_count(chat_id),
   queued: pending_event_count(chat_id) + (has_due_agent_notes(chat_id) ? 1 : 0),
 });
 

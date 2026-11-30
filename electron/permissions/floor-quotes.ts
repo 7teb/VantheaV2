@@ -1,6 +1,5 @@
 import type { Dialect } from "./statements.ts";
-
-const blank = (text: string) => text.replace(/[^\r\n]/g, " ");
+import { blank } from "./text-format.ts";
 
 const blank_powershell = (text: string): string => {
   let out = "";

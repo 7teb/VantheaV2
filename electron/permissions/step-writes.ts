@@ -1,3 +1,4 @@
+import { single } from "./command-values.ts";
 import { against_location, type Step, type Value } from "./command-walk.ts";
 
 export type StepWrite = { files: string[]; text: string };
@@ -9,8 +10,6 @@ const path_params = /^(?:path|literalpath|lp|pspath|filepath)$/;
 const value_params = /^(?:value|inputobject)$/;
 
 const other_values = /^(?:encoding|filter|include|exclude|credential|stream|width|itemtype|type|name)$/;
-
-const single = (value: Value | null | undefined): string | null => (value && "values" in value && value.values.length === 1 && !value.list ? (value.values[0] ?? null) : null);
 
 export const step_write = (step: Step): StepWrite | null => {
   const name = (single(step.words[0]?.value) ?? "").toLowerCase();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { change_refs, hold_ids, release_ids } from "../electron/chats/refs.ts";
+import { change_refs } from "../electron/chats/refs.ts";
 import { append_message, create_chat, flush_all_sync } from "../electron/chats/store.ts";
 import { media_path, new_media_id, save_attachment, write_media } from "../electron/media/files.ts";
 import { sweep_attachments } from "../electron/media/sweep.ts";
@@ -54,7 +54,7 @@ test("the sweep deletes nothing when a chat file cannot be read", async () => {
   }
 });
 
-test("the sweep deletes old unreferenced files and keeps referenced, session, held, live and newer files", async () => {
+test("the sweep deletes old unreferenced files and keeps referenced, session, live and newer files", async () => {
   const orphan = await stored();
   const in_chat = await save_attachment({ name: "in-chat.txt", mime: "text/plain", bytes: Buffer.from("kept by the chat file") });
   const chat = await create_chat("");
@@ -63,19 +63,16 @@ test("the sweep deletes old unreferenced files and keeps referenced, session, he
   await age(in_chat.id);
   const session = remember_upload(await save_attachment({ name: "draft.txt", mime: "text/plain", bytes: Buffer.from("still in the composer") }));
   await age(session.id);
-  const held = await stored();
-  hold_ids([held]);
   const live = await stored();
   change_refs(new Set(), new Set([live]));
   const newer = await stored(Buffer.from("x"), future);
   try {
     assert.equal(await sweep_attachments(), 2);
     assert.deepEqual(
-      await Promise.all([kept_orphan, orphan, in_chat.id, session.id, held, live, newer].map(exists)),
-      [false, false, true, true, true, true, true],
+      await Promise.all([kept_orphan, orphan, in_chat.id, session.id, live, newer].map(exists)),
+      [false, false, true, true, true, true],
     );
   } finally {
-    release_ids([held]);
     change_refs(new Set([live]), new Set());
   }
 });

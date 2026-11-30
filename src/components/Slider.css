@@ -55,27 +55,6 @@
     outline-offset: 2px;
   }
 
-  .slider-stops {
-    position: absolute;
-    inset: 0 7px;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    pointer-events: none;
-  }
-
-  .slider-stop {
-    width: 4px;
-    height: 4px;
-    border-radius: var(--radius-full);
-    background: var(--text-quaternary);
-  }
-
-  .slider-stop[data-filled="true"] {
-    background: var(--surface-shell);
-  }
-
   @media (hover: none) and (pointer: coarse) {
     .slider,
     .slider-input {

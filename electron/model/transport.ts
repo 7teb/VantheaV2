@@ -145,7 +145,7 @@ export const send = async (method: "GET" | "POST", route: string, body: string |
 export type RetryPlan<T> = {
   transport: Transport;
   signal: AbortSignal;
-  run: (attempt: number) => Promise<T>;
+  run: () => Promise<T>;
   cancelled: () => T;
   on_retry?: (attempt: number, max: number, reason: string, wait_ms: number) => void;
 };
@@ -158,7 +158,7 @@ export const with_retries = async <T>(plan: RetryPlan<T>): Promise<T> => {
       return plan.cancelled();
     }
     try {
-      return await plan.run(attempt);
+      return await plan.run();
     } catch (error) {
       if (signal.aborted) {
         return plan.cancelled();

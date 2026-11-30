@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { ScriptRole } from "../../shared/review.ts";
-import { error_code, error_text } from "../storage/coerce.ts";
+import { error_code_or_text } from "../storage/coerce.ts";
 import { resolved, type Step, type Value, type WalkState } from "./command-walk.ts";
 import { placed_state } from "./launch-resolver.ts";
 import type { ProgramFact } from "./launch-targets.ts";
@@ -26,14 +26,12 @@ export type EntryHost = {
   scan: (text: string, depth: number, origin: string, location: string) => Promise<unknown>;
 };
 
-const failure = (error: unknown): string => error_code(error) || error_text(error);
-
 export const source_entries = (host: EntryHost) => {
   const present = async (file: string, label: string): Promise<boolean> => {
     try {
       return await is_file(file);
     } catch (error) {
-      host.gap(`${label} could not be read: ${file} (${failure(error)})`);
+      host.gap(`${label} could not be read: ${file} (${error_code_or_text(error)})`);
       return false;
     }
   };
@@ -54,7 +52,7 @@ export const source_entries = (host: EntryHost) => {
           try {
             file = await entry_file(candidate, location, entry.language);
           } catch (error) {
-            host.gap("Interpreter entry source could not be read: " + candidate + " (" + failure(error) + ")");
+            host.gap("Interpreter entry source could not be read: " + candidate + " (" + error_code_or_text(error) + ")");
             continue;
           }
           if (file) await host.follow(file, depth, script_dialect(file), placed_state(step.state, resolved([location])), false, entry.language);
@@ -77,7 +75,7 @@ export const source_entries = (host: EntryHost) => {
         try {
           found = await resolve_module(module, location);
         } catch (error) {
-          host.gap("Interpreter module or preload dependency could not be inspected: " + module.spec + " (" + failure(error) + ")");
+          host.gap("Interpreter module or preload dependency could not be inspected: " + module.spec + " (" + error_code_or_text(error) + ")");
           continue;
         }
         if (found.kind === "installed") {

@@ -1,13 +1,10 @@
+import { estimate_tokens } from "../../context/estimate.ts";
+
 export type TextWindow = { start_line: number; end_line: number; total_lines: number; content: string; truncated: boolean };
 
 export const max_window_tokens = 25000;
 
 const max_line_chars = 100000;
-
-const token_estimate = (text: string): number => {
-  const non_ascii = Buffer.byteLength(text, "utf8") - text.length;
-  return Math.ceil(text.length / 4 + non_ascii / 2);
-};
 
 export const text_window = (text: string, start_line: number, limit: number | null): TextWindow => {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -20,7 +17,7 @@ export const text_window = (text: string, start_line: number, limit: number | nu
   for (let number = start; number <= last; number += 1) {
     const line = lines[number - 1] ?? "";
     const rendered = `${number}: ${line.length > max_line_chars ? `${line.slice(0, max_line_chars)} ...[line truncated]` : line}`;
-    const cost = token_estimate(rendered) + 1;
+    const cost = estimate_tokens(rendered) + 1;
     if (selected.length && tokens + cost > max_window_tokens) {
       truncated = true;
       break;

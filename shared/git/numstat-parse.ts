@@ -8,7 +8,7 @@ const numstat_head = /^(\d+|-)\t(\d+|-)\t/;
 
 const count = (value: string): number | null => (value === "-" ? null : Number(value));
 
-const walk_records = (text: string): DiffRecords => {
+export const parse_diff_records = (text: string): DiffRecords => {
   const tokens = text.split("\0");
   const records: DiffRecords = { numstat: [], raw: [] };
   let index = 0;
@@ -42,6 +42,6 @@ const walk_records = (text: string): DiffRecords => {
   return records;
 };
 
-export const parse_numstat = (text: string): NumstatRecord[] => walk_records(text).numstat;
+export const parse_numstat = (text: string): NumstatRecord[] => parse_diff_records(text).numstat;
 
-export const parse_raw = (text: string): RawRecord[] => walk_records(text).raw;
+export const parse_raw = (text: string): RawRecord[] => parse_diff_records(text).raw;

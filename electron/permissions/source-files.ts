@@ -70,7 +70,6 @@ export const source_files = (scope: FileScope) => {
         outside,
         role,
         sha256: read.sha256,
-        bytes: read.bytes,
         chars: read.text?.length ?? 0,
         text: read.text,
         binary: read.binary,

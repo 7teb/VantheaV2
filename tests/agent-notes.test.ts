@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parse_agent_notice, parse_report_events, parse_update_events, report_event_context, report_event_text, report_file_notice, report_notice_context, report_notice_text, update_event_text, update_notice_text } from "../shared/agent-notes.ts";
+import { parse_agent_notice, parse_report_events, parse_update_batch, report_event_context, report_event_text, report_file_notice, report_notice_context, report_notice_text, update_event_text, update_notice_text } from "../shared/agent-notes.ts";
 
 const report_body = "# code report\n\nName: not a field\n\n- a\\b stays escaped";
 
@@ -89,13 +89,13 @@ test("old optional-read event outros stay outside the parsed report body", () =>
 test("old update outros that invited a closing sentence stay outside the parsed update body", () => {
   const old = "Use this update to adjust your work: do not redo what the agent says it covers, and change your plan if the update shows that something it assumes is wrong. Do not acknowledge the update, recap it or announce that you are waiting. Speak only when it leads to a new result, a changed action, a blocker or a required user decision; otherwise continue silently, and if nothing needs to change right now, end this turn with at most one short sentence.";
   const legacy = ["[AGENT UPDATE EVENT]", "This is an internal app event.", "Agent ID: agent_1", "Run ID: run_1", "Name: Scout", "Update:\nthe parser is mine", old].join("\n\n");
-  assert.deepEqual(parse_update_events(legacy), [{ kind: "update", name: "Scout", agent_id: "agent_1", status: "running", seconds: null, body: "the parser is mine" }]);
+  assert.deepEqual(parse_update_batch(legacy), [{ kind: "update", name: "Scout", agent_id: "agent_1", status: "running", seconds: null, body: "the parser is mine" }]);
 });
 
 test("old update outros that asked for an empty response stay outside the parsed update body", () => {
   const old = "Use this update to adjust your work: do not redo what the agent says it covers, and change your plan if the update shows that something it assumes is wrong. Do not acknowledge the update, recap it or announce that you are waiting. Speak only when it leads to a new result, a changed action, a blocker or a required user decision; otherwise continue silently, and if nothing needs to change right now, end the response with no visible text.";
   const legacy = ["[AGENT UPDATE EVENT]", "This is an internal app event.", "Agent ID: agent_1", "Run ID: run_1", "Name: Scout", "Update:\nthe parser is mine", old].join("\n\n");
-  assert.deepEqual(parse_update_events(legacy), [{ kind: "update", name: "Scout", agent_id: "agent_1", status: "running", seconds: null, body: "the parser is mine" }]);
+  assert.deepEqual(parse_update_batch(legacy), [{ kind: "update", name: "Scout", agent_id: "agent_1", status: "running", seconds: null, body: "the parser is mine" }]);
 });
 
 test("report notices for a turn without agent tools do not name continue_agent or get_agent_status", () => {
@@ -121,15 +121,15 @@ test("update events say they are internal, name the run and parse back into upda
   assert.match(first, /still running/);
   assert.match(first, /final report notification will follow/);
   assert.match(first, /Do not acknowledge the update/);
-  const notes = parse_update_events(`${first}\n\n${event("second", "found the leak")}`);
+  const notes = parse_update_batch(`${first}\n\n${event("second", "found the leak")}`);
   assert.deepEqual(notes, [
     { kind: "update", name: "first", agent_id: "agent_first", status: "running", seconds: null, body: "the parser is mine\n\nskip it" },
     { kind: "update", name: "second", agent_id: "agent_second", status: "running", seconds: null, body: "found the leak" },
   ]);
-  assert.equal(parse_update_events(first).length, 1);
+  assert.equal(parse_update_batch(first).length, 1);
   assert.match(first, /end the response with one short sentence that says what you are waiting for/);
   assert.doesNotMatch(first, /no visible text/);
   assert.doesNotMatch(first, /at most one short sentence/);
   assert.deepEqual(parse_report_events(first), []);
-  assert.deepEqual(parse_update_events("[AGENT REPORT EVENT]\n\nName: x"), []);
+  assert.deepEqual(parse_update_batch("[AGENT REPORT EVENT]\n\nName: x"), []);
 });

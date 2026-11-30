@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse_agent_notice, report_event_text, update_event_text } from "../shared/agent-notes.ts";
 import type { AssistantMessage, Message, ToolStep, UserMessage } from "../shared/chat.ts";
-import { peer_alert_text } from "../shared/peer-notes.ts";
 import { build_blocks } from "../src/features/chat/assistant-blocks.ts";
 import { turn_layout } from "../src/features/chat/origin-steps.ts";
+import { peer_alert_text } from "./fixtures/peer-alert.ts";
 
 const tool = (id: string): ToolStep => ({
   id,

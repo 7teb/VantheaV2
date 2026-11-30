@@ -11,9 +11,7 @@ export const remote_media_url = (bucket: MediaBucket, id: string) => `${media_pa
 
 const window_state = (): WindowState => ({
   maximized: false,
-  fullscreen: Boolean(document.fullscreenElement),
   focused: document.hasFocus() && document.visibilityState === "visible",
-  zoom: 0,
 });
 
 const open_external = (url: unknown) => {

@@ -29,6 +29,7 @@ export type ModelEntry = {
   context_length: number;
   max_output: number;
   reasoning_passback: boolean;
+  reasoning_required?: boolean;
   verbosity?: Verbosity;
   compact_at?: number;
   note?: string;

@@ -39,13 +39,6 @@
     }
   }
 
-  @keyframes slide-out {
-    to {
-      opacity: 0;
-      transform: translateX(var(--slide-shift, 12px));
-    }
-  }
-
   @keyframes label-sweep {
     from {
       background-position: 100% 0;

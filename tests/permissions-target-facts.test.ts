@@ -149,7 +149,7 @@ test("target facts mark files and folders created or modified in this chat and f
   const scope = { chat_id: "c-facts-marks", chat_started_at: Math.min(...births) };
   assert.ok((await fs.stat(at("old.txt"))).birthtimeMs < scope.chat_started_at);
   await fs.writeFile(at("old.txt"), "changed");
-  record_write(scope.chat_id, at("agent.py"), { actor: "main", tool: "write_file", call_id: "c1", at: Date.parse("2026-10-25T14:03:11Z"), sha256: await file_sha256(at("agent.py")), prior_birthtime: null });
+  record_write(scope.chat_id, at("agent.py"), { actor: "main", tool: "write_file", at: Date.parse("2026-10-25T14:03:11Z"), sha256: await file_sha256(at("agent.py")), prior_birthtime: null });
   try {
     const lines = await target_facts(await command_targets("Remove-Item old.txt, kept.txt, olddir, new.txt, newdir, agent.py", root, []), scope, async () => "");
     const time = String.raw`\d\d-\d\d \d\d:\d\d:\d\d`;
@@ -165,7 +165,7 @@ test("target facts mark files and folders created or modified in this chat and f
 });
 
 const script_file = (root: string, name: string, text: string) => ({
-  id: name, path: name, abs: path.join(root, name), outside: false, role: "started" as const, sha256: null, bytes: text.length, chars: text.length, text, binary: false, over_limit: false, change: null,
+  id: name, path: name, abs: path.join(root, name), outside: false, role: "started" as const, sha256: null, chars: text.length, text, binary: false, over_limit: false, change: null,
 });
 
 test("option values, response files and redirections become targets while plain switches stay out", async () => {

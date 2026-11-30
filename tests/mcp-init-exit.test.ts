@@ -19,7 +19,7 @@ test("a server exiting during initialize leaves no detached process behind", { s
   let pids: number[] = [];
   try {
     await fs.writeFile(server_file, source);
-    await sync_servers({ "review-exit": { command: process.execPath, args: [server_file], cwd: root, env: {}, enabled: true } });
+    await sync_servers({ "review-exit": { command: process.execPath, args: [server_file], cwd: root, env: {}, enabled: true, skip_review: false } });
     pids = JSON.parse(await fs.readFile(pid_file, "utf8"));
     assert.equal(server_runtime("review-exit")?.state, "error");
     const deadline = Date.now() + 1500;

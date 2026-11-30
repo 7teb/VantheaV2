@@ -105,6 +105,7 @@ const mcp_server = (value: unknown): McpServerConfig | null => {
     cwd: as_string(raw.cwd),
     env: string_map(raw.env),
     enabled: as_boolean(raw.enabled, true),
+    skip_review: as_boolean(raw.skip_review, false),
   };
 };
 

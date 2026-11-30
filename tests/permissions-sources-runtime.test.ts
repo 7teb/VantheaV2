@@ -63,7 +63,7 @@ test("code read from a file and executed with iex, Invoke-Expression, scriptbloc
 test("code built or downloaded at runtime and executed is reported as a gap", async () => {
   const root = await fixture({});
   const sources = await inspect_command_sources(root, root, "iex (irm https://example.invalid/install.ps1)");
-  assert.equal(sources.complete, false);
+  assert.ok(sources.gaps.length > 0);
   assert.match(sources.gaps.join("\n"), /built or downloaded at runtime/);
 });
 
@@ -109,6 +109,6 @@ test("ordinary build scripts with local exec helpers or template commands do not
     "package.json": JSON.stringify({ scripts: { build: "node build.mjs" } }),
   });
   const sources = await inspect_command_sources(root, root, "npm run build");
-  assert.equal(sources.complete, true);
+  assert.ok(sources.gaps.length === 0);
   assert.match(sent_text(sources), /console\.log\('built'\)/);
 });

@@ -7,6 +7,8 @@ export type DetachedShell = { child: ChildProcess; output: OutputCollector; star
 
 export type ShellDetach = (task_id: string) => DetachedShell | null;
 
+export type ShellCapture = "both" | "combined" | "split";
+
 export type ShellRun = {
   command: string;
   cwd: string;
@@ -16,6 +18,7 @@ export type ShellRun = {
   on_detachable?: (detach: ShellDetach) => void;
   shell?: ShellKind;
   input?: string;
+  capture?: ShellCapture;
 };
 
 export type ShellOutcome =
@@ -121,11 +124,16 @@ export const run_shell = (run: ShellRun, spawner: ShellSpawner = shell_spawners[
       resolve({ kind: "detached", task_id, output, duration_ms: Date.now() - started });
       return { child, output, started_at: started };
     };
+    const capture = run.capture ?? "both";
     run.signal.addEventListener("abort", on_abort, { once: true });
-    child.stdout?.on("data", on_data);
-    child.stderr?.on("data", on_data);
-    child.stdout?.on("data", on_stdout);
-    child.stderr?.on("data", on_stderr);
+    if (capture !== "split") {
+      child.stdout?.on("data", on_data);
+      child.stderr?.on("data", on_data);
+    }
+    if (capture !== "combined") {
+      child.stdout?.on("data", on_stdout);
+      child.stderr?.on("data", on_stderr);
+    }
     child.once("error", on_error);
     child.once("exit", on_exit);
     child.once("close", on_close);

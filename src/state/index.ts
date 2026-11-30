@@ -34,45 +34,38 @@ import { init_window } from "./window.ts";
 import { init_workflows } from "./workflows.ts";
 import { init_worktree } from "./worktree.ts";
 
-export const init_state = (): (() => void) => {
+export const init_state = (): void => {
   void load_keep_awake();
-  const stops = [
-    init_settings(),
-    init_chats(),
-    init_window(),
-    init_chat_view(),
-    init_attention(),
-    init_chat_marks(),
-    init_composer(),
-    init_event_hold(),
-    init_terminal(),
-    init_browser(),
-    init_computer(),
-    init_background(),
-    init_agents(),
-    init_workflows(),
-    init_agent_approvals(),
-    init_full_window(),
-    init_artifacts(),
-    init_extensions(),
-    init_files(),
-    init_git(),
-    init_git_diff(),
-    init_git_actions(),
-    init_git_pr(),
-    init_github(),
-    init_turn_diff(),
-    init_turn_diff_ui(),
-    init_models(),
-    init_chatgpt(),
-    init_claude(),
-    init_worktree(),
-    init_scheduled(),
-    remote_client ? init_remote_connection() : init_remote(),
-  ];
-  return () => {
-    for (const stop of stops) {
-      stop();
-    }
-  };
+  init_settings();
+  init_chats();
+  init_window();
+  init_chat_view();
+  init_attention();
+  init_chat_marks();
+  init_composer();
+  init_event_hold();
+  init_terminal();
+  init_browser();
+  init_computer();
+  init_background();
+  init_agents();
+  init_workflows();
+  init_agent_approvals();
+  init_full_window();
+  init_artifacts();
+  init_extensions();
+  init_files();
+  init_git();
+  init_git_diff();
+  init_git_actions();
+  init_git_pr();
+  init_github();
+  init_turn_diff();
+  init_turn_diff_ui();
+  init_models();
+  init_chatgpt();
+  init_claude();
+  init_worktree();
+  init_scheduled();
+  remote_client ? init_remote_connection() : init_remote();
 };

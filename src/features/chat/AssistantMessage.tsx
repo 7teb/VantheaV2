@@ -77,7 +77,7 @@ export const AssistantMessage = memo(({ chat_id, messages, last_id, busy, last_p
   const fold = use_turn_folded(chat_id, leader.id, shape, frame);
   const head = use_turn_head(shape.head, last.status === "streaming", fold.holding);
   const finished = last.status !== "streaming" && !fold.holding;
-  const own_changes = members.slice(0, -1).every((member) => file_changes(member.steps).length === 0);
+  const own_changes = finished && members.slice(0, -1).every((member) => file_changes(member.steps).length === 0);
   const file_card = finished && (
     <FileChanges
       chat_id={chat_id}

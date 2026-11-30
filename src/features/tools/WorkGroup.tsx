@@ -81,7 +81,7 @@ const GroupRow = memo(({ chat_id, step, streaming, main_chat }: GroupRowProps) =
     return <NoticeRow step={step} />;
   }
   if (step.kind === "steer") {
-    return <MainMessageRow />;
+    return <MainMessageRow text={step.text} />;
   }
   return <ThoughtRow step={step} live={streaming} />;
 });

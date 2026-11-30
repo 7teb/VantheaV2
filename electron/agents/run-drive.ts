@@ -170,7 +170,6 @@ export const drive = async (deps: () => AgentDeps, agent: AgentRecord, run: RunR
       personality: "pragmatic",
       project_root: request.project_root,
       chat_id: agent.chat_id,
-      user_text: request.prompt,
       tools,
       user_attachments: false,
       effort: agent.effort,

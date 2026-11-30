@@ -1,4 +1,4 @@
-import type { ChatSummary, CompactionErrorKind, CompactionStep, Message } from "../../../shared/chat.ts";
+import type { AssistantMessage, ChatSummary, CompactionErrorKind, CompactionStep, Message } from "../../../shared/chat.ts";
 import type { MessageKey, Translate } from "../../i18n/translate.ts";
 
 export const slow_notice_ms = 10_000;
@@ -65,6 +65,21 @@ export const slow_notice_delay = (step: CompactionStep, now: number): number => 
 
 export const summary_line_step: CompactionStep = { id: "chat-summary", round: 0, kind: "compaction", status: "done", source: "manual" };
 
+const compacted_cache = new WeakMap<AssistantMessage, boolean>();
+
+const has_done_compaction = (message: Message): boolean => {
+  if (message.role !== "assistant") {
+    return false;
+  }
+  const cached = compacted_cache.get(message);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const found = message.steps.some((step) => step.kind === "compaction" && step.status === "done");
+  compacted_cache.set(message, found);
+  return found;
+};
+
 export const stepless_summary_after = (messages: Message[], summary: ChatSummary | null): string | null => {
   if (!summary) {
     return null;
@@ -73,8 +88,6 @@ export const stepless_summary_after = (messages: Message[], summary: ChatSummary
   if (at < 0) {
     return null;
   }
-  const stepped = messages
-    .slice(at)
-    .some((message) => message.role === "assistant" && message.steps.some((step) => step.kind === "compaction" && step.status === "done"));
+  const stepped = messages.slice(at).some(has_done_compaction);
   return stepped ? null : summary.through_message_id;
 };

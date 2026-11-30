@@ -10,7 +10,7 @@ export type StoredContext = { calibration: ContextCalibration | null; floor: num
 export const no_stored_context: StoredContext = { calibration: null, floor: 0 };
 
 export const sent_estimate = (messages: ApiMessage[], specs: ToolSpec[], model: ModelEntry): number =>
-  estimate_request(wire_messages(messages, model.reasoning_passback), specs);
+  estimate_request(wire_messages(messages, model), specs);
 
 const prompt_margin = 1.05;
 
@@ -21,17 +21,20 @@ export const calibration_scale = (calibration: ContextCalibration | null): numbe
 export const measure_request = (messages: ApiMessage[], specs: ToolSpec[], model: ModelEntry, calibration: ContextCalibration | null): number =>
   Math.ceil(sent_estimate(messages, specs, model) * calibration_scale(calibration));
 
-export const output_budget = (messages: ApiMessage[], specs: ToolSpec[], model: ModelEntry, calibration: ContextCalibration | null): number | undefined => {
-  const room = model.context_length - Math.ceil(measure_request(messages, specs, model, calibration) * prompt_margin);
+export const budget_for_estimate = (estimate: number, model: ModelEntry, calibration: ContextCalibration | null): number | undefined => {
+  const room = model.context_length - Math.ceil(Math.ceil(estimate * calibration_scale(calibration)) * prompt_margin);
   const budget = Math.min(model.max_output, room);
   return budget >= min_output_budget ? budget : undefined;
 };
+
+export const output_budget = (messages: ApiMessage[], specs: ToolSpec[], model: ModelEntry, calibration: ContextCalibration | null): number | undefined =>
+  budget_for_estimate(sent_estimate(messages, specs, model), model, calibration);
 
 export const calibrate = (usage: RoundUsage | null, estimate: number): ContextCalibration | null =>
   usage && usage.prompt_tokens > 0 && estimate > 0 ? { prompt_tokens: usage.prompt_tokens, estimate } : null;
 
 export const context_parts = (messages: ApiMessage[], specs: ToolSpec[], model: ModelEntry, used: number): ContextParts => {
-  const wire = wire_messages(messages, model.reasoning_passback);
+  const wire = wire_messages(messages, model);
   const system = estimate_messages(wire.filter((message) => message.role === "system"));
   const tools = estimate_tools(specs);
   const total = system + tools + estimate_messages(wire.filter((message) => message.role !== "system"));

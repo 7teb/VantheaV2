@@ -1,4 +1,5 @@
 import type { WorkflowPhase } from "../../shared/workflow.ts";
+import { is_record } from "../storage/coerce.ts";
 import { line_column, LiteralError, parse_literal, skip_space } from "./literal.ts";
 
 export type RoleSpec = { profile: "explore" | "worker"; instructions: string; model: string; effort: string; description: string };
@@ -23,8 +24,6 @@ const role_keys = ["profile", "instructions", "model", "effort", "description"];
 
 const head = /^export\s+const\s+meta\s*=/;
 
-const is_object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
 const unknown_keys = (value: Record<string, unknown>, allowed: string[], where: string) => {
   const extra = Object.keys(value).filter((key) => !allowed.includes(key));
   if (extra.length) {
@@ -45,7 +44,7 @@ const text_field = (value: Record<string, unknown>, key: string, where: string, 
 
 const read_phase = (value: unknown, index: number): WorkflowPhase => {
   const where = `meta.phases[${index}]`;
-  if (!is_object(value)) {
+  if (!is_record(value)) {
     throw new ScriptError(`${where} must be an object like { title: 'Scan', detail: '...' }`);
   }
   unknown_keys(value, phase_keys, where);
@@ -53,7 +52,7 @@ const read_phase = (value: unknown, index: number): WorkflowPhase => {
 };
 
 export const read_role = (value: unknown, where: string): RoleSpec => {
-  if (!is_object(value)) {
+  if (!is_record(value)) {
     throw new ScriptError(`${where} must be an object like { profile: 'explore', instructions: '...' }`);
   }
   unknown_keys(value, role_keys, where);
@@ -76,7 +75,7 @@ const read_roles = (value: unknown): Record<string, RoleSpec> => {
   if (value === undefined) {
     return {};
   }
-  if (!is_object(value)) {
+  if (!is_record(value)) {
     throw new ScriptError("meta.roles must be an object that maps role names to role definitions");
   }
   const roles: Record<string, RoleSpec> = {};
@@ -93,7 +92,7 @@ const read_roles = (value: unknown): Record<string, RoleSpec> => {
 };
 
 const read_meta = (value: unknown): WorkflowMeta => {
-  if (!is_object(value)) {
+  if (!is_record(value)) {
     throw new ScriptError("meta must be an object literal");
   }
   unknown_keys(value, meta_keys, "meta");

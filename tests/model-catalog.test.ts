@@ -106,11 +106,29 @@ test("major maps to the highest real effort and unknown efforts fall back to the
   assert.equal(find_model(catalog, "missing/model"), null);
 });
 
-test("reasoning passback defaults to off and is on for the shipped DeepSeek, Kimi K3.1 Pro and MiniMax M3.1 Flash models", () => {
+test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6, Gemini 4, DeepSeek, Kimi K3.1 Pro and MiniMax M3.1 Flash models", () => {
   assert.equal(parse_catalog(minimal()).models[0]?.reasoning_passback, false);
   const catalog = parse_catalog(shipped());
   const passback = catalog.models.filter((model) => model.reasoning_passback).map((model) => model.id);
-  assert.deepEqual(passback, ["moonshotai/kimi-k3.1-pro", "deepseek/deepseek-v4.1-flash-1017", "minimax/minimax-m3.1-flash"]);
+  assert.deepEqual(passback, [
+    "anthropic/claude-haiku-5.5",
+    "anthropic/claude-sonnet-5.5",
+    "anthropic/claude-opus-5.5",
+    "anthropic/claude-fable-5.2",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.2-astra",
+    "openai/gpt-6.1-sol",
+    "openai/gpt-6.1-terra",
+    "openai/gpt-6-luna",
+    "openai/gpt-6-astra",
+    "google/gemini-4-argon",
+    "google/gemini-4-carbon",
+    "google/gemini-4-neon",
+    "google/gemini-4-hydrogen",
+    "moonshotai/kimi-k3.1-pro",
+    "deepseek/deepseek-v4.1-flash-1017",
+    "minimax/minimax-m3.1-flash",
+  ]);
 });
 
 test("verbosity is optional and set to low only on the shipped GPT-6 models", () => {

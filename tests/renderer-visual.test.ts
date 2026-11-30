@@ -8,7 +8,7 @@ import { member_facts, turn_shape } from "../src/features/chat/turn-shape.ts";
 import { visual_tokens, visual_vars_css } from "../src/features/chat/visual-theme.ts";
 import { has_body } from "../src/features/tools/tool-body.ts";
 import { tool_label, tool_meta } from "../src/features/tools/tool-meta.ts";
-import { group_label } from "../src/features/tools/tool-summary.ts";
+import { group_phrases, joined_phrases } from "../src/features/tools/tool-summary.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
 import { chip_line, empty_composer, has_chip, message_text, take_draft, toggle_chip, visualize_chip } from "../src/state/chat-drafts.ts";
 import { tokens } from "./css-kit.ts";
@@ -95,7 +95,7 @@ test("the tool row names the visualization while it is drafted and once the titl
   assert.equal(tool_label(de, visual("v1", "running", {})), "Erstellt Visualisierung");
   assert.equal(has_body(t, visual("v1", "done")), false);
   assert.equal(has_body(t, visual("v1", "failed")), true);
-  assert.equal(group_label(t, [visual("v1", "failed"), visual("v2", "failed")]), "Created visualizations");
+  assert.equal(joined_phrases(group_phrases(t, [visual("v1", "failed"), visual("v2", "failed")])), "Created visualizations");
 });
 
 test("every injected variable maps to an app token that exists", () => {

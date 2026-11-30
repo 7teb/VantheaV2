@@ -19,7 +19,7 @@ const workflow_steps = (message: UserMessage): NoticeStep[] | null => {
   return notices.length ? notices.map((text, index): NoticeStep => ({ id: `origin:${message.id}:${index}`, round: 0, kind: "notice", notice: "workflow_result", text })) : null;
 };
 
-const origin_steps = (message: UserMessage): NoticeStep[] | null => {
+const parse_origin = (message: UserMessage): NoticeStep[] | null => {
   if (message.origin === "workflow") {
     return workflow_steps(message);
   }
@@ -30,6 +30,18 @@ const origin_steps = (message: UserMessage): NoticeStep[] | null => {
   const steps = notes.map((note, index) => note_step(message.id, note, index));
   const kept = steps.filter((step): step is NoticeStep => step !== null);
   return kept.length === steps.length ? kept : null;
+};
+
+const origin_cache = new WeakMap<UserMessage, NoticeStep[] | null>();
+
+const origin_steps = (message: UserMessage): NoticeStep[] | null => {
+  const cached = origin_cache.get(message);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const steps = parse_origin(message);
+  origin_cache.set(message, steps);
+  return steps;
 };
 
 export type TurnLayout = { lead: ReadonlyMap<string, NoticeStep[]>; absorbed: ReadonlySet<string> };
@@ -46,7 +58,7 @@ export const turn_layout = (messages: Message[]): TurnLayout => {
     if (!steps) {
       return;
     }
-    lead.set(next.id, [...(lead.get(next.id) ?? []), ...steps]);
+    lead.set(next.id, [...(lead.get(next.id) ?? []), ...steps.map((step) => ({ ...step }))]);
     absorbed.add(message.id);
   });
   return { lead, absorbed };

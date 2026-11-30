@@ -248,14 +248,13 @@ export const set_open_questions = (agent_id: string, count: number): void => {
   changed(record);
 };
 
-export const hold_message = (agent_id: string, entry: HeldEntry): boolean => {
+export const hold_message = (agent_id: string, entry: HeldEntry): void => {
   const record = agents.get(agent_id);
   if (!record) {
-    return false;
+    return;
   }
   record.held = [...record.held, entry];
   save_index();
-  return true;
 };
 
 export const set_agent_claude_session = (agent_id: string, ref: ClaudeSessionRef | null): void => {

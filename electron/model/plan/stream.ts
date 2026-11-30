@@ -1,6 +1,6 @@
 import { ModelError } from "../errors.ts";
 import { create_sse_parser, type SseItem } from "../sse.ts";
-import { create_draft_reporter, make_call_id, read_chunk } from "../stream.ts";
+import { create_draft_reporter, make_call_id, partial_result, read_chunk } from "../stream.ts";
 import { attempt_failure, create_watchdog, transport_with, with_retries, type Transport, type Watchdog } from "../transport.ts";
 import type { RoundCallbacks, RoundRequest, RoundResult } from "../types.ts";
 import { round_plan_body } from "./body.ts";
@@ -81,16 +81,6 @@ export const note_rejected_model = (error: unknown, model_id: string) => {
     plan_source().model_rejected(model_id);
   }
 };
-
-const partial_result = (accumulator: PlanAccumulator | null): RoundResult => ({
-  status: "cancelled",
-  content: accumulator?.content() ?? "",
-  reasoning: accumulator?.reasoning() ?? "",
-  reasoning_details: [],
-  tool_calls: [],
-  finish_reason: "",
-  usage: null,
-});
 
 const run_attempt = async (body: string, cache_key: string | undefined, accumulator: PlanAccumulator, callbacks: RoundCallbacks, signal: AbortSignal, transport: Transport): Promise<RoundResult> => {
   const watchdog = create_watchdog(signal);

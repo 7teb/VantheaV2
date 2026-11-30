@@ -1,6 +1,6 @@
 import path from "node:path";
 import { is_inside } from "../project/scope.ts";
-import { error_code, error_text } from "../storage/coerce.ts";
+import { error_code_or_text } from "../storage/coerce.ts";
 import { is_file, type Loads } from "./script-loads.ts";
 import type { Dialect } from "./statements.ts";
 
@@ -11,8 +11,6 @@ const description_extension = /\.(?:sln|slnx|\w*proj|props|targets|cmake|mk)$/i;
 const description_name = /^(?:CMakeLists\.txt|Makefile|makefile|GNUmakefile|build\.ninja|meson\.build)$/;
 
 const project_file = /\.\w*proj$/i;
-
-const failure = (error: unknown): string => error_code(error) || error_text(error);
 
 export const build_description = (file: string): boolean => description_extension.test(file) || description_name.test(path.win32.basename(file));
 
@@ -42,7 +40,7 @@ const nearest_directory_build = async (file: string, root: string, gaps: string[
           break;
         }
       } catch (error) {
-        gaps.push(`Build import could not be checked: ${candidate} (${failure(error)}).`);
+        gaps.push(`Build import could not be checked: ${candidate} (${error_code_or_text(error)}).`);
         break;
       }
       if (!root || dir === root || !is_inside(root, path.dirname(dir)) || path.dirname(dir) === dir) break;
@@ -60,7 +58,7 @@ export const build_references = async (text: string, file: string, root: string)
     try {
       if (await is_file(target)) files.push(target);
     } catch (error) {
-      gaps.push(`Build import could not be checked: ${entry} in ${file} (${failure(error)}).`);
+      gaps.push(`Build import could not be checked: ${entry} in ${file} (${error_code_or_text(error)}).`);
     }
   }
   if (project_file.test(file)) files.push(...(await nearest_directory_build(file, root, gaps)));

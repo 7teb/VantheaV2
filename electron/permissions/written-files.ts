@@ -1,6 +1,6 @@
 import { path_key } from "../storage/paths.ts";
 
-export type WriteEntry = { actor: string; tool: string; call_id: string; at: number; sha256: string; prior_birthtime: number | null };
+export type WriteEntry = { actor: string; tool: string; at: number; sha256: string; prior_birthtime: number | null };
 
 export type ChangeMark = { kind: "written"; actor: string; tool: string; at: number; same_bytes: boolean; before_chat: boolean } | { kind: "created"; at: number } | { kind: "modified"; at: number };
 

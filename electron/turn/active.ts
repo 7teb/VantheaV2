@@ -15,7 +15,7 @@ export type ActiveTurn = {
   emit: Emitter;
   model: ModelEntry;
   effort: string;
-  visible_text: string;
+  visible_text: () => string;
 };
 
 const active = new Map<string, ActiveTurn>();
@@ -98,19 +98,17 @@ export const register_active = (chat_id: string, message_id: string, emit: Emitt
     ended: false,
     model,
     effort,
-    visible_text: "",
+    visible_text: () => visible.map(entry => entry.text).join("\n\n"),
     emit: (body) => {
       if (body.type === "text" && body.delta) {
         const last = visible.at(-1);
         if (last_text && last?.round === body.round) last.text += body.delta;
         else visible.push({ round: body.round, text: body.delta });
-        turn.visible_text = visible.map(entry => entry.text).join("\n\n");
         last_text = true;
       } else if (body.type === "retry") {
         for (let at = visible.length - 1; at >= 0; at -= 1) {
           if (visible[at]!.round === body.round) visible.splice(at, 1);
         }
-        turn.visible_text = visible.map(entry => entry.text).join("\n\n");
         last_text = false;
       } else if (["reasoning", "tool_draft", "tool_call", "steer", "notice", "compaction"].includes(body.type)) {
         last_text = false;
@@ -136,7 +134,7 @@ export const unregister_active = (chat_id: string, message_id: string): void => 
 
 export const active_assistant_reference = (chat_id: string): AssistantReference | undefined => {
   const turn = active.get(chat_id);
-  return turn ? { message_id: turn.message_id, text: turn.visible_text } : undefined;
+  return turn ? { message_id: turn.message_id, text: turn.visible_text() } : undefined;
 };
 
 export const steer_target = (chat_id: string): ActiveTurn | null => {

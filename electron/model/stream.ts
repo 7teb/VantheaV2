@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { create_accumulator, type Accumulator, type Assembly } from "./accumulator.ts";
-import { reasoning_fields } from "./catalog.ts";
+import { round_reasoning_fields } from "./catalog.ts";
 import type { DraftTake } from "./draft-decoder.ts";
 import { affordable_tokens, classify_provider_error, is_retryable, min_affordable_tokens, ModelError } from "./errors.ts";
 import { prompt_cache_fields } from "./prompt-cache.ts";
@@ -32,11 +32,11 @@ export const round_body = (request: RoundRequest): Record<string, unknown> => {
   const { model } = request;
   return {
     model: model.id,
-    messages: wire_messages(request.messages, model.reasoning_passback),
+    messages: wire_messages(request.messages, model),
     stream: true,
     temperature: 0.2,
     ...(request.tools.length ? { tools: to_api_tools(request.tools), tool_choice: request.tool_choice ?? "auto" } : {}),
-    ...(model.efforts.length ? { reasoning: reasoning_fields(model, request.effort) } : {}),
+    ...(model.efforts.length ? { reasoning: round_reasoning_fields(model, request.effort) } : {}),
     ...(request.max_tokens ? { max_tokens: request.max_tokens } : {}),
     ...(model.verbosity ? { verbosity: model.verbosity } : {}),
     ...(model.provider_order.length ? { provider: { order: model.provider_order, allow_fallbacks: false } } : {}),
@@ -65,7 +65,7 @@ export const read_chunk = (reader: Reader, signal: AbortSignal) =>
     );
   });
 
-const partial_result = (accumulator: Accumulator | null): RoundResult => ({
+export const partial_result = (accumulator: Pick<Accumulator, "content" | "reasoning"> | null): RoundResult => ({
   status: "cancelled",
   content: accumulator?.content() ?? "",
   reasoning: accumulator?.reasoning() ?? "",

@@ -14,7 +14,7 @@ import { create_replay } from "./replay.ts";
 import { load_roles } from "./roles.ts";
 import { open_sandbox, type Sandbox } from "./sandbox.ts";
 import type { ScriptSource } from "./saved.ts";
-import { add_run, close_calls, get_run, init_workflow_store, remove_chat_runs, result_file, save_interrupted_sync, script_file, user_roles_dir, write_result } from "./store.ts";
+import { add_run, close_calls, get_run, init_workflow_store, remove_chat_runs, save_interrupted_sync, script_file, user_roles_dir, write_result } from "./store.ts";
 
 export type ArgsValue = { present: boolean; value: unknown };
 
@@ -47,32 +47,33 @@ const summary_of = (run: LiveWorkflow): WorkflowSummary => {
   return stored.summary;
 };
 
-const notice_for = (summary: WorkflowSummary, value_json: string | null, held: boolean, stopped_by = "the user") => ({
+const notice_for = (summary: WorkflowSummary, value_json: string | null, result_path: string | null, held: boolean, stopped_by = "the user") => ({
   chat_id: summary.chat_id,
   run_id: summary.run_id,
   name: summary.name,
   status: summary.status,
   held,
-  text: workflow_notice_text({ summary, value_json, result_path: value_json === null ? null : result_file(summary.run_id), stopped_by }),
+  text: workflow_notice_text({ summary, value_json, result_path, stopped_by }),
 });
 
-const tell_main = (run: LiveWorkflow, value_json: string | null) => {
+const tell_main = (run: LiveWorkflow, value_json: string | null, result_path: string | null) => {
   if (!run.notify || run.stop_reason === "main" || run.stop_reason === "chat" || run.stop_reason === "app") {
     return;
   }
-  deliver_workflow(notice_for(summary_of(run), value_json, run.stop_reason === "user"));
+  deliver_workflow(notice_for(summary_of(run), value_json, result_path, run.stop_reason === "user"));
 };
 
 const finalize = async (run: LiveWorkflow, value_json: string | null): Promise<void> => {
   try {
     await run.persisted;
+    let result_path: string | null = null;
     if (run.stop_reason !== "chat" && run.stop_reason !== "app") {
       if (value_json !== null) {
-        await write_result(run.run_id, value_json);
+        result_path = await write_result(run.run_id, value_json);
       }
       await close_calls(run.run_id);
     }
-    tell_main(run, value_json);
+    tell_main(run, value_json, result_path);
   } catch (error) {
     console.error(`[workflows] finishing run ${run.run_id} failed:`, error);
   } finally {
@@ -278,8 +279,6 @@ export const skip_workflow_agent = (run_id: string, index: number): boolean => {
 export const stop_chat_workflows = (chat_id: string, reason: StopReason): number =>
   live_workflows().filter((run) => run.context.chat_id === chat_id && stop_workflow_run(run.run_id, reason)).length;
 
-export const settled_workflow = (run_id: string): Promise<void> => live_workflow(run_id)?.done ?? Promise.resolve();
-
 export const clear_chat_workflows = async (chat_id: string): Promise<void> => {
   const owned = live_workflows().filter((run) => run.context.chat_id === chat_id);
   for (const run of owned) {
@@ -298,6 +297,6 @@ export const shutdown_workflows_sync = (): void => {
 
 export const init_workflows = async (dir: string): Promise<void> => {
   for (const run of await init_workflow_store(dir)) {
-    deliver_workflow(notice_for(run.summary, null, true));
+    deliver_workflow(notice_for(run.summary, null, null, true));
   }
 };

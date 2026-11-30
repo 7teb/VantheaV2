@@ -220,7 +220,7 @@ test("refused channels reject at once without a request or a stream", async () =
 
 test("local channels are answered on the device inside the call", async () => {
   const bridge = client.create_remote_bridge();
-  assert.deepEqual(await bridge.invoke("window:state"), { maximized: false, fullscreen: false, focused: true, zoom: 0 });
+  assert.deepEqual(await bridge.invoke("window:state"), { maximized: false, focused: true });
   const opening = bridge.invoke("shell:open_external", "https://example.com/docs");
   assert.deepEqual(opened, [["https://example.com/docs", "_blank", "noopener,noreferrer"]]);
   await opening;

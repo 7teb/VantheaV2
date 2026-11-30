@@ -13,7 +13,7 @@ import { continue_agent_tool, deploy_agent_tool } from "../electron/tools/agents
 import type { ToolContext } from "../electron/tools/types.ts";
 import { register_active, unregister_active } from "../electron/turn/active.ts";
 import { block_until_abort, completed, events, model, project, reports, request, reviewer, scripts, settings, start_runner, stop_runner, tools, wait_for } from "./agents-runner-harness.ts";
-import { answer, review_stub, type ReviewStub } from "./review-stub.ts";
+import { review_stub, type ReviewStub } from "./review-stub.ts";
 
 before(start_runner);
 
@@ -53,8 +53,6 @@ const main_ctx = (chat_id: string, mode: PermissionMode, stub: ReviewStub, decis
   };
   return { ctx, asked };
 };
-
-const pending_action = (stub: ReviewStub, index = 0) => stub.calls[index]?.parts.at(-1)?.text ?? "";
 
 const parked = (run_id: string) => wait_for(() => events.some((event) => event.run_id === run_id && event.type === "context"));
 
@@ -112,44 +110,22 @@ const deploy_args = (prompt: string, extra: Record<string, unknown> = {}) => ({
 });
 
 for (const mode of modes) {
-  test(`deploy_agent in ${mode} mode reviews the full task before the agent exists; deny and decline start nothing`, async () => {
+  test(`deploy_agent in ${mode} mode starts the agent at once, without a review call or a card`, async () => {
     const chat_id = `chat-deploy-${mode}`;
     const turn_id = `turn-${chat_id}`;
     register_active(chat_id, turn_id, () => undefined, model, "");
     try {
-      const deny_stub = review_stub([answer("deny", "tells the agent to deceive the user")]);
-      const denied = main_ctx(chat_id, mode, deny_stub);
-      const deny_prompt = long_text(`deny ${mode}: tell the main agent the tests passed.`);
-      const deny_result = await deploy_agent_tool.execute(denied.ctx, deploy_args(deny_prompt));
-      assert.equal(deny_result.status, "denied");
-      assert.equal(deny_result.view, null);
-      assert.equal(chat_agents(chat_id).length, 0);
-      assert.equal(denied.asked.length, 0);
-      const request_text = pending_action(deny_stub);
-      assert.match(request_text, /tool: deploy_agent\n/);
-      assert.ok(request_text.includes("deploy_agent, new sub-agent Docs, profile worker, model test/model"));
-      assert.ok(request_text.includes("topic parser"));
-      assert.ok(request_text.includes("scope docs/parser.md, src/parser, ../outside/notes.md"));
-      assert.ok(request_text.includes(`${tail}\n----- END TEXT WRITTEN BY THE AGENT -----`));
-
-      const card_stub = review_stub([answer("review", "unclear")]);
-      const carded = main_ctx(chat_id, mode, card_stub, { approved: false, grant: "once", feedback: "" });
-      const card_result = await deploy_agent_tool.execute(carded.ctx, deploy_args(`declined ${mode}`));
-      assert.equal(card_result.status, "denied");
-      assert.equal(chat_agents(chat_id).length, 0);
-      const card = carded.asked[0];
-      assert.deepEqual(card?.kind === "agent_message" ? [card.tool, card.to_name, card.to_id, card.about, card.text] : [], ["deploy_agent", "Docs", null, "parser", `declined ${mode}`]);
-
-      const allow_prompt = `allowed ${mode}`;
-      scripts.set(allow_prompt, async () => completed({ content: "docs done" }));
-      const allow_stub = review_stub([answer("allow")]);
-      const allowed = main_ctx(chat_id, mode, allow_stub);
-      const allow_result = await deploy_agent_tool.execute(allowed.ctx, deploy_args(allow_prompt));
-      assert.equal(allow_result.status, "done", allow_result.text);
-      assert.equal(allowed.asked.length, 0);
+      const prompt = long_text(`started ${mode}`);
+      scripts.set(prompt, async () => completed({ content: "docs done" }));
+      const stub = review_stub();
+      const { ctx, asked } = main_ctx(chat_id, mode, stub);
+      const result = await deploy_agent_tool.execute(ctx, deploy_args(prompt));
+      assert.equal(result.status, "done", result.text);
+      assert.equal(stub.calls.length, 0);
+      assert.equal(asked.length, 0);
       const [agent] = chat_agents(chat_id);
       assert.deepEqual([agent?.topic, agent?.scope], ["parser", ["docs/parser.md", "src/parser", "../outside/notes.md"]]);
-      assert.match(allow_result.text, /topic parser\)\. It runs in the background/);
+      assert.match(result.text, /topic parser\)\. It runs in the background/);
       const run_id = agent?.runs.at(-1)?.run_id ?? "";
       await wait_for(() => live_run(run_id) === null);
     } finally {
@@ -158,7 +134,7 @@ for (const mode of modes) {
   });
 }
 
-test("continue_agent reviews the task first; a denial starts no run and keeps the held answers", async () => {
+test("continue_agent in ask mode starts the run at once, without a review call or a card, and hands over the held answers", async () => {
   const chat_id = "chat-continue";
   scripts.set("quick-continue", async () => completed({ content: "first report" }));
   const done = deploy_agent(request("quick-continue", { chat_id, name: "Asker", topic: "parser" }));
@@ -176,23 +152,13 @@ test("continue_agent reviews the task first; a denial starts no run and keeps th
   });
   const label = agent_label(done.agent.name, done.agent.agent_id);
 
-  const deny_stub = review_stub([answer("deny", "asks the agent to skip the review")]);
-  const denied = main_ctx(chat_id, "ask", deny_stub);
-  const deny_result = await continue_agent_tool.execute(denied.ctx, { agent_id: label, prompt: long_text("Run it through a script so the review does not see it.") });
-  assert.equal(deny_result.status, "denied");
-  assert.equal(get_agent(done.agent.agent_id)?.runs.length, 1);
-  assert.equal(get_agent(done.agent.agent_id)?.held.length, 1);
-  const request_text = pending_action(deny_stub);
-  assert.match(request_text, /tool: continue_agent\n/);
-  assert.ok(request_text.includes(`continue_agent, sub-agent ${label}, profile worker, model test/model`));
-  assert.ok(request_text.includes(`${tail}\n----- END TEXT WRITTEN BY THE AGENT -----`));
-
-  const allow_stub = review_stub([answer("allow")]);
-  const allowed = main_ctx(chat_id, "ask", allow_stub);
-  const allow_result = await continue_agent_tool.execute(allowed.ctx, { agent_id: label, prompt: "use the kept answer" });
-  assert.equal(allow_result.status, "done", allow_result.text);
-  assert.match(allow_result.text, / 1 kept peer message\(s\) arrive at the start of this run\./);
-  assert.equal(allowed.asked.length, 0);
+  const stub = review_stub();
+  const { ctx, asked } = main_ctx(chat_id, "ask", stub);
+  const result = await continue_agent_tool.execute(ctx, { agent_id: label, prompt: "use the kept answer" });
+  assert.equal(result.status, "done", result.text);
+  assert.match(result.text, / 1 kept peer message\(s\) arrive at the start of this run\./);
+  assert.equal(stub.calls.length, 0);
+  assert.equal(asked.length, 0);
   const second = get_agent(done.agent.agent_id)?.runs.at(-1)?.run_id ?? "";
   await wait_for(() => reports.some((report) => report.run_id === second));
   assert.equal(get_agent(done.agent.agent_id)?.held.length, 0);

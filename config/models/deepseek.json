@@ -11,6 +11,7 @@
     "context_length": 1048576,
     "default_context": { "limit": 512000, "compact_percent": 95 },
     "max_output": 393216,
-    "reasoning_passback": true
+    "reasoning_passback": true,
+    "reasoning_required": true
   }
 ]

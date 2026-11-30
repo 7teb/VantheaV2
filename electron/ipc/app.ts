@@ -33,11 +33,10 @@ export const register_app_ipc = () => {
   handle("window:zoom", (delta) => {
     const contents = main_window()?.webContents;
     if (!contents) {
-      return 0;
+      return;
     }
     const level = delta === 0 ? 0 : clamp_zoom(contents.getZoomLevel() + delta);
     contents.setZoomLevel(level);
-    return level;
   });
   handle("shell:open_external", async (url) => {
     if (!/^https?:\/\//i.test(url)) {

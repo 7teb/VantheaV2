@@ -6,6 +6,13 @@ import { has_agent_notes, take_agent_notes } from "../electron/agents/reports.ts
 import { get_agent } from "../electron/agents/store.ts";
 import { skip_workflow_agent, stop_workflow_run } from "../electron/workflows/runtime.ts";
 import { result_file } from "../electron/workflows/store.ts";
+
+const result_value = async (run_id: string): Promise<unknown> => {
+  const text = await fs.readFile(result_file(run_id), "utf8");
+  const fenced = /^```json\n([\s\S]*)\n```\n$/.exec(text);
+  assert.ok(fenced, `result.md of ${run_id} holds no JSON block: ${text.slice(0, 200)}`);
+  return JSON.parse(fenced[1] ?? "");
+};
 import { block_until_abort, completed, reports, scripts, stop_runner, workflow_notices } from "./agents-runner-harness.ts";
 import { contents, ended, launch, launch_source, result_call, start_workflows, summary, wait_until } from "./workflow-run-kit.ts";
 
@@ -20,7 +27,7 @@ test("agents run as real sub-agents and the return value reaches the main agent 
   assert.equal(started.start_error, null);
   const done = await ended(started.summary.run_id);
   assert.equal(done.status, "completed");
-  assert.deepEqual(JSON.parse(await fs.readFile(result_file(done.run_id), "utf8")), { out: ["A done", "B explored"] });
+  assert.deepEqual(await result_value(done.run_id), { out: ["A done", "B explored"] });
   assert.deepEqual(done.agents.map((agent) => [agent.index, agent.label, agent.phase, agent.role, agent.status, agent.preview]), [
     [0, "wf-test #1", "Scan", "worker", "completed", "A done"],
     [1, "B", "Scan", "explore", "completed", "B explored"],
@@ -36,7 +43,9 @@ test("agents run as real sub-agents and the return value reaches the main agent 
   const notices = workflow_notices.filter((notice) => notice.run_id === done.run_id);
   assert.equal(notices.length, 1);
   assert.equal(notices[0]?.held, false);
-  assert.match(notices[0]?.text ?? "", /^\[WORKFLOW RESULT EVENT\]\nWorkflow wf-test \(run wf_[^)]+\) ended with status completed after \d+s\.\nAgents: 2 \(2 completed\)\.\nScript: .*script\.js\nReturn value \(JSON, also saved in .*result\.json\):\n\{"out":\["A done","B explored"\]\}$/);
+  assert.match(notices[0]?.text ?? "", /^\[WORKFLOW RESULT EVENT\]\nWorkflow wf-test \(run wf_[^)]+\) ended with status completed after \d+s\.\nAgents: 2 \(2 completed\)\.\nScript: .*script\.js\nYOU MUST READ THE COMPLETE RESULT/);
+  assert.ok((notices[0]?.text ?? "").includes(`\nResult file: ${result_file(done.run_id)}\n`));
+  assert.equal((notices[0]?.text ?? "").includes("B explored"), false);
 });
 
 test("a schema forces a validated result, retries a mismatch and reminds an agent that ends without one", async () => {
@@ -98,7 +107,7 @@ test("a script-defined role reaches the agent's system prompt, unknown roles, mo
     ].join("\n"),
   );
   const done = await ended(started.summary.run_id);
-  const value = JSON.parse(await fs.readFile(result_file(done.run_id), "utf8")) as { judged: string; errors: string[] };
+  const value = (await result_value(done.run_id)) as { judged: string; errors: string[] };
   assert.equal(value.judged, "8");
   assert.match(system, /Your role is judge\. Its instructions:\nScore strictly from 1 to 10\./);
   assert.match(system, /Your profile is explore/);

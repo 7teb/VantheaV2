@@ -73,7 +73,8 @@ const load_tool = (mcp: Tool[]): Tool => {
         return failed(notes.join(" "));
       }
       const text = [...loaded.map(definition_text), ...notes, "Call these tools with call_mcp_tool."].join("\n\n");
-      return { status: "done", text, view: { kind: "tool_load", names: loaded.map((tool) => tool.spec.name) } };
+      const query = [args.query, args.names.join(", ")].filter(Boolean).join("\n");
+      return { status: "done", text, view: { kind: "tool_load", names: loaded.map((tool) => tool.spec.name), query, text } };
     },
   });
 };

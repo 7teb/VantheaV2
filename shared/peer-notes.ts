@@ -15,10 +15,6 @@ export type PeerMessage = {
   in_reply_to: string | null;
 };
 
-export type PeerAlertCause = "blocked" | "loop";
-
-export type PeerAlert = { cause: PeerAlertCause; name: string; agent_id: string; body: string };
-
 const message_head = /^Peer message (\S+) from (.*) \(([^()\s]+)\)$/;
 
 const text_label = "\n\nTEXT:\n";
@@ -68,8 +64,6 @@ export const peer_alert_intro =
   "[Internal app event, not a user message. Messages between your sub-agents need your attention: the review blocked one, or two agents kept messaging each other without working in between. Read it and decide whether to steer an agent with message_agent, stop one with cancel_agent, or let them continue. A message the review blocked was not delivered.]";
 
 const wrapped_marker = `${peer_alert_intro}\n\n${alert_marker}`;
-
-export const peer_alert_text = (alert: PeerAlert): string => `${alert_marker} ${alert.cause}: ${alert.name} (${alert.agent_id})\n\n${alert.body}\n${alert_end}`;
 
 const alert_note = (chunk: string): AgentNote | null => {
   const split = chunk.indexOf("\n\n");

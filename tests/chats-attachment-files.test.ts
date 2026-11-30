@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { after, test } from "node:test";
 import type { Attachment, Message } from "../shared/chat.ts";
-import { attachment_ids, hold_ids, release_ids } from "../electron/chats/refs.ts";
 import { append_message, create_chat, delete_chat, flush_all_sync, flush_chat, fork_chat, get_chat, truncate_after, update_message } from "../electron/chats/store.ts";
 import { media_path, new_media_id, save_attachment, write_media } from "../electron/media/files.ts";
 import { assistant_message, boot_chats, chat_dirs_in, make_root, sleep, user_message } from "./fixtures/legacy/harness.ts";
@@ -86,29 +85,20 @@ test("an attachment stored before model copies loads and counts as before", asyn
   assert.deepEqual(await index_refs(root), { [old.id]: 1 });
 });
 
-test("truncate_after deletes released attachments and model copies but keeps held ids", async () => {
+test("truncate_after deletes released attachments and model copies", async () => {
   const root = await fresh();
   const edited = await image_with_copy("edited.png");
   const later = await image_with_copy("later.png");
   const chat = await create_chat("");
   await append_message(chat.id, user_message("u1", "first"));
   await append_message(chat.id, assistant_message("a1", "ok"));
-  const target = user_message("u2", "edit me", [edited]);
-  await append_message(chat.id, target);
+  await append_message(chat.id, user_message("u2", "edit me", [edited]));
   await append_message(chat.id, assistant_message("a2", "ok"));
   await append_message(chat.id, user_message("u3", "later", [later]));
-  const kept = attachment_ids([target]);
-  hold_ids(kept);
-  try {
-    await truncate_after(chat.id, "a1");
-  } finally {
-    release_ids(kept);
-  }
-  assert.deepEqual(await all_exist(files_of(edited)), [true, true]);
+  await truncate_after(chat.id, "a1");
+  assert.deepEqual(await all_exist(files_of(edited)), [false, false]);
   assert.deepEqual(await all_exist(files_of(later)), [false, false]);
   assert.deepEqual(await index_refs(root), {});
-  await append_message(chat.id, user_message("u4", "edit me again", [edited]));
-  assert.deepEqual(await index_refs(root), { [edited.id]: 1, [edited.model?.id ?? ""]: 1 });
 });
 
 test("update_message that drops an attachment deletes its files after the chat is saved", async () => {

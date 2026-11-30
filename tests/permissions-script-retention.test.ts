@@ -37,8 +37,14 @@ test("a sub-agent sees main's review and deny scripts with by, never main's allo
 
 test("allow-only lines leave first with a count line, review and deny lines stay", () => {
   const records = Array.from({ length: 30 }, (_, index) => review_record(`r${index}`, { at: index, verdict: index === 5 ? "deny" : "allow", scripts: [script(String.fromCharCode(97 + (index % 26)), { path: `s/${index}.ps1` })] }));
-  const lines = fit_retained(retained_scripts(records, main), 2000, false);
-  assert.match(lines[0] ?? "", /^\(\d+ earlier allowed scripts not shown\)$/);
-  assert.ok(lines.some((line) => line.includes('"s/5.ps1"') && line.includes('"verdict":"deny"')));
-  assert.ok(lines.join("\n").length <= 2100);
+  const retained = retained_scripts(records, main);
+  assert.deepEqual(fit_retained(retained, false), retained.map(retained_line));
+  assert.deepEqual(
+    fit_retained(retained, false).map((line) => JSON.parse(line).path),
+    Array.from({ length: 30 }, (_, index) => `s/${index}.ps1`),
+  );
+  const lines = fit_retained(retained, true);
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0], "(29 earlier allowed scripts not shown)");
+  assert.ok(lines[1]?.includes('"s/5.ps1"') && lines[1].includes('"verdict":"deny"'));
 });

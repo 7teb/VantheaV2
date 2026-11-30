@@ -11,7 +11,7 @@ export type GroupHead =
   | { kind: "done"; key: string; label: string; phrases: string[]; denied: number }
   | { kind: "thinking"; key: string; label: string }
   | { kind: "tool"; key: string; label: string }
-  | { kind: "workflow"; key: string; label: string; started_at: number }
+  | { kind: "workflow"; key: string; label: string }
   | { kind: "review"; key: string; step: ToolStep };
 
 const count_status = (tools: ToolStep[], status: ToolStep["status"]) => tools.filter((step) => step.status === status).length;
@@ -69,7 +69,7 @@ export const group_head = (t: Translate, steps: WorkStep[], streaming: boolean, 
   }
   if (live) {
     const label = workflow_label(t, live.name, live.status);
-    return { kind: "workflow", key: `workflow:${label}`, label, started_at: Date.parse(live.started_at) };
+    return { kind: "workflow", key: `workflow:${label}`, label };
   }
   return settled_head(t, tools);
 };

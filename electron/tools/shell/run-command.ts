@@ -133,6 +133,7 @@ export const run_in_shell = (ctx: ToolContext, args: RunArgs, shell: ShellKind):
       on_output: reporter.update,
       on_detachable: handoff ? (detach) => offer_handoff(ctx, { command: args.command, cwd: dir.relative, shell }, detach, args.auto_background ? auto_background_ms : null) : undefined,
       shell,
+      capture: "combined",
     }).finally(() => {
       reporter.stop();
       if (handoff) {

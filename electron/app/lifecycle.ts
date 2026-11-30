@@ -100,8 +100,8 @@ const wire_hooks = () => {
   set_command_gate(mcp_command_gate);
   set_settings_access({ get: get_settings, update: update_settings });
   on_settings_changed(observe_mcp_settings);
-  set_prompt_sections(async ({ chat_id, user_text, tool_names }) => {
-    const sections = await Promise.all([memory_prompt_section(await chat_home_of(chat_id), user_text, tool_names), skills_prompt_section(), saved_workflows_section(chat_id, tool_names)]);
+  set_prompt_sections(async ({ chat_id, tool_names }) => {
+    const sections = await Promise.all([memory_prompt_section(await chat_home_of(chat_id), tool_names), skills_prompt_section(), saved_workflows_section(chat_id, tool_names)]);
     return sections.filter((section) => section !== null);
   });
   set_agent_continuation(notify_agent);

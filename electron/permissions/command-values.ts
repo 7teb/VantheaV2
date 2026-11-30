@@ -103,6 +103,8 @@ export const unqualified = (name: string): string => name.replace(module_prefix,
 export const definite = (value: Value): value is Extract<Value, { values: string[] }> =>
   "values" in value && !value.maybe_unset && !value.list && value.values.length === 1;
 
+export const single = (value: Value | null | undefined): string | null => (value && "values" in value && value.values.length === 1 && !value.list ? (value.values[0] ?? null) : null);
+
 export const binding_writes = (name: string, args: { value: Value }[]): boolean => {
   if (binding_cmdlets.test(name)) return true;
   if (!item_cmdlets.test(name)) return false;

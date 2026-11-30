@@ -4,7 +4,6 @@ import { concat, copy_values, group_items, join_value_states, poison_variables, 
 import type { Piece, Word } from "./shell-words.ts";
 import type { Dialect } from "./statements.ts";
 import { powershell_entry } from "./powershell-arguments.ts";
-export { powershell_switch, powershell_takes_value } from "./powershell-arguments.ts";
 
 export type WalkState = { values: ValueState; location: LocationState; defined: Set<string>; joined: boolean };
 

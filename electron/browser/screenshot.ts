@@ -63,7 +63,6 @@ export const take_screenshot = async (tab: BrowserTab, labels: boolean, rules: N
   const jpeg = labels && refs.length ? labeled_jpeg(fitted, image, refs) : fitted.toJPEG(jpeg_quality);
   const visual: Visual = {
     screenshot_id: snapshot.snapshot_id,
-    tab_id: tab.tab_id,
     epoch,
     url: snapshot.url,
     viewport_width: css.width,

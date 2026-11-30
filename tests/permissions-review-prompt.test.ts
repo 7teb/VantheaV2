@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { review_response_format, review_schema } from "../electron/permissions/review-answer.ts";
+import { review_schema, review_schema_name } from "../electron/permissions/review-answer.ts";
 import { blocking_statuses, review_headers, review_system_prompt } from "../electron/permissions/review-prompt.ts";
 
 test("the prompt names every section header the request can carry", () => {
@@ -15,13 +15,12 @@ test("the prompt names every blocking status and the D5 anchor", () => {
   for (const status of blocking_statuses) {
     assert.ok(review_system_prompt.includes(`"${status}"`), status);
   }
+  assert.ok(review_system_prompt.includes('"denied as a repeat"'), "denied as a repeat");
   assert.match(review_system_prompt, /human_spoke_since/);
 });
 
 test("the answer schema is strict with decision as the last required key", () => {
-  assert.equal(review_response_format.type, "json_schema");
-  assert.equal(review_response_format.json_schema.strict, true);
-  assert.equal(review_response_format.json_schema.name, "command_review");
+  assert.equal(review_schema_name, "command_review");
   const keys = Object.keys(review_schema.properties);
   assert.deepEqual(keys, ["rule_source", "rule", "workaround_of", "script_summary", "reason", "decision"]);
   assert.deepEqual(review_schema.required, keys);

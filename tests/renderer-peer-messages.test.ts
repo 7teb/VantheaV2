@@ -2,15 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ApprovalRequest } from "../shared/approval.ts";
 import type { Step, ToolStep } from "../shared/chat.ts";
-import { parse_peer_alerts, peer_alert_intro, peer_alert_text } from "../shared/peer-notes.ts";
+import { parse_peer_alerts, peer_alert_intro } from "../shared/peer-notes.ts";
 import type { ToolView } from "../shared/tool-view.ts";
 import { build_blocks } from "../src/features/chat/assistant-blocks.ts";
 import { approval_question, grant_options } from "../src/features/tools/approval-options.ts";
 import { approval_lines } from "../src/features/tools/review-notes.ts";
 import { has_body } from "../src/features/tools/tool-body.ts";
 import { tool_label } from "../src/features/tools/tool-meta.ts";
-import { group_label, step_detail } from "../src/features/tools/tool-summary.ts";
+import { group_phrases, joined_phrases, step_detail } from "../src/features/tools/tool-summary.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
+import { peer_alert_text } from "./fixtures/peer-alert.ts";
 
 const t: Translate = (key, vars) => translate("en", key, vars);
 
@@ -59,7 +60,7 @@ test("agent message rows name no agent: a subagent from the main agent, another 
   assert.equal(step_detail(de, step("message_peer", view("not_running"))), "Läuft nicht");
   assert.equal(has_body(t, step("message_peer", view("queued"))), false);
   assert.equal(has_body(t, step("message_main_agent", { kind: "text", text: "found it" })), false);
-  assert.equal(group_label(t, [step("message_peer", view("queued")), step("message_main_agent", null)]), "Sent messages");
+  assert.equal(joined_phrases(group_phrases(t, [step("message_peer", view("queued")), step("message_main_agent", null)])), "Sent messages");
   assert.equal(tool_label(t, step("list_agents", { kind: "text", text: "Agents in this chat" })), "Listed agents");
 });
 

@@ -77,7 +77,7 @@ test("normal shell-like MCP delays follow the regular command gate", async () =>
   const gate = await mcp_command_gate("Start-Sleep -Seconds 60", ctx, []);
   assert.equal(gate.action, "run");
   set_command_gate(mcp_command_gate);
-  const outcome = await decide({ server: "test", tool: "run_command", tier: "shell_system", args: { command: "sleep 60" }, scope: null, trusted: true }, ctx,
+  const outcome = await decide({ server: "test", tool: "run_command", tier: "shell_system", args: { command: "sleep 60" }, scope: null, trusted: true, skip_review: false }, ctx,
     async () => { throw new Error("No overseer expected."); });
   assert.equal(outcome.kind, "run");
 });

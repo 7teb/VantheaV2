@@ -177,8 +177,6 @@ export const group_phrases = (t: Translate, steps: ToolStep[]): string[] => {
   });
 };
 
-export const group_label = (t: Translate, steps: ToolStep[]): string => joined_phrases(group_phrases(t, steps));
-
 export const fit_phrases = (phrases: string[], more: string, width: number, measure: (text: string) => number): string => {
   const full = joined_phrases(phrases);
   if (phrases.length < 2 || measure(full) <= width) {

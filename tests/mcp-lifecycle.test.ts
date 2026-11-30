@@ -221,7 +221,7 @@ test("reconnect replaces the process and a dying server turns into an error", as
 });
 
 test("a server that cannot spawn reports the error and removal stops it", async () => {
-  settings = { ...settings, mcp_servers: { ...settings.mcp_servers, broken: { command: path.join(fixture_dir, "missing-binary.exe"), args: [], cwd: "", env: {}, enabled: true } } };
+  settings = { ...settings, mcp_servers: { ...settings.mcp_servers, broken: { command: path.join(fixture_dir, "missing-binary.exe"), args: [], cwd: "", env: {}, enabled: true, skip_review: false } } };
   await sync_mcp();
   const broken = mcp_status().find((entry) => entry.name === "broken");
   assert.equal(broken?.state, "error");
@@ -233,7 +233,7 @@ test("a server that cannot spawn reports the error and removal stops it", async 
 });
 
 test("shutdown kills every server process before it returns and nothing starts afterwards", async () => {
-  const fixture = { command: process.execPath, args: [path.join(fixture_dir, "server.mjs")], cwd: fixture_dir, env: {}, enabled: true };
+  const fixture = { command: process.execPath, args: [path.join(fixture_dir, "server.mjs")], cwd: fixture_dir, env: {}, enabled: true, skip_review: false };
   settings = { ...settings, mcp_servers: { first: fixture, second: fixture } };
   await sync_mcp();
   const pids = mcp_status().map((entry) => Number(/pid=(\d+)/.exec(entry.stderr_tail)?.[1]));

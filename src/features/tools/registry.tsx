@@ -55,8 +55,9 @@ import { HooksBody } from "./bodies-hooks.tsx";
 import { ModelsBody } from "./bodies-models.tsx";
 import { ScheduledBody } from "./bodies-scheduled.tsx";
 import { ImageBody, WebSearchBody } from "./bodies-web.tsx";
-import { McpBody, MemoryBody, PeerMessageBody, PlanBody, TextBody, TodosBody } from "./bodies-work.tsx";
+import { McpBody, MemoryBody, PeerMessageBody, PlanBody, TextBody, TodosBody, ToolLoadBody } from "./bodies-work.tsx";
 import type { ChatBodyProps } from "./body-types.ts";
+import { MessageText } from "../chat/MessageText.tsx";
 import { DraftCode } from "./DraftCode.tsx";
 import { FailedCard } from "./FailedCard.tsx";
 import { hook_blocked, step_hooks } from "./hook-runs.ts";
@@ -68,7 +69,7 @@ import { OutputBlock } from "./OutputBlock.tsx";
 import { is_reviewing } from "./review-phase.ts";
 import { ReviewNotice } from "./ReviewNote.tsx";
 import { ReviewBody } from "./ReviewPending.tsx";
-import { denial_note, error_card, live_command, shown_error, view_content } from "./tool-body.ts";
+import { denial_note, error_card, live_command, message_text, shown_error, view_content } from "./tool-body.ts";
 import { tool_meta } from "./tool-meta.ts";
 import type { ToolIconName } from "./tool-meta-types.ts";
 import { viewed_image } from "./work-steps.ts";
@@ -142,6 +143,7 @@ export const view_bodies: Bodies = {
   web_search: WebSearchBody,
   image: ImageBody,
   mcp: McpBody,
+  tool_load: ToolLoadBody,
   memory: MemoryBody,
   hooks: HooksBody,
   scheduled_tasks: ScheduledBody,
@@ -172,6 +174,8 @@ export const ToolBody = ({ step, open, chat_id }: { step: ToolStep; open: boolea
   const runs = step_hooks(step);
   const image = viewed_image(step);
   const card = error_card(t, step);
+  const message = step.status === "failed" ? "" : message_text(step);
+  const message_kind = step.view?.kind === "peer_message" ? t(`agent.peer_type_${step.view.type}`) : "";
   return (
     <div className="tool-body">
       {hook_blocked(step) && <BlockedCall step={step} />}
@@ -180,7 +184,7 @@ export const ToolBody = ({ step, open, chat_id }: { step: ToolStep; open: boolea
       {card && <FailedCard card={card} />}
       {draft && <DraftCode draft={draft} />}
       {(live || live_command(step)) && <LiveBody step={step} live={live} chat_id={chat_id} />}
-      {image ? <ViewedImageBody image={image} /> : step.view && view_content(t, step, step.view) && <ViewBody view={step.view} step={step} chat_id={chat_id} />}
+      {message ? <MessageText kind={message_kind} text={message} /> : image ? <ViewedImageBody image={image} /> : step.view && view_content(t, step, step.view) && <ViewBody view={step.view} step={step} chat_id={chat_id} />}
       {note && <ReviewNotice note={note} />}
       {!step.view && !live && !error && step.status !== "denied" && step.result_text && <OutputBlock text={step.result_text} />}
       {runs.length > 0 && <HookRuns runs={runs} />}

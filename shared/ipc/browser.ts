@@ -23,7 +23,7 @@ export type BrowserHistoryAction = "back" | "forward" | "reload";
 
 export const browser_channels = {
   "browser:tabs": invoke<[chat_id: string], BrowserChatTabs>(),
-  "browser:open": invoke<[chat_id: string, url: string], string>(),
+  "browser:open": invoke<[chat_id: string, url: string], void>(),
   "browser:close": invoke<[chat_id: string, tab_id: string], void>(),
   "browser:select": invoke<[chat_id: string, tab_id: string], void>(),
   "browser:load": invoke<[chat_id: string, tab_id: string, url: string], void>(),

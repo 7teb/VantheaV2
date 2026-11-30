@@ -8,7 +8,7 @@ import { computer_marks, shot_frame } from "../src/features/tools/computer-shots
 import { approval_lines } from "../src/features/tools/review-notes.ts";
 import { has_body } from "../src/features/tools/tool-body.ts";
 import { tool_label } from "../src/features/tools/tool-meta.ts";
-import { group_label } from "../src/features/tools/tool-summary.ts";
+import { group_phrases, joined_phrases } from "../src/features/tools/tool-summary.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
 
 const t: Translate = (key, vars) => translate("en", key, vars);
@@ -123,8 +123,8 @@ test("failed and denied computer rows read as an attempt and as denied computer 
 
 test("a group of computer actions counts them in one part of the group label", () => {
   const steps = [step("computer_screenshot", {}), step("computer_click", { x: 1, y: 2 }), step("computer_type", { text: "a" })];
-  assert.equal(group_label(t, steps), "Ran computer actions");
-  assert.equal(group_label(de, [step("computer_key", { keys: "Return" })]), "Eine Computeraktion ausgeführt");
+  assert.equal(joined_phrases(group_phrases(t, steps)), "Ran computer actions");
+  assert.equal(joined_phrases(group_phrases(de, [step("computer_key", { keys: "Return" })])), "Eine Computeraktion ausgeführt");
 });
 
 test("a screenshot row opens only when it carries its stored screenshot", () => {

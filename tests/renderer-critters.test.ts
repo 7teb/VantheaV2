@@ -82,9 +82,10 @@ test("a row without a specific agent gets the neutral critter in the row color",
 
 const message_path = (element: { tagName: string; getAttribute: (name: string) => string | null }) => element.tagName.toLowerCase() === "path" && element.getAttribute("d") === "M10.15 4.02A7 7 0 0 1 19.98 13.86";
 
-test("a message from the main agent shows as a closed row with the agent message icon instead of a critter", () => {
-  render(client.createElement(client.MainMessageRow));
+test("a message from the main agent shows as a closed row with the agent message icon that opens to its text", () => {
+  render(client.createElement(client.MainMessageRow, { text: "Check tokens.ts first." }));
   assert.equal(container.textContent, "Received a message from the parent agent");
+  assert.equal(container.matching((element) => element.nodeName === "BUTTON")[0]?.getAttribute("aria-expanded"), "false");
   assert.equal(critters().length, 0);
   assert.equal(container.matching(message_path).length, 1);
 });

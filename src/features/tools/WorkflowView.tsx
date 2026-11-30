@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import type { WorkflowStatus, WorkflowSummary } from "../../../shared/workflow.ts";
 import { CheckIcon } from "../../components/icons.tsx";
 import { Skeleton } from "../../components/Skeleton.tsx";
@@ -8,7 +9,7 @@ import { WorkflowAgentRow } from "./WorkflowAgentRow.tsx";
 import { counts_line, end_label, phase_groups, type PhaseGroup } from "./workflow-model.ts";
 import "./WorkflowView.css";
 
-const WorkflowLogs = ({ summary }: { summary: WorkflowSummary }) => {
+const WorkflowLogs = memo(({ summary }: { summary: WorkflowSummary }) => {
   const { scroller, content } = use_pinned_bottom(summary.status === "running");
   return (
     <div ref={scroller} className="workflow-logs">
@@ -21,7 +22,7 @@ const WorkflowLogs = ({ summary }: { summary: WorkflowSummary }) => {
       </div>
     </div>
   );
-};
+});
 
 const PhaseView = ({ run_id, group, now }: { run_id: string; group: PhaseGroup; now: number }) => (
   <section className="workflow-phase">
@@ -79,7 +80,7 @@ export const WorkflowView = ({ summary }: { summary: WorkflowSummary }) => {
   const t = use_t();
   const running = summary.status === "running";
   const now = use_clock(running);
-  const groups = phase_groups(summary);
+  const groups = useMemo(() => phase_groups(summary), [summary]);
   return (
     <div className="workflow-view" data-status={summary.status}>
       {summary.logs.length > 0 && <WorkflowLogs summary={summary} />}

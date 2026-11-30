@@ -1,10 +1,9 @@
+import { is_record } from "../storage/coerce.ts";
 import { agent_option_keys, type HookDraft, type ScriptRef } from "./protocol.ts";
 
 export class RefusedCall extends Error {}
 
 type Payload = Record<string, unknown>;
-
-const is_object = (value: unknown): value is Payload => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const has = (payload: Payload, key: string): boolean => Object.hasOwn(payload, key);
 
@@ -25,7 +24,7 @@ const filled_field = (payload: Payload, key: string, where: string): string => {
 };
 
 const read_opts = (value: unknown): Payload => {
-  if (!is_object(value)) {
+  if (!is_record(value)) {
     throw new RefusedCall("agent(): opts must be an object");
   }
   const unknown = Object.keys(value).filter((key) => !agent_option_keys.includes(key));
@@ -40,10 +39,10 @@ const read_opts = (value: unknown): Payload => {
   if (has(value, "phase") && value.phase !== null) {
     filled_field(value, "phase", "agent() opts");
   }
-  if (has(value, "schema") && !is_object(value.schema)) {
+  if (has(value, "schema") && !is_record(value.schema)) {
     throw new RefusedCall("agent(): opts.schema must be a JSON Schema object");
   }
-  if (has(value, "role") && typeof value.role !== "string" && !is_object(value.role)) {
+  if (has(value, "role") && typeof value.role !== "string" && !is_record(value.role)) {
     throw new RefusedCall("agent(): opts.role must be a role name or a role object");
   }
   if (has(value, "isolation") && value.isolation !== "worktree") {
@@ -53,7 +52,7 @@ const read_opts = (value: unknown): Payload => {
 };
 
 const read_ref = (value: unknown): ScriptRef => {
-  if (!is_object(value) || Object.keys(value).length !== 1) {
+  if (!is_record(value) || Object.keys(value).length !== 1) {
     throw new RefusedCall("workflow(): ref must be { name } or { script_path }");
   }
   if (has(value, "name")) {
@@ -79,7 +78,7 @@ const read_payload = (payload_text: string, kind: string): Payload => {
   } catch (error) {
     throw new RefusedCall(`the ${kind} call is not valid JSON (${error instanceof Error ? error.message : String(error)})`);
   }
-  if (!is_object(payload)) {
+  if (!is_record(payload)) {
     throw new RefusedCall(`the ${kind} call must be an object`);
   }
   return payload;

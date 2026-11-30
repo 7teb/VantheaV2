@@ -109,8 +109,6 @@
     --context-free: rgba(252, 252, 252, 0.07);
     --context-mark: rgba(252, 252, 252, 0.6);
     --raised-divider: rgba(252, 252, 252, 0.075);
-    --highlight: rgba(255, 255, 255, 0.06);
-    --glow: rgba(255, 255, 255, 0.045);
     --selection: rgba(255, 255, 255, 0.18);
     --focus-ring: rgba(255, 255, 255, 0.28);
     --scrollbar: #1f1f1f;
@@ -310,7 +308,6 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
 
-    --z-base: 0;
     --z-sticky: 5;
     --z-dock: 10;
     --z-settings: 40;
@@ -319,7 +316,6 @@
     --z-floating: 70;
     --z-tooltip: 80;
 
-    --duration-instant: 90ms;
     --duration-fast: 120ms;
     --duration-base: 180ms;
     --duration-slow: 240ms;

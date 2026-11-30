@@ -12,7 +12,7 @@ import type { ToolContext } from "../electron/tools/types.ts";
 
 const review = async (): Promise<never> => { throw new Error("unexpected review"); };
 const context = (chat_id = "mcp-chat", mode: ToolContext["mode"] = "full") => ({ chat_id, mode } as ToolContext);
-const call: McpCall = { server: "server", tool: "write_memory", tier: "dangerous", args: {}, scope: null, trusted: false };
+const call: McpCall = { server: "server", tool: "write_memory", tier: "dangerous", args: {}, scope: null, trusted: false, skip_review: false };
 
 test("shell MCP review includes strings after the old 201 argument limit", async () => {
   const args = { command: "Write-Output benign", arguments: [...Array.from({ length: 500 }, (_, index) => `filler-${index}`), "Remove-Item C:/Windows -Recurse"] };
@@ -81,7 +81,7 @@ test("a failed MCP initialize cleans up its actual child process tree", { skip: 
   let pids: number[] = [];
   try {
     await fs.writeFile(server_file, source);
-    await sync_servers({ "broken": { command: process.execPath, args: [server_file], cwd: root, env: {}, enabled: true } });
+    await sync_servers({ "broken": { command: process.execPath, args: [server_file], cwd: root, env: {}, enabled: true, skip_review: false } });
     pids = JSON.parse(await fs.readFile(pid_file, "utf8"));
     assert.equal(server_runtime("broken")?.state, "error");
     const deadline = Date.now() + 3000;

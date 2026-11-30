@@ -1,5 +1,5 @@
 import type { GitFileDiff } from "../../shared/git-view.ts";
-import { parse_numstat, parse_raw, type NumstatRecord, type RawRecord } from "../../shared/git/numstat-parse.ts";
+import { parse_diff_records, type NumstatRecord, type RawRecord } from "../../shared/git/numstat-parse.ts";
 import type { DiffEntry, DiffStatus } from "../../shared/turn-diff.ts";
 import { classify_diff, diff_flags, missing_object } from "../git/diff.ts";
 import { fsmonitor_off } from "../git/repo.ts";
@@ -63,8 +63,9 @@ export const read_pair = async (target: GitTarget, paths: ChatPaths, pair: TreeP
   const args = ["diff-tree", "-r", "-z", "-M", "--no-abbrev", "--raw", "--numstat", ...relative_flags(pair.prefix), ...diff_flags, pair.base, pair.end];
   const output = await read_git(target, paths, args, signal);
   const text = git_ok(output, `git diff-tree ${pair.base} ${pair.end} in ${target.paths.top}`).toString("utf8");
-  const counts = new Map(parse_numstat(text).map((record) => [record.path, record]));
-  const entries = parse_raw(text).map((record) => entry_of(record, counts.get(record.path)));
+  const { numstat, raw } = parse_diff_records(text);
+  const counts = new Map(numstat.map((record) => [record.path, record]));
+  const entries = raw.map((record) => entry_of(record, counts.get(record.path)));
   return { entries: sort_entries(entries), renames_skipped: /rename detection was skipped/i.test(output.stderr) };
 };
 

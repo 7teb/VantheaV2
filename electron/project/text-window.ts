@@ -1,3 +1,4 @@
+import { estimate_tokens } from "../context/estimate.ts";
 import { looks_binary, text_stream } from "../storage/text-codec.ts";
 
 export type TextWindow = {
@@ -11,11 +12,6 @@ export type TextWindow = {
 };
 
 export const max_line_chars = 4000;
-
-export const estimate_tokens = (text: string): number => {
-  const non_ascii = Buffer.byteLength(text, "utf8") - text.length;
-  return Math.ceil(text.length / 4 + non_ascii / 2);
-};
 
 export const read_text_window = async (file: string, start_line: number, limit: number, max_tokens: number): Promise<TextWindow> => {
   const start = Math.max(1, Math.floor(start_line));

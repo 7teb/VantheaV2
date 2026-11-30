@@ -16,7 +16,6 @@ type PlanAssembly = {
   tool_calls: RoundToolCall[];
   finish_reason: string;
   usage: RoundUsage | null;
-  response_id: string | null;
   cached_tokens: number;
   cache_write_tokens: number;
 };
@@ -58,7 +57,6 @@ export const create_plan_accumulator = (): PlanAccumulator => {
   let terminal: PlanTerminal | null = null;
   let incomplete_reason = "";
   let usage: RoundUsage | null = null;
-  let response_id: string | null = null;
   let cached_tokens = 0;
   let cache_write_tokens = 0;
 
@@ -153,7 +151,6 @@ export const create_plan_accumulator = (): PlanAccumulator => {
 
   const read_response = (event: JsonRecord): JsonRecord | null => {
     const response = as_record(event.response);
-    response_id = as_string(response?.id) || response_id;
     const raw = as_record(response?.usage);
     if (!raw) {
       return response;
@@ -267,7 +264,6 @@ export const create_plan_accumulator = (): PlanAccumulator => {
       tool_calls,
       finish_reason: finish_reason(tool_calls.length),
       usage,
-      response_id,
       cached_tokens,
       cache_write_tokens,
     };

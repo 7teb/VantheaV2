@@ -4,7 +4,7 @@ import type { Sequenced, StreamEventBody, TurnEvent } from "../../shared/events.
 import type { Emitter } from "./session.ts";
 
 export type EmitDeps = {
-  update_message: (chat_id: string, message_id: string, fn: (message: Message) => Message) => void;
+  update_message: (chat_id: string, message_id: string, fn: (message: Message) => Message, refs_can_change?: boolean) => void;
   forward: (event: TurnEvent) => void;
   flush: (chat_id: string) => void;
 };
@@ -30,7 +30,7 @@ export const create_emitter = (chat_id: string, message_id: string, deps: EmitDe
         event = { ...body, seq, at, quiet: true };
       }
       return apply_event(message, event);
-    });
+    }, body.type !== "text" && body.type !== "reasoning" && body.type !== "tool_draft");
     deps.forward({ ...event, chat_id, message_id });
     if (body.type === "end") {
       deps.flush(chat_id);

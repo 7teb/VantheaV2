@@ -13,7 +13,7 @@ import {
 import { shell_words, type Word } from "./shell-words.ts";
 import { statement_parts, type Dialect, type StatementElement, type StatementPart } from "./statements.ts";
 
-export { child_state, join_states, powershell_switch, powershell_takes_value, source_depth, type Effect, type Payload, type Step, type StepWord, type WalkState } from "./command-steps.ts";
+export { child_state, join_states, source_depth, type Effect, type Step, type StepWord, type WalkState } from "./command-steps.ts";
 export { concat, read_env, resolved, unresolved, type Value } from "./command-values.ts";
 export { against_location, type Matcher } from "./command-location.ts";
 

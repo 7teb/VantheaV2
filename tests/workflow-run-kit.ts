@@ -1,8 +1,8 @@
 import path from "node:path";
 import type { WorkflowSummary } from "../shared/workflow.ts";
 import type { ApiMessage, RoundResult } from "../electron/model/types.ts";
-import type { WorkflowContext } from "../electron/workflows/live.ts";
-import { settled_workflow, start_workflow, type Started } from "../electron/workflows/runtime.ts";
+import { live_workflow, type WorkflowContext } from "../electron/workflows/live.ts";
+import { start_workflow, type Started } from "../electron/workflows/runtime.ts";
 import type { JournalRecord } from "../electron/workflows/records.ts";
 import { inline_source } from "../electron/workflows/saved.ts";
 import { get_run, init_workflow_store } from "../electron/workflows/store.ts";
@@ -53,6 +53,8 @@ export const summary = (run_id: string): WorkflowSummary => {
   }
   return run.summary;
 };
+
+export const settled_workflow = (run_id: string): Promise<void> => live_workflow(run_id)?.done ?? Promise.resolve();
 
 export const ended = async (run_id: string): Promise<WorkflowSummary> => {
   await wait_until(() => summary(run_id).status !== "running", `run ${run_id} to end`);

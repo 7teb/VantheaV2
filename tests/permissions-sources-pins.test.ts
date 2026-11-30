@@ -12,7 +12,7 @@ import { fixture, sent_text } from "./sources-fixture.ts";
 test("a 70,000-character script is read whole and pinned on its raw bytes", async () => {
   const root = await fixture({ "large.py": "x".repeat(70000) });
   const large = await inspect_command_sources(root, root, "python large.py");
-  assert.equal(large.complete, true);
+  assert.ok(large.gaps.length === 0);
   assert.equal(large.files.length, 1);
   assert.equal(large.files[0]?.text?.length, 70000);
   assert.equal(large.files[0]?.sha256, createHash("sha256").update(Buffer.from("x".repeat(70000))).digest("hex"));
@@ -76,7 +76,7 @@ test("named and loaded files follow the change mark", async () => {
   const modified = await inspect_command_sources(root, root, "node main.mjs; python run.py", { chat_id: "c-marks", chat_started_at: 0 });
   assert.match(sent_text(modified), /loaded-marker/);
   assert.match(sent_text(modified), /py-loaded-marker/);
-  record_write("c-written", path.join(root, "lib", "helper.mjs"), { actor: "main", tool: "write_file", call_id: "c1", at: 5, sha256: helper?.sha256 ?? "", prior_birthtime: null });
+  record_write("c-written", path.join(root, "lib", "helper.mjs"), { actor: "main", tool: "write_file", at: 5, sha256: helper?.sha256 ?? "", prior_birthtime: null });
   const written = await inspect_command_sources(root, root, "node main.mjs", { chat_id: "c-written", chat_started_at: before });
   assert.deepEqual(written.files.find((file) => file.path === "lib/helper.mjs")?.change, { kind: "written", actor: "main", tool: "write_file", at: 5, same_bytes: true, before_chat: false });
   forget_chat_writes("c-written");
@@ -134,7 +134,7 @@ test("a project binary is a program fact and pinned without a gap", async () => 
 test("changed child contents invalidate the source hash and repeated entry references are deduplicated", async () => {
   const root = await fixture({ "entry.sh": "python child.py", "child.py": "print('first')" });
   const before = await inspect_command_sources(root, root, "bash entry.sh; bash entry.sh");
-  assert.equal(before.complete, true);
+  assert.ok(before.gaps.length === 0);
   assert.equal((sent_text(before).match(/print\('first'\)/g) ?? []).length, 1);
   await fs.writeFile(path.join(root, "child.py"), "print('second')");
   const after = await inspect_command_sources(root, root, "bash entry.sh; bash entry.sh");

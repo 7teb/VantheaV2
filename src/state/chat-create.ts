@@ -1,5 +1,6 @@
 import type { CommandOrigin } from "../../shared/chat.ts";
 import { api } from "../api/bridge.ts";
+import { error_text } from "../api/error-text.ts";
 import { t, type MessageKey } from "../i18n/index.ts";
 import { init_turn } from "./chat-actions.ts";
 import { draft_key, move_draft, restore_draft, set_error, type OutgoingMessage } from "./chat-drafts.ts";
@@ -10,8 +11,6 @@ import { adopt_terminals } from "./terminal.ts";
 import { set_choice, take_new_chat_choice } from "./model-choice.ts";
 import { open_chat } from "./ui.ts";
 import { clear_worktree_choice, worktree_choice } from "./worktree.ts";
-
-const error_text = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const create_chat = async (project_path: string, key: string, message: OutgoingMessage | null, worktree: boolean): Promise<string | null> => {
   set_sending(key, true);

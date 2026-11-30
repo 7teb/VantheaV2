@@ -41,7 +41,7 @@ export const draft_config = (draft: McpDraft): McpServerConfig => {
       env[line.slice(0, split).trim()] = line.slice(split + 1).trim();
     }
   }
-  return { command: draft.command.trim(), args: lines(draft.args), cwd: draft.cwd.trim(), env, enabled: true };
+  return { command: draft.command.trim(), args: lines(draft.args), cwd: draft.cwd.trim(), env, enabled: true, skip_review: false };
 };
 
 const entry_draft = (name: string, entry: unknown): McpDraft | null => {
@@ -53,7 +53,7 @@ const entry_draft = (name: string, entry: unknown): McpDraft | null => {
     ? Object.fromEntries(Object.entries(entry.env).filter((pair): pair is [string, string] => typeof pair[1] === "string"))
     : {};
   const cwd = typeof entry.cwd === "string" ? entry.cwd : "";
-  return config_draft(name, { command: entry.command.trim(), args, env, cwd, enabled: true });
+  return config_draft(name, { command: entry.command.trim(), args, env, cwd, enabled: true, skip_review: false });
 };
 
 type Parsed = { ok: true; value: unknown } | { ok: false };

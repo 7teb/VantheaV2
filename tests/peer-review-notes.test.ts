@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parse_agent_notice, parse_update_batch, parse_update_events, update_event_text, update_notice_text } from "../shared/agent-notes.ts";
-import { agent_label, parse_peer_alerts, parse_peer_notice, peer_alert_text, peer_notice_text, type PeerMessage } from "../shared/peer-notes.ts";
+import { parse_agent_notice, parse_update_batch, update_event_text, update_notice_text } from "../shared/agent-notes.ts";
+import { agent_label, parse_peer_alerts, parse_peer_notice, peer_notice_text, type PeerMessage } from "../shared/peer-notes.ts";
 import { alert_note_content } from "../electron/agents/reports.ts";
 import { peer_note } from "../electron/agents/prompt.ts";
+import { peer_alert_text } from "./fixtures/peer-alert.ts";
 
 const message: PeerMessage = {
   message_id: "msg_0123456789ab",
@@ -33,7 +34,7 @@ test("an alert round-trips with a multi-line body and stays apart from updates i
     [["alert", "blocked", "Worker (b)", alert.agent_id, alert.body]],
   );
   assert.deepEqual(
-    parse_update_events(batch).map((note) => note.body),
+    parse_update_batch(batch).filter((note) => note.kind === "update").map((note) => note.body),
     ["found it in a.ts", "found it in a.ts"],
   );
   assert.equal(parse_agent_notice(peer_alert_text(alert)), null);

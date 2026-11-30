@@ -39,7 +39,7 @@ export const script_file = (run_id: string) => path.join(run_dir(run_id), "scrip
 
 export const journal_file = (run_id: string) => path.join(run_dir(run_id), "journal.jsonl");
 
-export const result_file = (run_id: string) => path.join(run_dir(run_id), "result.json");
+export const result_file = (run_id: string) => path.join(run_dir(run_id), "result.md");
 
 const state_file = (run_id: string) => path.join(run_dir(run_id), "state.json");
 
@@ -126,10 +126,10 @@ export const chat_runs = (chat_id: string): WorkflowSummary[] =>
 
 export const running_workflows_in_chat = (chat_id: string): number => [...runs.values()].filter((run) => run.summary.chat_id === chat_id && run.summary.status === "running").length;
 
-export const update_run = (run_id: string, edit: (summary: WorkflowSummary) => void, immediate = false): WorkflowSummary | null => {
+export const update_run = (run_id: string, edit: (summary: WorkflowSummary) => void, immediate = false): void => {
   const run = runs.get(run_id);
   if (!run) {
-    return null;
+    return;
   }
   edit(run.summary);
   if (immediate || run.summary.status !== "running") {
@@ -140,7 +140,7 @@ export const update_run = (run_id: string, edit: (summary: WorkflowSummary) => v
     }
     save(run);
     notify(run.summary);
-    return run.summary;
+    return;
   }
   if (!pending.has(run_id)) {
     const timer = setTimeout(() => {
@@ -154,7 +154,6 @@ export const update_run = (run_id: string, edit: (summary: WorkflowSummary) => v
     timer.unref();
     pending.set(run_id, timer);
   }
-  return run.summary;
 };
 
 const in_tree = (dir: string, tree: string): boolean => {
@@ -180,8 +179,6 @@ export const record_swept_worktrees = (trees: readonly SweptAgentTree[]): void =
 
 export const append_call = (run_id: string, entry: Record<string, unknown>): void => append_journal(journal_file(run_id), entry);
 
-export const flush_calls = (run_id: string): Promise<void> => flush_journal(journal_file(run_id));
-
 export const close_calls = (run_id: string): Promise<void> => close_journal(journal_file(run_id));
 
 export const read_calls = async (run_id: string): Promise<Map<number, JournalRecord>> => {
@@ -191,12 +188,19 @@ export const read_calls = async (run_id: string): Promise<Map<number, JournalRec
 
 export const read_script_file = (run_id: string): Promise<string> => fs.readFile(script_file(run_id), "utf8");
 
-export const write_result = async (run_id: string, value_json: string): Promise<void> => {
+const result_markdown = (value_json: string): string => {
+  const value: unknown = JSON.parse(value_json);
+  return typeof value === "string" ? value : `\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\`\n`;
+};
+
+export const write_result = async (run_id: string, value_json: string): Promise<string | null> => {
   const file = result_file(run_id);
   try {
-    await write_file_atomic(file, value_json);
+    await write_file_atomic(file, result_markdown(value_json));
+    return file;
   } catch (error) {
     console.error(`[workflows] saving the return value of ${run_id} to ${file} failed: ${error_text(error)}`);
+    return null;
   }
 };
 

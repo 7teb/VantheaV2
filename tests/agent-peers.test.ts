@@ -68,7 +68,7 @@ const sender_of = (agent_id: string): PeerSender => {
   if (!agent || !run || !live) {
     throw new Error(`agent ${agent_id} is not running`);
   }
-  return { agent, run, live };
+  return { agent, live };
 };
 
 type Turn = { after: number; send: ((messages: ApiMessage[]) => ReturnType<typeof peer_call>) | null };

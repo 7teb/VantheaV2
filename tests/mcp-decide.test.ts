@@ -29,7 +29,7 @@ const context = (mode: PermissionMode, chat_id = "chat-a", stub: ReviewStub = re
   message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
 });
 
-const call = (tier: McpTier, extra: Partial<McpCall> = {}): McpCall => ({ server: "ce", tool: `${tier}_tool`, tier, args: {}, scope: null, trusted: false, ...extra });
+const call = (tier: McpTier, extra: Partial<McpCall> = {}): McpCall => ({ server: "ce", tool: `${tier}_tool`, tier, args: {}, scope: null, trusted: false, skip_review: false, ...extra });
 
 const gate_decision = (action: CommandDecision["action"], reason = ""): CommandDecision => ({
   action, reason, record: null, note: null, grant_prefix: null, plan: false, pins: [], source_hash: "", seen: new Set(),
@@ -125,6 +125,24 @@ test("shell tools go through the command gate, are never granted, and a deny tex
   assert.equal(seen.at(-1), "format c:\nformat\nc:");
   assert.equal((await decide(call("shell_system"), context("ask"), mcp_review)).kind, "ask");
   assert.equal((await decide(call("shell_system"), context("auto"), mcp_review)).kind, "ask");
+});
+
+test("a server set to skip review runs every tool in every mode without the reviewer, and its shell tools only meet the command policy in full mode", async () => {
+  const stub = review_stub();
+  for (const mode of ["ask", "auto", "full"] as const) {
+    for (const tier of ["readonly", "state_change", "dangerous"] as const) {
+      assert.equal((await decide(call(tier, { skip_review: true }), context(mode, `chat-skip-${mode}`, stub), mcp_review)).kind, "run", `${mode} ${tier}`);
+    }
+  }
+  assert.equal(stub.calls.length, 0);
+  const modes: string[] = [];
+  set_command_gate(async (_command, ctx) => {
+    modes.push(ctx.mode);
+    return gate_decision("block", "Deletes the Windows folder.");
+  });
+  const shell = call("shell_system", { args: { command: "Remove-Item C:\\Windows -Recurse" }, skip_review: true });
+  assert.deepEqual(await decide(shell, context("ask"), mcp_review), { kind: "block", reason: "Blocked by the command policy: Deletes the Windows folder." });
+  assert.deepEqual(modes, ["full"]);
 });
 
 test("a call the user denied before goes to the classifier, which sees the denial", async () => {

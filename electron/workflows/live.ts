@@ -126,11 +126,10 @@ export const add_phase = (run: LiveWorkflow, title: string | null, detail = "", 
   });
 };
 
-export const journal_end = (run: LiveWorkflow, index: number, status: string, result: unknown): number => {
+export const journal_end = (run: LiveWorkflow, index: number, status: string, result: unknown): void => {
   const rank = run.next_rank;
   run.next_rank += 1;
   append_call(run.run_id, { type: "end", index, status, rank, result });
-  return rank;
 };
 
 export const preview_of = (value: unknown): string => {

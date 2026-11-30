@@ -5,7 +5,6 @@ import { create_replay } from "../electron/workflows/replay.ts";
 
 const record = (index: number, key: string, status: CallEndStatus | null, rank = index, result: unknown = `r${index}`): JournalRecord => ({
   index,
-  kind: "agent",
   key,
   end: status ? { status, rank, result } : null,
 });
@@ -112,8 +111,8 @@ test("journal lines parse into call records and keys ignore object key order", (
     "not a record",
   ]);
   assert.deepEqual([...records.values()], [
-    { index: 0, kind: "agent", key: "k0", end: { status: "completed", rank: 3, result: { a: 1 } } },
-    { index: 1, kind: "workflow", key: "k1", end: { status: "interrupted", rank: 4, result: null } },
+    { index: 0, key: "k0", end: { status: "completed", rank: 3, result: { a: 1 } } },
+    { index: 1, key: "k1", end: { status: "interrupted", rank: 4, result: null } },
   ]);
   assert.equal(call_key(["agent", { b: 1, a: [{ y: 2, x: 1 }] }]), call_key(["agent", { a: [{ x: 1, y: 2 }], b: 1 }]));
   assert.notEqual(call_key(["agent", "p1"]), call_key(["agent", "p2"]));

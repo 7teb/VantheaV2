@@ -78,7 +78,7 @@ export type ToolView =
   | { kind: "browser"; action: string; url: string; title: string; detail: string; output?: string }
   | ComputerView
   | { kind: "mcp"; server: string; tool: string; text: string; is_error: boolean }
-  | { kind: "tool_load"; names: string[] }
+  | { kind: "tool_load"; names: string[]; query?: string; text?: string }
   | { kind: "memory"; action: "remember" | "forget" | "list"; text: string }
   | { kind: "hooks"; action: HookAction | "list"; hooks: ScopedHook[]; previous: HookFields | null }
   | { kind: "scheduled_tasks"; action: ScheduledAction | "list"; tasks: ScheduledTaskView[]; previous: ScheduledCard | null }

@@ -61,12 +61,42 @@ for (const [name, language] of Object.entries(languages)) {
   hljs.registerLanguage(name, language);
 }
 
+const highlighted = new Map<string, { html: string; size: number }>();
+
+let highlighted_chars = 0;
+
+const remember = (key: string, html: string, size: number) => {
+  if (size > 1_000_000) {
+    return;
+  }
+  for (const [oldest, entry] of highlighted) {
+    if (highlighted.size < 128 && highlighted_chars + size <= 1_000_000) {
+      break;
+    }
+    highlighted.delete(oldest);
+    highlighted_chars -= entry.size;
+  }
+  highlighted.set(key, { html, size });
+  highlighted_chars += size;
+};
+
 export const highlight_code = (code: string, language: string): string | null => {
   if (!hljs.getLanguage(language)) {
     return null;
   }
+  const key = `${language.length}:${language}${code}`;
+  const hit = highlighted.get(key);
+  if (hit) {
+    highlighted.delete(key);
+    highlighted.set(key, hit);
+    return hit.html;
+  }
   try {
-    return hljs.highlight(code, { language, ignoreIllegals: true }).value;
+    const result = hljs.highlight(code, { language, ignoreIllegals: true });
+    if (!result.illegal && !result.errorRaised) {
+      remember(key, result.value, language.length + code.length + result.value.length);
+    }
+    return result.value;
   } catch (error) {
     console.error(`[markdown] highlighting ${language} failed for ${code.length} chars`, error);
     return null;

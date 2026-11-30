@@ -268,6 +268,8 @@ test("the request body follows the documented shape", () => {
   assert.deepEqual(body.reasoning, { effort: "xhigh" });
   const gpt = round_body({ model: { ...model, id: "openai/gpt-6.1-sol:floor", provider_order: ["openai/flex", "openai"], verbosity: "low" }, effort: "high", messages: [], tools: [] });
   assert.deepEqual(gpt.reasoning, { effort: "high", summary: "detailed" });
+  const kept = round_body({ model: { ...model, id: "openai/gpt-6.1-sol", provider_order: ["openai"], reasoning_passback: true }, effort: "high", messages: [], tools: [] });
+  assert.deepEqual(kept.reasoning, { effort: "high", summary: "detailed", context: "all_turns" });
   assert.equal(gpt.verbosity, "low");
   assert.equal("verbosity" in body, false);
   const oss = round_body({ model: { ...model, id: "openai/gpt-oss-120b", provider_order: ["cerebras/fp16"] }, effort: "high", messages: [], tools: [] });

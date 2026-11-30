@@ -2,9 +2,10 @@ import type { CommitDetail, GitFileDiff, GraphRow, HistoryPage } from "../../sha
 import type { FilesScope } from "../../shared/ipc/files.ts";
 import { api } from "../api/bridge.ts";
 import { create_store } from "./create-store.ts";
-import { files_store, shown_view } from "./files.ts";
+import { files_store } from "./files.ts";
 import type { GitLoad } from "./git-diff.ts";
-import { git_store, git_view_of, shown_root } from "./git.ts";
+import { git_store, git_view_of, shown_files_scope, shown_root } from "./git.ts";
+import { without } from "./record.ts";
 
 export type HistoryList = { fingerprint: string; rows: GraphRow[]; done: boolean; shallow_end: boolean; status: "ready" | "loading_more" | "failed" };
 
@@ -30,8 +31,6 @@ export const commit_of = (state: GitHistoryState, root: string, hash: string): G
 
 export const commit_diff_of = (state: GitHistoryState, root: string, hash: string, path: string): GitLoad<GitFileDiff> | null =>
   state.diffs[file_key(root, hash, path)] ?? null;
-
-const shown_scope = (): FilesScope => shown_view(files_store.get()).scope;
 
 const request_page = (scope: FilesScope, fingerprint: string | null, offset: number): Promise<HistoryPage> => api.invoke("git:history", scope, { fingerprint, offset });
 
@@ -77,7 +76,7 @@ export const load_history = async (root: string, wanted: string) => {
     reloads.add(root);
     return;
   }
-  const scope = shown_scope();
+  const scope = shown_files_scope();
   const depth = git_history_store.get().lists[root]?.rows.length ?? 0;
   try {
     let page = await request_page(scope, null, 0);
@@ -108,7 +107,7 @@ export const load_more_history = async (root: string) => {
   }
   set_list(root, (current) => ({ ...(current ?? list), status: "loading_more" }));
   try {
-    const page = await request_page(shown_scope(), list.fingerprint, list.rows.length);
+    const page = await request_page(shown_files_scope(), list.fingerprint, list.rows.length);
     set_list(root, (current) => {
       const base = current ?? list;
       const fits = page.start === 0 || (page.fingerprint === base.fingerprint && page.start === base.rows.length);
@@ -124,8 +123,6 @@ export const load_more_history = async (root: string) => {
     end_list(root);
   }
 };
-
-const without = <T>(record: Record<string, T>, key: string): Record<string, T> => Object.fromEntries(Object.entries(record).filter(([entry]) => entry !== key));
 
 const retried_lists = (lists: Record<string, HistoryList>, root: string): Record<string, HistoryList> => {
   const list = lists[root];
@@ -177,13 +174,13 @@ const fetch_into = async <T>(root: string, key: string, write: (load: GitLoad<T>
 };
 
 export const load_commit = (root: string, hash: string) =>
-  fetch_into(root, commit_key(root, hash), write_commit(commit_key(root, hash)), () => api.invoke("git:commit", shown_scope(), hash), `git:commit for ${hash} in ${root}`);
+  fetch_into(root, commit_key(root, hash), write_commit(commit_key(root, hash)), () => api.invoke("git:commit", shown_files_scope(), hash), `git:commit for ${hash} in ${root}`);
 
 export const load_commit_diff = (root: string, hash: string, path: string) =>
   fetch_into(
     root,
     file_key(root, hash, path),
     write_diff(file_key(root, hash, path)),
-    () => api.invoke("git:commit_diff", shown_scope(), hash, path),
+    () => api.invoke("git:commit_diff", shown_files_scope(), hash, path),
     `git:commit_diff for ${path} in ${hash} in ${root}`,
   );

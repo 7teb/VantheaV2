@@ -5,6 +5,7 @@ import { on_turn_end } from "./chat-view.ts";
 import { chats_store } from "./chats.ts";
 import { create_store } from "./create-store.ts";
 import { reload_files_root, watch_files } from "./files.ts";
+import { without } from "./record.ts";
 import { ui_store } from "./ui.ts";
 import { window_store } from "./window.ts";
 
@@ -22,8 +23,6 @@ export type WorktreeState = {
 };
 
 export const worktree_store = create_store<WorktreeState>({ choices: {}, eligibility: {}, heads: {}, work: {}, restoring: {}, restore_errors: {} });
-
-const without = <T>(record: Record<string, T>, key: string): Record<string, T> => Object.fromEntries(Object.entries(record).filter(([entry]) => entry !== key));
 
 const head_tickets = new Map<string, number>();
 let head_seq = 0;

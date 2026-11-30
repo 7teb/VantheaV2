@@ -24,7 +24,16 @@ export const with_scope_hooks = (config: HooksConfig, scope: HookScope, hooks: H
 export const chat_scopes = (project_path: string): HookScope[] => [{ kind: "global" }, ...(project_path ? [{ kind: "project" as const, path: project_path }] : [])];
 
 export const scoped_hooks = (config: HooksConfig, scopes: HookScope[]): ScopedHook[] =>
-  scopes.flatMap((scope) => scope_hooks(config, scope).map((hook) => ({ ...hook, scope: scope.kind === "global" ? scope : { kind: "project" as const, path: project_key(config, scope.path) ?? scope.path } })));
+  scopes.flatMap((scope): ScopedHook[] => {
+    if (scope.kind === "global") {
+      return config.global.map((hook) => ({ ...hook, scope }));
+    }
+    const key = project_key(config, scope.path);
+    if (key === null) {
+      return [];
+    }
+    return (config.projects[key] ?? []).map((hook) => ({ ...hook, scope: { kind: "project" as const, path: key } }));
+  });
 
 export const all_scopes = (config: HooksConfig): HookScope[] => [{ kind: "global" }, ...Object.keys(config.projects).map((path) => ({ kind: "project" as const, path }))];
 

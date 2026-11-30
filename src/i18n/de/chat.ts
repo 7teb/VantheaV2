@@ -2,7 +2,6 @@ import type { chat as en } from "../en/chat.ts";
 
 export const chat: Record<keyof typeof en, string> = {
   "chat.thinking": "Denkt nach",
-  "chat.extended_thinking": "Denkt ausführlich nach",
   "chat.turn_working": "In Bearbeitung",
   "chat.turn_working_for": "In Bearbeitung seit {time}",
   "chat.turn_worked_for": "Dauer: {time}",
@@ -13,7 +12,6 @@ export const chat: Record<keyof typeof en, string> = {
   "chat.files_changed_one": "1 Datei geändert",
   "chat.files_changed_other": "{n} Dateien geändert",
   "chat.changes_show_diff": "Diff anzeigen",
-  "chat.show_more": "Mehr anzeigen",
   "chat.show_less": "Weniger anzeigen",
   "chat.copy": "Kopieren",
   "chat.edit": "Bearbeiten",
@@ -24,10 +22,8 @@ export const chat: Record<keyof typeof en, string> = {
   "chat.edit_cancel": "Abbrechen",
   "chat.edit_resend": "Neu senden",
   "chat.changes_undo": "Rückgängig machen",
-  "chat.changes_review": "Überprüfen",
   "chat.changes_show_more": "{n} weitere anzeigen …",
   "chat.changes_show_less": "Weniger anzeigen",
-  "chat.interrupted_note": "Die Modellantwort wurde nach {n} Versuchen unterbrochen. Deine bisherigen Tools und Ergebnisse wurden erhalten.",
   "chat.interrupted_note_once": "Die Modellantwort wurde unterbrochen. Deine bisherigen Tools und Ergebnisse wurden erhalten.",
   "chat.interrupted_restart": "Dieser Turn lief noch, als die App geschlossen wurde. Deine bisherigen Tools und Ergebnisse wurden erhalten.",
   "chat.interrupted_continue": "Weiter",

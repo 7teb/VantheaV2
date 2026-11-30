@@ -17,7 +17,7 @@ export type StoredRun = { summary: WorkflowSummary; args_text: string; notice_du
 
 export type CallEndStatus = "completed" | "skipped" | "failed" | "stopped" | "interrupted";
 
-export type JournalRecord = { index: number; kind: "agent" | "workflow"; key: string; end: { status: CallEndStatus; rank: number; result: unknown } | null };
+export type JournalRecord = { index: number; key: string; end: { status: CallEndStatus; rank: number; result: unknown } | null };
 
 export const run_id_pattern = /^wf_[A-Za-z0-9-]{8,80}$/;
 
@@ -142,7 +142,7 @@ export const parse_journal = (lines: unknown[]): Map<number, JournalRecord> => {
       continue;
     }
     if (raw.type === "call" && (raw.kind === "agent" || raw.kind === "workflow") && typeof raw.key === "string") {
-      records.set(index, { index, kind: raw.kind, key: raw.key, end: null });
+      records.set(index, { index, key: raw.key, end: null });
       continue;
     }
     const record = records.get(index);

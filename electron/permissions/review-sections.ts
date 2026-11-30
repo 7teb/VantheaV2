@@ -123,10 +123,12 @@ const clipped = (line: FeedLine, clip: TextClip): Record<string, unknown> => ({
 
 export const fit_actions = (actions: ActionLine[], level: TrimLevel, earlier_commands: number): string[] => {
   const cap = cap_bytes(section_caps.agent_actions);
+  const omission = (dropped: number, kinds: Record<ActionLine["kind"], number>) =>
+    `(${dropped} earlier actions not shown: ${kinds.command} commands, ${kinds.write} writes, ${kinds.other} other)`;
   const counted = (dropped: ActionLine[]) => {
     if (!dropped.length) return [];
     const count = (kind: ActionLine["kind"]) => dropped.filter((line) => line.kind === kind).length;
-    return [`(${dropped.length} earlier actions not shown: ${count("command")} commands, ${count("write")} writes, ${count("other")} other)`];
+    return [omission(dropped.length, { command: count("command"), write: count("write"), other: count("other") })];
   };
   const runs = earlier_commands ? [`(${earlier_commands} commands in earlier runs of this agent)`] : [];
   const build = (keep: number, path_only: boolean) => {
@@ -136,19 +138,25 @@ export const fit_actions = (actions: ActionLine[], level: TrimLevel, earlier_com
   if (!trimmed(level, "actions")) {
     return [...runs, ...actions.map((line) => line.full)];
   }
-  let lines = build(actions.length, false);
-  for (let keep = actions.length; bytes(lines) > cap && keep > 1; keep -= 1) {
-    lines = build(keep - 1, false);
+  const runs_bytes = bytes(runs);
+  let text_bytes = bytes(actions.map((line) => line.text));
+  const kinds = { command: 0, write: 0, other: 0 };
+  let keep = actions.length;
+  let omission_bytes = 0;
+  for (const dropped of actions) {
+    if (keep <= 1 || runs_bytes + omission_bytes + text_bytes <= cap) break;
+    text_bytes -= Buffer.byteLength(dropped.text) + 1;
+    kinds[dropped.kind] += 1;
+    keep -= 1;
+    omission_bytes = Buffer.byteLength(omission(actions.length - keep, kinds)) + 1;
   }
+  let lines = build(keep, false);
   if (bytes(lines) > cap) lines = build(20, true);
   if (bytes(lines) > cap) lines = build(5, true);
   return lines;
 };
 
-export const script_lines = (retained: RetainedScript[], level: TrimLevel): string[] => {
-  const trim = trimmed(level, "script_allows");
-  return fit_retained(retained, trim ? cap_bytes(section_caps.reviewed_scripts) : Number.POSITIVE_INFINITY, trim);
-};
+export const script_lines = (retained: RetainedScript[], level: TrimLevel): string[] => fit_retained(retained, trimmed(level, "script_allows"));
 
 export type AgentSections = { decisions: string[]; actions: string[]; scripts: string[] };
 

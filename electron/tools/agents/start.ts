@@ -1,6 +1,5 @@
 import path from "node:path";
 import type { AgentProfile } from "../../../shared/ipc/work.ts";
-import type { AgentRecord } from "../../agents/records.ts";
 import { label_of, profile_text, roster_entries } from "../../agents/roster.ts";
 import { continue_agent, deploy_agent, ensure_capacity, ensure_continuable, find_agent_model, validate_without_tools } from "../../agents/runner.ts";
 import { resolve_effort } from "../../model/catalog.ts";
@@ -10,7 +9,6 @@ import { guarded } from "../fs/common.ts";
 import { define_tool, ToolArgumentError } from "../types.ts";
 import { read_string_list } from "../web/args.ts";
 import { agent_id_property, agent_view, read_agent_id, read_text, resolve_agent, run_context } from "./common.ts";
-import { agent_text_gate, agent_text_subject } from "./text-gate.ts";
 
 type DeployArgs = { name: string; description: string; topic: string; scope: string[]; prompt: string; profile: AgentProfile; without_tools: string[]; model: string | null; effort: string | null };
 
@@ -49,9 +47,6 @@ const running_peers = (chat_id: string, except: string): string => {
   }
   return `Running agents of this chat: ${running.map((entry) => `${label_of(entry.agent)} (topic ${entry.agent.topic || "none"})`).join(", ")}. Give related work the same topic word so those agents coordinate directly.`;
 };
-
-const task_subject = (head: string, agent: Pick<AgentRecord, "topic" | "scope">, prompt: string) =>
-  agent_text_subject([head, `topic ${agent.topic || "none"}`, `scope ${agent.scope.join(", ") || "none"}`, "the task"], prompt);
 
 export const deploy_agent_tool = define_tool<DeployArgs>({
   spec: {
@@ -102,11 +97,6 @@ export const deploy_agent_tool = define_tool<DeployArgs>({
       const effort = resolve_effort(model, args.effort ?? parent.effort);
       const without_tools = validate_without_tools(args.profile, args.without_tools, ctx.settings, model);
       const scope = args.scope.map((entry) => scope_entry(ctx.project_root, entry));
-      const subject = task_subject(`deploy_agent, new sub-agent ${args.name}, profile ${profile_text({ profile: args.profile, without_tools })}, model ${model_id}`, { topic: args.topic, scope }, args.prompt);
-      const gate = await agent_text_gate(ctx, { tool: "deploy_agent", to_name: args.name, to_id: null, about: args.topic, text: args.prompt, without_tools }, subject);
-      if (gate.kind !== "pass") {
-        return { status: "denied", text: gate.text, view: null };
-      }
       const started = deploy_agent({ ...run_context(ctx, args.prompt), name: args.name, description: args.description, topic: args.topic, scope, profile: args.profile, without_tools, model, model_id, effort });
       const id = started.agent.agent_id;
       return {
@@ -140,11 +130,6 @@ export const continue_agent_tool = define_tool<{ agent_id: string; prompt: strin
       const agent = resolve_agent(ctx, args.agent_id);
       ensure_continuable(agent, ctx.project_root);
       ensure_capacity(agent.chat_id);
-      const subject = task_subject(`continue_agent, sub-agent ${label_of(agent)}, profile ${profile_text(agent)}, model ${agent.model}`, agent, args.prompt);
-      const gate = await agent_text_gate(ctx, { tool: "continue_agent", to_name: label_of(agent), to_id: agent.agent_id, about: agent.topic, text: args.prompt, without_tools: agent.without_tools }, subject);
-      if (gate.kind !== "pass") {
-        return { status: "denied", text: gate.text, view: null };
-      }
       const peers = agent.held.filter((entry) => entry.from === "peer").length;
       const instructions = agent.held.length - peers;
       const started = await continue_agent(agent, run_context(ctx, args.prompt));

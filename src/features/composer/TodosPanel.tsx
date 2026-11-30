@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { latest_todos } from "../../../shared/todos.ts";
 import { class_names } from "../../components/class-names.ts";
 import { CollapsibleBody } from "../../components/Collapsible.tsx";
 import { ChevronRightIcon, ListChecksIcon } from "../../components/icons.tsx";
@@ -9,7 +8,7 @@ import { chat_view_store } from "../../state/chat-view.ts";
 import { set_todos_hidden, todos_hidden_store } from "../../state/todos-hidden.ts";
 import { use_store } from "../../state/use-store.ts";
 import { TodoList } from "../tools/TodoList.tsx";
-import { chat_messages, use_chat_busy } from "./composer-hooks.ts";
+import { chat_todos, use_chat_busy } from "./composer-hooks.ts";
 import { shown_todos, type ShownTodos } from "./todos-shown.ts";
 import { WorkingLetters } from "../../components/WorkingLetters.tsx";
 import "./TodosPanel.css";
@@ -18,8 +17,8 @@ export const TodosPanel = ({ chat_id }: { chat_id: string }) => {
   const t = use_t();
   const [open, set_open] = useState(true);
   const hidden = use_store(todos_hidden_store, (state) => state.has(chat_id));
-  const todos = use_store(chat_view_store, (state) => latest_todos(chat_messages(state, chat_id))?.todos ?? null);
-  const streaming = use_store(chat_view_store, (state) => latest_todos(chat_messages(state, chat_id))?.streaming ?? false);
+  const todos = use_store(chat_view_store, (state) => chat_todos(state, chat_id)?.todos ?? null);
+  const streaming = use_store(chat_view_store, (state) => chat_todos(state, chat_id)?.streaming ?? false);
   const ready = use_store(chat_view_store, (state) => state.entries[chat_id]?.status === "ready");
   const busy = use_chat_busy(chat_id);
   const [shown, set_shown] = useState<ShownTodos>(() => shown_todos(todos, null));

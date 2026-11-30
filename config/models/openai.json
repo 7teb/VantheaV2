@@ -12,7 +12,8 @@
     "vision": true,
     "context_length": 1050000,
     "default_context": { "limit": 272000, "compact_percent": 80 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "openai/gpt-6.2-astra",
@@ -27,7 +28,8 @@
     "vision": true,
     "context_length": 1050000,
     "default_context": { "limit": 272000, "compact_percent": 80 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "openai/gpt-6.1-sol",
@@ -42,7 +44,8 @@
     "vision": true,
     "context_length": 1050000,
     "default_context": { "limit": 272000, "compact_percent": 80 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "openai/gpt-6.1-terra",
@@ -57,7 +60,8 @@
     "vision": true,
     "context_length": 1050000,
     "default_context": { "limit": 272000, "compact_percent": 80 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "openai/gpt-6-luna",
@@ -72,7 +76,8 @@
     "vision": true,
     "context_length": 1050000,
     "default_context": { "limit": 272000, "compact_percent": 80 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "openai/gpt-6-astra",
@@ -87,7 +92,8 @@
     "vision": true,
     "context_length": 1050000,
     "default_context": { "limit": 272000, "compact_percent": 80 },
-    "max_output": 128000
+    "max_output": 128000,
+    "reasoning_passback": true
   },
   {
     "id": "openai/gpt-oss-120b",

@@ -88,11 +88,7 @@
     overflow: clip visible;
   }
 
-  :is(.tool-row-head, .work-group-head, .tool-row-meta) > .label-morph {
-    flex: none;
-  }
-
-  :is(.tool-row-icon, .tool-row-head, .work-group-head, .tool-row-meta) > .label-morph > .label-morph-item {
+  .tool-row-icon > .label-morph > .label-morph-item {
     overflow: visible;
   }
 
@@ -162,6 +158,10 @@
 
   .tool-row-body {
     padding: 6px 0 var(--space-3) 22px;
+  }
+
+  .tool-row-body:has(> .tool-body > .agent-note-body) {
+    padding: 0;
   }
 
   .tool-body {

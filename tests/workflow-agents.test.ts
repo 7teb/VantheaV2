@@ -1,7 +1,7 @@
 import "./support/isolated-home.ts";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { inline_result_chars, parse_workflow_notice, workflow_notice_text } from "../shared/workflow-notes.ts";
+import { parse_workflow_notice, workflow_notice_text } from "../shared/workflow-notes.ts";
 import type { WorkflowSummary } from "../shared/workflow.ts";
 import { events } from "./agents-runner-harness.ts";
 import { agent_approval_key, live_runs, waiting_approvals } from "../electron/agents/live.ts";
@@ -126,16 +126,17 @@ const sample = (over: Partial<WorkflowSummary> = {}): WorkflowSummary => ({
   ...over,
 });
 
-test("the notice text carries the outcome and cuts a long return value with the path", () => {
-  const short = workflow_notice_text({ summary: sample(), value_json: '{"ok":true}', result_path: "C:/runs/result.json", stopped_by: "the user" });
-  assert.equal(
-    short,
-    "[WORKFLOW RESULT EVENT]\nWorkflow sample (run wf_00000000-0001) ended with status completed after 65s.\nAgents: 3 (1 completed, 1 cached, 1 skipped).\nScript: C:/runs/s.js\nReturn value (JSON, also saved in C:/runs/result.json):\n{\"ok\":true}",
-  );
-  assert.deepEqual(parse_workflow_notice(short), { name: "sample", run_id: "wf_00000000-0001", status: "completed" });
-  const long = workflow_notice_text({ summary: sample(), value_json: `"${"x".repeat(inline_result_chars + 10)}"`, result_path: "C:/runs/result.json", stopped_by: "the user" });
-  assert.match(long, /Return value \(JSON, 40012 characters; the first 40000 follow, read the complete value from C:\/runs\/result\.json before relying on the rest\):/);
-  assert.ok(long.length < inline_result_chars + 600);
+test("the notice text carries the outcome and points to the saved result file instead of the value", () => {
+  const saved = workflow_notice_text({ summary: sample(), value_json: '{"ok":true}', result_path: "C:/runs/it's/result.md", stopped_by: "the user" });
+  assert.match(saved, /^\[WORKFLOW RESULT EVENT\]\nWorkflow sample \(run wf_00000000-0001\) ended with status completed after 65s\.\nAgents: 3 \(1 completed, 1 cached, 1 skipped\)\.\nScript: C:\/runs\/s\.js\nYOU MUST READ THE COMPLETE RESULT/);
+  assert.ok(saved.includes("\nResult file: C:/runs/it's/result.md\n"));
+  assert.ok(saved.includes("\nGet-Content -LiteralPath 'C:/runs/it''s/result.md' -Encoding UTF8\n"));
+  assert.equal(saved.includes('{"ok":true}'), false);
+  assert.deepEqual(parse_workflow_notice(saved), { name: "sample", run_id: "wf_00000000-0001", status: "completed" });
+  const unsaved = workflow_notice_text({ summary: sample(), value_json: '{"ok":true}', result_path: null, stopped_by: "the user" });
+  assert.ok(unsaved.endsWith("\nReturn value (JSON; it could not be saved to a file, so it follows here):\n{\"ok\":true}"));
+  const nothing = workflow_notice_text({ summary: sample(), value_json: "null", result_path: "C:/runs/result.md", stopped_by: "the user" });
+  assert.ok(nothing.endsWith("\nReturn value: null. The workflow returned nothing."));
   const failed = workflow_notice_text({ summary: sample({ status: "failed", error: "TypeError: x" }), value_json: null, result_path: null, stopped_by: "the user" });
   assert.match(failed, /\nError: TypeError: x\nResume it with run_workflow and resume_from wf_00000000-0001/);
   assert.equal(parse_workflow_notice("plain text"), null);

@@ -1,6 +1,5 @@
 import type { SourceLanguage } from "./script-constants.ts";
-
-const blank = (value: string): string => value.replace(/[^\r\n]/g, " ");
+import { blank } from "./text-format.ts";
 
 const regex_before = /[(,=:[!&|?{};+\-*%<>~^]$|(?:^|[^\w$.])(?:return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await)$/;
 
