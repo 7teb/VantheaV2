@@ -14,12 +14,12 @@ const titles = (sections: PromptSection[]) => sections.map((entry) => entry.titl
 test("the user's rules come after every built-in section, the listing and the role, and memories come last", () => {
   const composed = ["identity", "writing_code", "communication", "file_content", "project_listing", "personality", "user_instructions", "project_instructions"].map(section);
   const extra = ["skills", "memories", "saved_workflows"].map(section);
-  assert.deepEqual(titles(arrange_sections(composed, [section("major_review")], extra, section("sub_agent_role"))), [
+  assert.deepEqual(titles(arrange_sections(composed, [section("major_mode")], extra, section("sub_agent_role"))), [
     "identity",
     "writing_code",
     "communication",
     "file_content",
-    "major_review",
+    "major_mode",
     "skills",
     "saved_workflows",
     "project_listing",

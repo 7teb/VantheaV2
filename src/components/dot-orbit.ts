@@ -1,6 +1,6 @@
 export const orbit_period_ms = 7200;
 
-export type OrbitFrame = { offset: number; transform: string; opacity: number; zIndex: number };
+export type OrbitFrame = { offset: number; transform: string; opacity: number };
 
 const steps = 144;
 const orbits = 4;
@@ -25,7 +25,6 @@ const orbit_frames = (dot: number): OrbitFrame[] => {
       offset: t,
       transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(1 + depth_scale * depth).toFixed(3)})`,
       opacity: Number((back_opacity + ((1 - back_opacity) * (depth + 1)) / 2).toFixed(3)),
-      zIndex: depth >= 0 ? 2 : 1,
     };
   });
 };

@@ -1,6 +1,6 @@
 export const juggle_period_ms = 5400;
 
-export type JuggleFrame = { offset: number; transform: string; opacity: number; zIndex: number };
+export type JuggleFrame = { offset: number; transform: string; opacity: number };
 
 type Hold = { kind: "hold"; from: number; to: number; x0: number; x1: number; dip: number; swing: number };
 type Flight = { kind: "flight"; from: number; to: number; x0: number; x1: number; side: number };
@@ -100,12 +100,10 @@ const pose_at = (t: number): Pose[] => {
 const frames = Array.from({ length: steps + 1 }, (_, step): JuggleFrame[] => {
   const t = step / steps;
   const poses = pose_at(t);
-  const order = [...poses.keys()].sort((a, b) => poses[a].depth - poses[b].depth || a - b);
-  return poses.map((pose, dot) => ({
+  return poses.map((pose) => ({
     offset: t,
     transform: `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) scale(${(1 + depth_scale * pose.depth).toFixed(3)})`,
     opacity: Number(Math.min(1, Math.max(min_opacity, rest_opacity + depth_fade * pose.depth)).toFixed(3)),
-    zIndex: order.indexOf(dot) + 1,
   }));
 });
 

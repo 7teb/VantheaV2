@@ -21,6 +21,7 @@ import {
   test_hooks,
   text_response,
   tool_response,
+  until,
 } from "./claude-turn-kit.ts";
 
 const begin = (tools: Tool[] = [], over: Partial<TurnSession> = {}, input: Partial<ClaudeTurnInput> = {}) => {
@@ -248,4 +249,48 @@ test("extra usage on the subscription ends the turn with the plan limit error in
     assert.match(end?.type === "end" ? (end.error?.message ?? "") : "", /extra usage credits/);
     assert.deepEqual(h.events.filter((event) => event.type === "notice"), []);
   }
+});
+
+test("a long turn folds at most 64 messages, the cap Claude Code reports back, so its result still ends the turn", { timeout: 10000 }, async () => {
+  let note_count = 0;
+  const tick = make_tool("tick", async () => ({ status: "done", text: "tick", view: null }));
+  const { fake, h, done } = begin([tick], { take_notes: () => [note(`roster ${++note_count}`)] });
+  const query = await fake.opened();
+  const first = await query.next_push();
+  for (let round = 1; round <= 70; round += 1) {
+    query.send(...(round === 1 ? [init()] : []), ...tool_response(`m${round}`, [{ id: `tu-${round}`, name: "tick", input: {} }]));
+    await query.call("tick", {}, `tu-${round}`);
+  }
+  const folded = query.pushed.slice(1);
+  assert.equal(folded.length, 63);
+  const reported = [first, ...folded].map((message) => String(message.uuid)).slice(0, 64);
+  query.send(...text_response("m-final", "all ticks done"), result({ user_message_uuids: reported }));
+  await done;
+  assert.equal(ends(h.events)[0].type === "end" && ends(h.events)[0].status, "done");
+});
+
+test("a steer that arrives after the fold cap is held and sent as the next turn once Claude Code answers", { timeout: 10000 }, async () => {
+  const steers: SteerMessage[] = [];
+  const tick = make_tool("tick", async () => ({ status: "done", text: "tick", view: null }));
+  const { fake, h, done } = begin([tick], { take_notes: () => [note("roster")], steers: steer_source(steers) });
+  const query = await fake.opened();
+  const first = await query.next_push();
+  for (let round = 1; round <= 66; round += 1) {
+    if (round === 65) {
+      steers.push({ id: "steer-late", text: "also check the doors", at: 1, attachments: [] });
+    }
+    query.send(...(round === 1 ? [init()] : []), ...tool_response(`m${round}`, [{ id: `tu-${round}`, name: "tick", input: {} }]));
+    await query.call("tick", {}, `tu-${round}`);
+  }
+  const reported = query.pushed.map((message) => String(message.uuid)).slice(0, 64);
+  assert.equal(reported[0], String(first.uuid));
+  assert.equal(query.pushed.length, 64);
+  assert.equal(query.pushed.some((message) => block_texts(message.message.content).some((text) => text.includes("also check the doors"))), false);
+  query.send(...text_response("m-final", "ticks done"), result({ user_message_uuids: reported }));
+  await until(() => query.pushed.length > 64, "the held steer");
+  const held = query.pushed[64];
+  assert.ok(block_texts(held.message.content).some((text) => text.includes("also check the doors")));
+  query.send(...text_response("m-steer", "doors checked"), result({ user_message_uuids: [String(held.uuid)] }));
+  await done;
+  assert.equal(ends(h.events)[0].type === "end" && ends(h.events)[0].status, "done");
 });

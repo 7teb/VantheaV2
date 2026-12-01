@@ -85,6 +85,9 @@ export type BrowserTab = {
   console: ConsoleBuffer;
   dialogs: DialogLog;
   waiters: Set<() => void>;
+  busy: number;
+  resting: boolean;
+  rest_timer: ReturnType<typeof setTimeout> | null;
   release: () => void;
 };
 

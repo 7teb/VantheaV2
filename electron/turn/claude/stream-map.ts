@@ -280,6 +280,7 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
         calls.streaming(false);
         rounds.flush();
         input.acknowledge(uuids_of(message));
+        input.turn_ended();
         return { kind: "result", result: message };
     }
     if (message.type === "system") {

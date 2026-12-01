@@ -1,6 +1,6 @@
 export const weave_period_ms = 6400;
 
-export type WeaveFrame = { offset: number; transform: string; opacity: number; zIndex: number };
+export type WeaveFrame = { offset: number; transform: string; opacity: number };
 
 type WeavePose = { depth: number; transform: string; opacity: number };
 
@@ -49,8 +49,7 @@ const weave_pose = (dot: number, t: number): WeavePose => {
 const frames = Array.from({ length: steps + 1 }, (_, step): WeaveFrame[] => {
   const t = step / steps;
   const poses = [0, 1, 2].map((dot) => weave_pose(dot, t));
-  const order = [0, 1, 2].sort((a, b) => poses[a].depth - poses[b].depth || a - b);
-  return poses.map((pose, dot) => ({ offset: t, transform: pose.transform, opacity: pose.opacity, zIndex: order.indexOf(dot) + 1 }));
+  return poses.map((pose) => ({ offset: t, transform: pose.transform, opacity: pose.opacity }));
 });
 
 export const weave_keyframes: WeaveFrame[][] = [0, 1, 2].map((dot) => frames.map((frame) => frame[dot]));

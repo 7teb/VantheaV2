@@ -75,7 +75,7 @@ for (const [name, keyframes] of [
   ["juggle", juggle_keyframes],
   ["heartbeat", heartbeat_keyframes],
 ] as const) {
-  test(`the ${name} loops seamlessly, stacks the three dots in a valid order and stays inside the slot`, () => {
+  test(`the ${name} loops seamlessly and stays inside the slot`, () => {
     assert.equal(keyframes.length, 3);
     for (const frames of keyframes) {
       assert.equal(frames[0]?.offset, 0);
@@ -89,9 +89,17 @@ for (const [name, keyframes] of [
         assert.ok(frame.opacity > 0 && frame.opacity <= 1, String(frame.opacity));
       }
     }
-    for (let step = 0; step < keyframes[0].length; step += 1) {
-      const order = keyframes.map((frames) => frames[step]?.zIndex).sort();
-      assert.deepEqual(order, [1, 2, 3]);
-    }
   });
 }
+
+test("every spinner keyframe animates only transform and opacity, so the compositor runs it off the main thread", () => {
+  const compositor_keys = new Set(["offset", "easing", "transform", "opacity"]);
+  const frames = indexes.flatMap((from) => [
+    ...dot_motions[from].frames.flat(),
+    ...[0, 1, 2].flatMap((dot) => emerge_frames(dot_motions[from], dot)),
+    ...indexes.filter((to) => to !== from).flatMap((to) => [0, 1, 2].flatMap((dot) => bridge_frames(dot_motions[from], dot_motions[to], dot))),
+  ]);
+  for (const frame of frames) {
+    assert.deepEqual(Object.keys(frame).filter((key) => !compositor_keys.has(key)), []);
+  }
+});

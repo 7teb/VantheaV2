@@ -1,5 +1,6 @@
 import type { BrowserWindow } from "electron";
 import type { BrowserRect, BrowserViewport } from "../../shared/ipc/browser.ts";
+import { settle_tab } from "./activity.ts";
 import type { BrowserTab } from "./state.ts";
 import { default_tab_size } from "./surface.ts";
 import { active_tab, close_all_tabs, is_open, on_tabs_changed } from "./tabs.ts";
@@ -26,6 +27,7 @@ const park = (tab: BrowserTab) => {
   tab.surface.contentView.addChildView(tab.view);
   tab.host = tab.surface;
   tab.view.setBounds({ x: 0, y: 0, ...default_tab_size });
+  settle_tab(tab);
 };
 
 const show = (window: BrowserWindow, tab: BrowserTab, rect: BrowserRect, radius: number) => {
@@ -34,6 +36,7 @@ const show = (window: BrowserWindow, tab: BrowserTab, rect: BrowserRect, radius:
   if (tab.host !== window) {
     window.contentView.addChildView(tab.view);
     tab.host = window;
+    settle_tab(tab);
   }
   tab.view.setBounds(bounds);
   tab.view.setBorderRadius(Math.round(radius * zoom));

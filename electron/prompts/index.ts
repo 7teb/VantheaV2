@@ -7,7 +7,7 @@ import { open_scratchpad } from "../scratchpad/index.ts";
 import type { Tool } from "../tools/types.ts";
 import { claude_plan_sections } from "./claude-plan.ts";
 import { list_top_level, load_project_docs } from "./project.ts";
-import { compose_sections, major_review, render_sections, type PromptSection } from "./sections.ts";
+import { compose_sections, major_mode, render_sections, type PromptSection } from "./sections.ts";
 
 export type { PromptSection } from "./sections.ts";
 
@@ -92,7 +92,7 @@ export const build_system_prompt = async (input: BuildPromptInput): Promise<stri
     major: input.effort === major_effort,
     deferred_mcp: input.deferred_mcp,
   });
-  const major = input.effort === major_effort && tool_names.has("deploy_agent") ? [major_review()] : [];
+  const major = input.effort === major_effort && tool_names.has("deploy_agent") ? [major_mode()] : [];
   const sections = input.claude_plan ? claude_plan_sections(composed) : composed;
   return render_sections(arrange_sections(sections, major, extra, input.role));
 };

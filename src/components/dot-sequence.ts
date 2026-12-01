@@ -36,8 +36,8 @@ export const bridge_frames = (from: DotMotion, to: DotMotion, dot: number): DotK
   const first = to.frames[dot][0];
   return [
     { ...last, offset: 0, easing: settle },
-    { ...center, zIndex: last.zIndex, offset: 0.42 },
-    { ...center, zIndex: first.zIndex, offset: 0.58, easing: settle },
+    { ...center, offset: 0.42 },
+    { ...center, offset: 0.58, easing: settle },
     { ...first, offset: 1 },
   ];
 };
@@ -45,7 +45,7 @@ export const bridge_frames = (from: DotMotion, to: DotMotion, dot: number): DotK
 export const emerge_frames = (to: DotMotion, dot: number): DotKeyframe[] => {
   const first = to.frames[dot][0];
   return [
-    { ...center, zIndex: first.zIndex, offset: 0, easing: settle },
+    { ...center, offset: 0, easing: settle },
     { ...first, offset: 1 },
   ];
 };

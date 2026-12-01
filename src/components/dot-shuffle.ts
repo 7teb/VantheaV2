@@ -1,6 +1,6 @@
 export const shuffle_period_ms = 5400;
 
-export type ShuffleFrame = { offset: number; transform: string; opacity: number; zIndex: number };
+export type ShuffleFrame = { offset: number; transform: string; opacity: number };
 
 type Swap = { from: number; to: number; move: number; hold: number; lean: number };
 
@@ -94,12 +94,10 @@ const pose_at = (t: number): Pose[] => {
 const frames = Array.from({ length: steps + 1 }, (_, step): ShuffleFrame[] => {
   const t = step / steps;
   const poses = pose_at(t);
-  const order = [...poses.keys()].sort((a, b) => poses[a].depth - poses[b].depth || a - b);
-  return poses.map((pose, dot) => ({
+  return poses.map((pose) => ({
     offset: t,
     transform: `translate(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px) scale(${((1 + depth_scale * pose.depth) * pose.shrink).toFixed(3)})`,
     opacity: Number(Math.min(1, Math.max(min_opacity, rest_opacity + depth_fade * pose.depth)).toFixed(3)),
-    zIndex: order.indexOf(dot) + 1,
   }));
 });
 

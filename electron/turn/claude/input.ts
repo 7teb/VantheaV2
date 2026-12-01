@@ -12,8 +12,12 @@ export type InputChannel = {
   command: (text: string) => void;
   acknowledge: (uuids: readonly string[]) => void;
   pending: () => boolean;
+  room: () => number;
+  turn_ended: () => void;
   end: () => void;
 };
+
+export const turn_message_limit = 64;
 
 export type Feeder = {
   push: (messages: ApiMessage[]) => void;
@@ -27,11 +31,13 @@ export const create_input_channel = (): InputChannel => {
   const pending = new Set<string>();
   let waiting: ((result: IteratorResult<SDKUserMessage>) => void) | null = null;
   let ended = false;
+  let turn_messages = 0;
 
   const deliver = (message: SDKUserMessage) => {
     if (ended) {
       return;
     }
+    turn_messages += 1;
     const resolve = waiting;
     if (resolve) {
       waiting = null;
@@ -90,6 +96,10 @@ export const create_input_channel = (): InputChannel => {
       }
     },
     pending: () => pending.size > 0,
+    room: () => turn_message_limit - turn_messages,
+    turn_ended: () => {
+      turn_messages = pending.size;
+    },
     end,
   };
 };
@@ -124,7 +134,7 @@ export const create_feeder = (session: TurnSession, channel: InputChannel, round
 
   const feed = (collect: (scratch: ApiMessage[]) => Promise<unknown>) =>
     serial(async () => {
-      if (closing()) {
+      if (closing() || channel.room() <= 0) {
         return false;
       }
       const scratch: ApiMessage[] = [];
