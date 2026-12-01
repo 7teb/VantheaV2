@@ -1,6 +1,7 @@
 import { WebContentsView } from "electron";
 import type { BrowserChatTabs, BrowserHistoryAction, BrowserTabInfo } from "../../shared/ipc/browser.ts";
 import { emit } from "../ipc/handle.ts";
+import { hold_tab, settle_tab, stop_rest } from "./activity.ts";
 import { listen_for_dialogs } from "./cdp.ts";
 import { console_buffer } from "./console.ts";
 import { dialog_log } from "./dialogs.ts";
@@ -115,6 +116,7 @@ const dispose = (tab: BrowserTab) => {
     }
   }
   invalidate_tab(tab, true);
+  stop_rest(tab);
   tab.release();
   release_view(tab);
   if (![...tabs.values()].some((entry) => entry.partition === tab.partition)) {
@@ -180,6 +182,9 @@ const create_tab = (chat_id: string): BrowserTab => {
     console: console_buffer(),
     dialogs: dialog_log(),
     waiters: new Set(),
+    busy: 0,
+    resting: false,
+    rest_timer: null,
     release: () => undefined,
   };
   secure_guest(tab.guest, (url) => {
@@ -195,6 +200,7 @@ const create_tab = (chat_id: string): BrowserTab => {
   listen_for_dialogs(tab);
   tabs.set(tab.tab_id, tab);
   active_ids.set(chat_id, tab.tab_id);
+  settle_tab(tab);
   publish(chat_id);
   return tab;
 };
@@ -220,9 +226,11 @@ export const open_tab = async (chat_id: string, url: string, signal: AbortSignal
   signal.throwIfAborted();
   const tab = open_user_tab(chat_id, url);
   const deadline = Date.now() + first_load_timeout_ms;
-  while (url !== "about:blank" && is_open(tab) && (tab.loading || tab_url(tab) === "about:blank") && Date.now() < deadline) {
-    await pause(tab, deadline - Date.now(), signal);
-  }
+  await hold_tab(tab, async () => {
+    while (url !== "about:blank" && is_open(tab) && (tab.loading || tab_url(tab) === "about:blank") && Date.now() < deadline) {
+      await pause(tab, deadline - Date.now(), signal);
+    }
+  });
   return tab;
 };
 
@@ -289,5 +297,5 @@ const queue_tab = <T>(tab: BrowserTab, signal: AbortSignal, work: () => Promise<
 
 export const run_on_tab = <T>(chat_id: string, tab_id: string | null, signal: AbortSignal, work: (tab: BrowserTab) => Promise<T>): Promise<T> => {
   const tab = select_tab(chat_id, tab_id);
-  return queue_tab(tab, signal, () => work(tab));
+  return queue_tab(tab, signal, () => hold_tab(tab, () => work(tab)));
 };

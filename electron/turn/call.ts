@@ -12,6 +12,7 @@ import { image_rules } from "../model/image-limits.ts";
 import { as_record } from "../model/json.ts";
 import type { RoundToolCall } from "../model/types.ts";
 import { failure_of, type ContextReading, type Tool, type ToolContext, type ToolImage, type ToolProfile } from "../tools/types.ts";
+import { unoffered_text } from "../tools/unoffered.ts";
 import { image_url, type CarrierImage } from "./carriers.ts";
 import type { HookCall } from "../hooks/input.ts";
 import type { PostToolGate } from "../hooks/turn-hooks.ts";
@@ -147,7 +148,7 @@ const execute_tool = async (
   context: () => ContextReading,
 ): Promise<ToolOutcome> => {
   if (!tool) {
-    const message = session.without_tools?.includes(name) ? removed_tool_text(name) : `Unknown tool: ${name}`;
+    const message = session.without_tools?.includes(name) ? removed_tool_text(name) : (unoffered_text.get(name) ?? `Unknown tool: ${name}`);
     return { aborted: false, status: "failed", result_text: cap_text(message, result_cap_tokens), view: null, error: message, images: [] };
   }
   if (!args) {

@@ -1,6 +1,6 @@
 export const run_workflow_description = [
   "Run a workflow: a plain JavaScript script that orchestrates many sub-agents in the background.",
-  "When to run one is set by the workflows section of your instructions.",
+  "When to run one is set by your instructions.",
   "The script itself runs in an isolated sandbox without file system, network or Node access; only agents touch the world.",
   "To iterate, edit the saved script and call run_workflow with script_path and resume_from: unchanged agent() calls return their journaled results at once.",
 ].join(" ");

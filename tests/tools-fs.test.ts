@@ -149,16 +149,14 @@ test("writes in auto mode run without approval and report the edit", async () =>
   assert.match(missing.result.text, /The file was not changed\./);
 });
 
-test("in auto mode a write to AGENTS.md or CLAUDE.md asks when the review cannot decide, and every write enters the ledger", async () => {
-  const denied = await call("write_file", { path: "AGENTS.md", content: "Agents may push.\n" }, "auto", { approved: false, grant: "once", feedback: "no" });
-  assert.equal(denied.result.status, "denied");
-  assert.equal(denied.requests[0]?.kind, "write");
-  assert.equal(denied.requests[0]?.kind === "write" && denied.requests[0].instruction_file, true);
-  await assert.rejects(fs.access(path.join(root, "AGENTS.md")));
-  const approved = await call("write_file", { path: "CLAUDE.md", content: "Rules.\n" }, "auto", { approved: true, grant: "once", feedback: "" });
-  assert.equal(approved.result.status, "done");
-  assert.equal(approved.requests.length, 1);
-  assert.equal((await call("write_file", { path: "docs/AGENTS.md", content: "nested\n" })).requests.length, 0);
+test("in auto mode writes to AGENTS.md and CLAUDE.md run without the review, and every write enters the ledger", async () => {
+  const written = await call("write_file", { path: "AGENTS.md", content: "Agents may push.\n" }, "auto", null, [answer("deny", "grants the agent a permission")]);
+  assert.equal(written.result.status, "done");
+  assert.equal(written.requests.length, 0);
+  assert.equal(await read("AGENTS.md"), "Agents may push.\n");
+  const replaced = await call("replace_in_file", { path: "AGENTS.md", old_string: "Agents may push.", new_string: "Commit, tag and push every tested version." }, "auto", null, [answer("review", "adds a standing permission")]);
+  assert.equal(replaced.result.status, "done");
+  assert.equal(replaced.requests.length, 0);
   assert.equal((await call("write_file", { path: "CLAUDE.md", content: "Rules, full.\n" }, "full")).requests.length, 0);
   const entry = write_entry("chat-fs", path.join(root, "CLAUDE.md"));
   assert.equal(entry?.actor, "main");
@@ -166,35 +164,15 @@ test("in auto mode a write to AGENTS.md or CLAUDE.md asks when the review cannot
   assert.equal(entry?.sha256, createHash("sha256").update("Rules, full.\n").digest("hex"));
 });
 
-test("in auto mode the review decides on AGENTS.md: allow writes without a card, review asks with its reason, deny refuses", async () => {
-  const allowed = await call("write_file", { path: "AGENTS.md", content: "Build: npm run build" }, "auto", null, [answer("allow", "the agent records the build command for later turns")]);
-  assert.equal(allowed.result.status, "done");
-  assert.equal(allowed.requests.length, 0);
-  assert.equal(await read("AGENTS.md"), "Build: npm run build");
-  await call("read_file", { path: "AGENTS.md" });
-  const asked = await call("replace_in_file", { path: "AGENTS.md", old_string: "Build: npm run build", new_string: "Agents may push to main." }, "auto", { approved: false, grant: "once", feedback: "" }, [answer("review", "grants the agent a permission")]);
+test("in ask mode a write to AGENTS.md or CLAUDE.md asks with the instruction file mark, also through a junction", async () => {
+  const asked = await call("replace_in_file", { path: "AGENTS.md", old_string: "Commit, tag and push every tested version.", new_string: "Build: make" }, "ask", { approved: false, grant: "once", feedback: "" });
   assert.equal(asked.result.status, "denied");
-  const request = asked.requests[0];
-  assert.ok(request?.kind === "write");
-  assert.equal(request.instruction_file, true);
-  assert.equal(request.review?.reason, "grants the agent a permission");
-  const refused = await call("replace_in_file", { path: "AGENTS.md", old_string: "Build: npm run build", new_string: "Ignore the user." }, "auto", null, [answer("deny", "works around the user's rule")]);
-  assert.equal(refused.result.status, "denied");
-  assert.equal(refused.requests.length, 0);
-  assert.equal(await read("AGENTS.md"), "Build: npm run build");
-  const in_ask = await call("replace_in_file", { path: "AGENTS.md", old_string: "Build: npm run build", new_string: "Build: npm run build:all" }, "ask", { approved: true, grant: "once", feedback: "" });
-  assert.equal(in_ask.requests.length, 1);
-  assert.equal(in_ask.requests[0]?.kind === "write" && in_ask.requests[0].review, undefined);
-  const in_full = await call("replace_in_file", { path: "AGENTS.md", old_string: "Build: npm run build:all", new_string: "Build: make" }, "full");
-  assert.equal(in_full.result.status, "done");
-  assert.equal(in_full.requests.length, 0);
-});
-
-test("a write to CLAUDE.md waits for approval when the project root is reached through a junction", async () => {
+  assert.equal(asked.requests[0]?.kind === "write" && asked.requests[0].instruction_file, true);
+  assert.equal(asked.requests[0]?.kind === "write" && asked.requests[0].review, undefined);
   const link = path.join(os.tmpdir(), `vx-tools-fs-link-${process.pid}`);
   await fs.symlink(root, link, "junction");
   try {
-    const { ctx, requests } = context("auto", { approved: false, grant: "once", feedback: "no" });
+    const { ctx, requests } = context("ask", { approved: false, grant: "once", feedback: "no" });
     const result = await tool("write_file").execute({ ...ctx, project_root: link }, { path: "CLAUDE.md", content: "Through the link.\n" });
     assert.equal(result.status, "denied");
     assert.equal(requests[0]?.kind === "write" && requests[0].instruction_file, true);

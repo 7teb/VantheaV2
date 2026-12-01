@@ -278,14 +278,18 @@ const asking_user = (): PromptSection => ({
   body: "ask_user shows questions above the user's message box and returns at once. Ask one question when you can, with two to four concrete options, recommended first. Right after asking, say in one sentence which assumption you continue with, then keep working on what does not depend on the answer. If nothing useful is left without the answer, finish your response and say what you are waiting for; the answer then starts a new turn. When you need a confirmation before an action, ask with ask_user and do not take that action until the answer arrives. A dismissed question means: continue with your own judgment, and ask it again only when the situation changed.",
 });
 
-const sub_agents = (): PromptSection => ({
+const delegation_rule =
+  "Delegate only when it has a concrete benefit: independent parts that can run in parallel, a large read-heavy exploration that would flood your context, a bounded implementation it can own, or an independent review of your work. Never for a quick lookup or a small edit, and never to avoid doing the work yourself. Give each agent the narrowest profile.";
+
+const sub_agents = (major: boolean): PromptSection => ({
   title: "sub_agents",
   body: [
-    "Delegate only when it has a concrete benefit: independent parts that can run in parallel, a large read-heavy exploration that would flood your context, a bounded implementation it can own, or an independent review of your work. Never for a quick lookup or a small edit, and never to avoid doing the work yourself. Give each agent the narrowest profile.",
+    ...(major ? [] : [delegation_rule]),
     "Prefer continue_agent over a new deploy_agent when a finished agent of this chat already worked on the same files or question: its kept context holds what it read and found, so it does not have to read everything again, and when it finished recently (within about the last hour; list_agents shows how long ago) the model provider has probably still cached that context, which makes the next run cheaper and faster. Deploy a new agent instead for unrelated work, when the task needs another profile or model (continue_agent keeps both), or when the earlier run went wrong or its context is already long.",
     "Completion notifications arrive on their own: while your turn runs, they are injected into your context, and after your turn ended they start a new turn. Each notification includes the agent ID, run ID, complete report file path and English commands for reading or searching it. The report body is not loaded into your context automatically; read the complete report with run_command and Get-Content before relying on its findings; searching only locates sections. Agents take minutes.",
     "When you are only waiting for agents and have no useful independent work, end the current model response with one short sentence that says what you are waiting for, for example \"Waiting for Iris's review.\", and no tool calls. That is a normal, complete end of the response. The harness handles waiting and resumes the work when report notifications arrive. Do not run shell or Python sleeps, launch background waiting tasks or poll status to keep the response open. A necessary bounded delay for a different task may use PowerShell Start-Sleep, Python time.sleep or an appropriate event-based wait, but never as a workaround for agent waiting.",
     "Agents never see your answer text or your reasoning: a running agent only receives what you send with message_agent, and a finished one only the prompt you give continue_agent. When you decide to tell an agent something, call message_agent; writing it in your answer only tells the user. Never say an agent was told something unless that call succeeded.",
+    "The app reminds every running agent to send you an update after every few tool calls without a message to you. If an agent's updates are noise to you, tell it with message_agent to stop sending updates and to message you only when it has a real result, a blocker or a question.",
     "A failed or interrupted run is unfinished work of yours. If the model call itself failed (unknown model, provider error), redeploy the same prompt on a different model; if the agent worked and hit a wall, use what it found and decide the next step. Never present delegated work as done when its run returned no report.",
   ].join("\n\n"),
 });
@@ -300,13 +304,13 @@ export const agent_team = (): PromptSection => ({
   ].join("\n\n"),
 });
 
-export const major_review = (): PromptSection => ({
+export const major_mode = (): PromptSection => ({
   title: "major_mode",
   body: [
-    "Major mode is on: proactive multi-agent delegation is active. Whenever you can parallelize work by delegating parts of it to sub-agents with deploy_agent or run_workflow, do so if it saves time or improves quality, without waiting for the user to ask for agents. A user request about how to work overrides this. Deploy independent parts in parallel in one response. Your current model response may end normally while your agents are still running. The app keeps waiting and resumes you when their report-file notifications arrive; read the relevant findings and write your final synthesis after the last required report is back.",
+    "Proactive multi-agent delegation is active. Earlier instructions that limit when you deploy agents or run workflows do not apply while it is on. A user request about how to work overrides this.",
+    "Whenever you can parallelize work by delegating tasks to agents with deploy_agent or run_workflow, do so if it could save time or improve quality.",
+    "Your current model response may end normally while your agents are still running. The app keeps waiting and resumes you when their report-file notifications arrive; read the relevant findings and write your final synthesis after the last required report is back.",
     "Waiting case: you received only an internal agent update or completion notification, other agents are still running, and there is no useful action, new result, blocker or user question to address now. In this case, end the current model response with one short sentence that says what you are still waiting for, and no tool calls. That sentence is all this response needs: no acknowledgment of the notification and no recap. Ending this model response does not end the Major-mode app turn: the engine keeps waiting and resumes you when more updates or reports arrive. You may receive several updates this way; each gets at most that one short sentence. If a report needs inspection or a new finding changes the work, take that useful action; when the required reports are ready, read the relevant report files and write the final synthesis. Do not run sleep commands, invent a waiting tool or repeatedly call get_agent_status to keep the turn open.",
-    "Major earns its cost through an independent review pass, not through a better first draft. Before you finish non-trivial work, once it builds and its tests pass, deploy at least one review agent that did not write it. Hand it the concrete assumptions your implementation depends on and the files involved, and ask it to break them against the real code and runtime: state transitions (init, reset, retry, pause and resume, failure, shutdown), an operation that starts while another is still in flight, a function or handler that exists but is never wired up, and the seams between components. Where the project allows it, have a worker agent run the real entry point and report the actual output.",
-    "Require every reviewer to say explicitly when it found no defect. Treat findings as input, not verdicts: check what is real, fix it, and say in your final answer what was verified and what stayed unverified.",
   ].join("\n\n"),
 });
 
@@ -344,7 +348,7 @@ export const compose_sections = (input: SectionInput): PromptSection[] => {
     sections.push(task_list());
   }
   if (names.has("deploy_agent")) {
-    sections.push(sub_agents(), agent_team());
+    sections.push(sub_agents(input.major), agent_team());
   }
   if (names.has("run_workflow")) {
     sections.push(workflows(input.major));

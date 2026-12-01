@@ -4,7 +4,7 @@ A workflow is a JavaScript script the main agent writes and starts with run_work
 
 ## When the agent runs one
 
-There is no switch to turn workflows on; when the main agent runs one depends on the effort. Outside Major it runs a workflow only when the user explicitly asks for one or names a saved workflow, and splits multi-part work over sub-agents with deploy_agent instead. In Major it also prefers a workflow on its own when a task is large and splits into independent parts, needs independent verification (for example finders whose findings several skeptics try to refute), or is broader than one context holds. For one bounded task it deploys a single agent instead.
+There is no switch to turn workflows on; when the main agent runs one depends on the effort. Outside Major it runs a workflow only when the user explicitly asks for one or names a saved workflow, and splits multi-part work over sub-agents with deploy_agent instead. In Major it starts workflows and agents on its own whenever parallel work could save time or improve quality.
 
 ## What runs where
 

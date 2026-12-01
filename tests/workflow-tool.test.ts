@@ -219,12 +219,10 @@ test("only the main profile gets the workflow tools and the prompt section expla
   assert.match(normal, /deploy its independent parts with deploy_agent/);
   assert.doesNotMatch(normal, /prefer a workflow/);
   const major = body({ major: true });
-  assert.match(major, /Major mode is on, so prefer a workflow over separate deploy_agent calls when it fits/);
-  assert.match(major, /A single deploy_agent is enough for one bounded delegated task/);
-  assert.doesNotMatch(major, /only when the user explicitly asks/);
+  assert.doesNotMatch(major, /only when the user explicitly asks|prefer a workflow|Size the workflow/);
   assert.match(major, /load the workflow-authoring skill with read_skill/);
   assert.equal(compose_sections({ ...input, tool_names: new Set() }).some((entry) => entry.title === "workflows"), false);
   assert.doesNotMatch(run_workflow_tool.spec.description, /workflow-authoring/);
-  assert.match(run_workflow_tool.spec.description, /When to run one is set by the workflows section of your instructions/);
+  assert.match(run_workflow_tool.spec.description, /When to run one is set by your instructions\./);
   assert.doesNotMatch(run_workflow_tool.spec.description, /own judgment/);
 });
