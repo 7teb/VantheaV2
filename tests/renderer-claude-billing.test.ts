@@ -21,7 +21,9 @@ const entry = (id: string, label: string, provider: string): ModelEntry => ({
   reasoning_passback: true,
 });
 
-const side = { title: "s", overseer: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" };
+const side = { title: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" };
+
+const review = { models: [], effort: "medium", plans: {} };
 
 const deepseek = "deepseek/deepseek-v4.1-flash-1017";
 const sol = "openai/gpt-6.2-sol";
@@ -30,6 +32,7 @@ const opus = "anthropic/claude-opus-5.5";
 const catalog: ModelCatalog = {
   models: [entry(deepseek, "DeepSeek", "deepseek"), entry(sol, "GPT-6.2 Sol", "openai"), { ...entry(opus, "Claude Opus 5.5", "anthropic"), claude_code: "claude-opus-5-5" }],
   side,
+  review,
   side_models: [],
   image_models: [],
   plan_ids: [sol],
@@ -57,6 +60,7 @@ const view = (billing: BillingMode, claude_billing: ClaudeBillingMode): Settings
   billing,
   inactive_billing_model: "",
   claude_billing,
+  review: { model: "", route: "api" },
   secrets: { openrouter: true, tavily: false },
 });
 
@@ -173,7 +177,7 @@ before(async () => {
       'export { GeneralPane } from "./src/features/settings/GeneralPane.tsx";',
       'export { ModelsBody } from "./src/features/tools/bodies-models.tsx";',
     ],
-    [floating_stub, stub_components("GeneralPane.tsx", { ChatgptRow: row_stub("ChatgptRow"), SecretRow: row_stub("SecretRow"), BalanceLine: row_stub("BalanceLine"), AccentRow: row_stub("AccentRow") })],
+    [floating_stub, stub_components("GeneralPane.tsx", { ChatgptRow: row_stub("ChatgptRow"), SecretRow: row_stub("SecretRow"), BalanceLine: row_stub("BalanceLine"), ReviewGroup: row_stub("ReviewGroup"), AccentRow: row_stub("AccentRow") })],
   );
   container = dom.document.createElement("div");
   dom.document.body.appendChild(container);
@@ -294,7 +298,7 @@ test("the billing group holds both switches and both account rows in order, and 
   assert.ok(order.every((at) => at >= 0), `every part is shown in ${text}`);
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   const stubs = container.matching((element) => element.getAttribute("data-stub") !== null).map((element) => element.getAttribute("data-stub"));
-  assert.deepEqual(stubs, ["ChatgptRow", "SecretRow", "BalanceLine", "AccentRow"]);
+  assert.deepEqual(stubs, ["ChatgptRow", "SecretRow", "BalanceLine", "ReviewGroup", "AccentRow"]);
   const groups = container.matching((element) => element.getAttribute("role") === "radiogroup").map((element) => element.getAttribute("aria-label"));
   assert.deepEqual(groups, ["Language", "GPT models", "Claude models"]);
   const secret = () => container.matching((element) => element.getAttribute("data-stub") === "SecretRow")[0]?.textContent;

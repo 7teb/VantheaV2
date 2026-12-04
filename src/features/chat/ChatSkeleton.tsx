@@ -1,8 +1,9 @@
 import { Skeleton, SkeletonBubble, SkeletonLines } from "../../components/Skeleton.tsx";
+import { dock_offset } from "../shell/dock-offset.ts";
 
 export const ChatSkeleton = () => (
   <div className="chat-slot" aria-busy="true">
-    <div className="chat-column">
+    <div className="chat-column" ref={dock_offset}>
       <SkeletonBubble width="46%" height={44} />
       <div className="chat-skeleton-answer">
         <Skeleton width={128} height={12} radius={5} />

@@ -6,7 +6,7 @@ import { CircleAlertIcon, CircleCheckIcon, CircleIcon, CircleSlashIcon, CircleSp
 import { use_t } from "../../i18n/index.ts";
 import type { Translate } from "../../i18n/translate.ts";
 import { agent_approvals_store, is_waiting } from "../../state/agent-approvals.ts";
-import { open_agent_run } from "../../state/agents.ts";
+import { open_agent_transcript } from "../../state/agent-team.ts";
 import { use_store } from "../../state/use-store.ts";
 import { skip_workflow_agent } from "../../state/workflows.ts";
 import { effort_label } from "../composer/composer-hooks.ts";
@@ -53,7 +53,7 @@ export const WorkflowAgentRow = ({ run_id, agent, now }: WorkflowAgentRowProps) 
   return (
     <li className="workflow-agent" data-status={agent.status} data-waiting={waiting || undefined}>
       <Tooltip label={agent.label} details={agent_details(t, agent)} placement="bottom-start">
-        <button type="button" className="workflow-agent-main" aria-disabled={transcript === null} onClick={() => transcript && open_agent_run(transcript)}>
+        <button type="button" className="workflow-agent-main" aria-disabled={transcript === null} onClick={() => transcript && open_agent_transcript(transcript)}>
           <span className="workflow-agent-icon">
             {waiting ? <span className="wait-dot" aria-hidden="true" /> : <StatusIcon className={agent.status === "running" ? "spin" : undefined} />}
           </span>

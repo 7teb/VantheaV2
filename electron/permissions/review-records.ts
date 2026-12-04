@@ -12,6 +12,7 @@ export type AgentScope = {
   chat_id: string;
   agent_id: string;
   name: string;
+  lead?: { id: string; name: string };
   parent_message_id: string;
   parent_call_id: string;
   live_steps: () => ToolStep[];
@@ -61,6 +62,7 @@ export const mirror_review = (chat_id: string, message_id: string, call_id: stri
 
 export const agent_review = (scope: AgentScope, call: ReviewModelCall, model: ModelEntry): ActorReview => ({
   actor: { id: scope.agent_id, name: scope.name, kind: "agent" },
+  ...(scope.lead ? { lead: scope.lead } : {}),
   model,
   call,
   history: async () => {

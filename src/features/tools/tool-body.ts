@@ -19,7 +19,7 @@ const notice_views = new Set<ToolViewKind>(["command", "background"]);
 
 const collapsed_views = new Set<ToolViewKind>(["todos", "read", "browser", "tool_load"]);
 
-const message_tools = new Set(["message_agent", "message_peer", "message_main_agent"]);
+const message_tools = new Set(["message_agent", "message_peer", "message_main_agent", "message_lead"]);
 
 export const is_agent_message = (step: ToolStep): boolean => message_tools.has(step.name);
 

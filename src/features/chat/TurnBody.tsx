@@ -52,12 +52,14 @@ const QuietAnswer = () => {
   return <p className="quiet-answer">{t("scheduled.no_new_activity")}</p>;
 };
 
+const quiet_text = (block: Block, quiet: boolean) => quiet && block.kind === "text" && is_quiet_answer(block.step.text);
+
 const BlockView = ({ block, quiet, chat_id, message_id, streaming, tail, pending, can_accept, accepted }: BlockViewProps) => {
   switch (block.kind) {
     case "reasoning":
       return <ReasoningRow step={block.step} live={streaming} />;
     case "text":
-      return quiet && is_quiet_answer(block.step.text) ? <QuietAnswer /> : <Markdown text={block.step.text} className="assistant-text" />;
+      return quiet_text(block, quiet) ? <QuietAnswer /> : <Markdown text={block.step.text} className="assistant-text" />;
     case "work":
       return <WorkGroup chat_id={chat_id} steps={block.steps} streaming={streaming} tail={tail} pending={pending} />;
     case "plan":
@@ -89,11 +91,12 @@ type TurnBodyProps = {
   turn_started_at: string;
   retry_from: UserMessage | null;
   scheduled_run: boolean;
+  before_note: boolean;
 };
 
 const holds_marker = (block: Block | undefined): boolean => block?.kind === "text" && quiet_answer_prefix(block.step.text);
 
-export const TurnBody = memo(({ chat_id, facts, folds, folded, final, is_last, busy, last_plan, plan_accepted, file_card, turn_started_at, retry_from, scheduled_run }: TurnBodyProps) => {
+export const TurnBody = memo(({ chat_id, facts, folds, folded, final, is_last, busy, last_plan, plan_accepted, file_card, turn_started_at, retry_from, scheduled_run, before_note }: TurnBodyProps) => {
   const t = use_t();
   const { message } = facts;
   const streaming = message.status === "streaming";
@@ -104,7 +107,7 @@ export const TurnBody = memo(({ chat_id, facts, folds, folded, final, is_last, b
   const fork = async () => settle(await fork_chat(chat_id, message.id));
   const regenerate = async (source: UserMessage) => settle(await edit_message(chat_id, source.id, source.text));
   const quiet = message.quiet === true && message.status === "done";
-  const actions_shown = final && !streaming && !manual_compaction_only(message);
+  const actions_shown = final && !streaming && !before_note && !manual_compaction_only(message);
   const answer = actions_shown && !quiet ? answer_text(message) : "";
   const answer_copy = useRef<CopyHandle>(null);
   const copies_last = actions_shown && is_last && answer !== "";
@@ -136,7 +139,7 @@ export const TurnBody = memo(({ chat_id, facts, folds, folded, final, is_last, b
           />
         );
         return foldable_block(block) ? (
-          <FoldItem key={block.id} folded={folded && folds.has(block.id)}>
+          <FoldItem key={block.id} folded={folded && folds.has(block.id)} text={block.kind === "text" && !quiet_text(block, quiet)}>
             {view}
           </FoldItem>
         ) : (

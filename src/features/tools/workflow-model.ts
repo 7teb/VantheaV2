@@ -104,7 +104,7 @@ export const agent_time = (agent: WorkflowAgentEntry, now: number): string => {
   return ended_agent(agent.status) ? format_duration(ms) : (format_elapsed(ms) ?? "");
 };
 
-const profile_roles: Record<AgentProfile, MessageKey> = { explore: "agent.profile_explore", worker: "agent.profile_worker" };
+const profile_roles: Record<AgentProfile, MessageKey> = { explore: "agent.profile_explore", worker: "agent.profile_worker", lead: "agent.profile_lead" };
 
 export const role_label = (t: Translate, role: string): string => {
   if (role === "explore" || role === "worker") {

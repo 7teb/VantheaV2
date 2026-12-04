@@ -139,7 +139,8 @@ before(async () => {
     settings: () => ({ model: "openai/gpt-6-luna", effort: "high" }),
     model_catalog: async () => ({
       models,
-      side: { title: "s", overseer: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" },
+      side: { title: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" },
+      review: { models: [], effort: "medium", plans: {} },
       side_models: [],
       image_models: [],
     }),

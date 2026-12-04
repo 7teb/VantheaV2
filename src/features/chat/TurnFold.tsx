@@ -36,9 +36,9 @@ export const use_turn_folded = (chat_id: string, leader_id: string, shape: TurnS
   return { folded: foldable && (chosen ?? true), foldable, holding };
 };
 
-type FoldItemProps = { folded: boolean; children: ReactNode };
+type FoldItemProps = { folded: boolean; text?: boolean; children: ReactNode };
 
-export const FoldItem = ({ folded, children }: FoldItemProps) => {
+export const FoldItem = ({ folded, text, children }: FoldItemProps) => {
   const [view, set_view] = useState({ folded, seen: !folded, settled: !folded });
   if (view.folded !== folded) {
     set_view({ folded, seen: view.seen || !folded, settled: false });
@@ -49,7 +49,7 @@ export const FoldItem = ({ folded, children }: FoldItemProps) => {
     }
   };
   return (
-    <div className="turn-fold-item" data-folded={folded} data-settled={view.settled} inert={folded} onTransitionEnd={settle}>
+    <div className="turn-fold-item" data-folded={folded} data-settled={view.settled} data-text={text || undefined} inert={folded} onTransitionEnd={settle}>
       <div className="turn-fold-clip">{view.seen && children}</div>
     </div>
   );

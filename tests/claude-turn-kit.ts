@@ -38,7 +38,8 @@ export const settle = async (rounds = 20) => {
 };
 
 export const until = async (check: () => boolean, label = "condition") => {
-  for (let at = 0; at < 2000 && !check(); at += 1) {
+  const deadline = Date.now() + 10000;
+  while (!check() && Date.now() < deadline) {
     await tick();
   }
   if (!check()) {
@@ -161,8 +162,12 @@ const fake_query = (input: ClaudeQueryInput, fixture: QueryFixture): FakeQuery =
     },
   };
 
+  const prompt = input.prompt;
+  if (typeof prompt === "string") {
+    throw new Error("the fake Claude Code takes only streamed input");
+  }
   void (async () => {
-    for await (const message of input.prompt) {
+    for await (const message of prompt) {
       query.pushed.push(message);
       for (const wake of push_waiters.splice(0)) {
         wake();

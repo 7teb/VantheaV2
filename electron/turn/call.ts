@@ -58,8 +58,8 @@ export const parse_args = (raw: string): Record<string, unknown> | null => {
 const invalid_args_text = (name: string) =>
   `The arguments for ${name} were not a valid JSON object, most often because the response hit the output length limit and was cut off. The tool did not run. Call it again with complete arguments, and split very large content across several smaller calls.`;
 
-const removed_tool_text = (name: string) =>
-  `${name} was removed from your tools by the main agent, so the call did not run. Continue without it; if the task cannot be done without it, report that as a blocker.`;
+const removed_tool_text = (name: string, removed_by: string) =>
+  `${name} was removed from your tools by ${removed_by}, so the call did not run. Continue without it; if the task cannot be done without it, report that as a blocker.`;
 
 const throttled_progress = (emit: Emitter, call_id: string): ((progress: ToolProgress) => void) => {
   let last = 0;
@@ -124,6 +124,7 @@ const build_context = (session: TurnSession, call_id: string, profile: ToolProfi
   side_model: session.side_model,
   review: {
     actor: session.review.actor,
+    ...(session.review.lead ? { lead: session.review.lead } : {}),
     model: session.review.model,
     call: session.review.call,
     history: session.review.history,
@@ -148,7 +149,8 @@ const execute_tool = async (
   context: () => ContextReading,
 ): Promise<ToolOutcome> => {
   if (!tool) {
-    const message = session.without_tools?.includes(name) ? removed_tool_text(name) : (unoffered_text.get(name) ?? `Unknown tool: ${name}`);
+    const removed = session.without_tools;
+    const message = removed?.names.includes(name) ? removed_tool_text(name, removed.removed_by) : (unoffered_text.get(name) ?? `Unknown tool: ${name}`);
     return { aborted: false, status: "failed", result_text: cap_text(message, result_cap_tokens), view: null, error: message, images: [] };
   }
   if (!args) {

@@ -151,6 +151,10 @@ const workflow_name = (step: ToolStep): string => {
   return text_arg(step, "name") || (script_name.exec(text_arg(step, "script"))?.[2] ?? "") || base_name(text_arg(step, "script_path")) || text_arg(step, "run_id") || text_arg(step, "resume_from");
 };
 
+const deploy_label = (agent_key: MessageKey, lead_key: MessageKey): Label => (t, step) => t(text_arg(step, "profile") === "lead" ? lead_key : agent_key, { x: agent_name(step) });
+
+const parent_message = entry("agent_message", "messages", fixed("tool_label.message_main"), fixed("tool_label.messaged_main"));
+
 const workflow_label = (named_key: MessageKey, plain: MessageKey): Label => (t, step) => {
   const name = workflow_name(step);
   return name ? t(named_key, { x: name }) : t(plain);
@@ -185,14 +189,15 @@ const named: Record<string, ToolMeta> = {
   analyze_image: entry("image", "other", fixed("tool_label.analyze_image"), fixed("tool_label.analyzed_image")),
   view_image: entry("image", "reads", with_x("tool_label.viewing_image", file_name), with_x("tool_label.viewed_image", viewed_image)),
   [visual_tool_name]: entry("visual", "visuals", titled("tool_label.visualizing", "tool_label.visualizing_named"), titled("tool_label.visualized", "tool_label.visualized_named")),
-  deploy_agent: entry("agent", "agents", with_x("tool_label.deploying_agent", agent_name), with_x("tool_label.deployed_agent", agent_name)),
+  deploy_agent: entry("agent", "agents", deploy_label("tool_label.deploying_agent", "tool_label.deploying_lead"), deploy_label("tool_label.deployed_agent", "tool_label.deployed_lead")),
   continue_agent: entry("agent", "agent_runs", with_x("tool_label.continuing_agent", agent_name), with_x("tool_label.continued_agent", agent_name)),
   get_agent_status: entry("agent", "agent_checks", with_x("tool_label.agent_status", agent_name), with_x("tool_label.checked_agent", agent_name)),
   cancel_agent: entry("agent", "agent_stops", with_x("tool_label.cancel_agent", agent_name), with_x("tool_label.stopped_agent", agent_name)),
   run_workflow: entry("workflow", "workflows", workflow_label("workflow.label_starting", "workflow.label_starting_plain"), workflow_label("workflow.label_completed", "workflow.label_completed_plain")),
   stop_workflow: entry("workflow", "workflow_stops", workflow_label("workflow.label_stopping", "workflow.label_stopping_plain"), workflow_label("workflow.label_stopped", "workflow.label_stopped_plain")),
   message_agent: entry("agent_message", "messages", fixed("tool_label.message_agent"), fixed("tool_label.messaged_agent"), fixed("tool_label.message_agent_attempt")),
-  message_main_agent: entry("agent_message", "messages", fixed("tool_label.message_main"), fixed("tool_label.messaged_main")),
+  message_main_agent: parent_message,
+  message_lead: parent_message,
   message_peer: entry("agent_message", "messages", fixed("tool_label.message_peer"), fixed("tool_label.messaged_peer")),
   list_agents: entry("agent", "other", fixed("tool_label.list_agents"), fixed("tool_label.listed_agents")),
   remember: entry("memory", "memory", fixed("tool_label.remember"), fixed("tool_label.remembered"), fixed("tool_label.remember_attempt")),

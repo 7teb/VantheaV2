@@ -14,15 +14,17 @@
   ],
   "side": {
     "title": "google/gemini-3.1-flash-lite",
-    "overseer": "openai/gpt-6-luna",
     "vision": "google/gemini-3.1-flash-lite",
     "reasoning_status": "google/gemini-3.5-flash-lite",
     "transcription": "elevenlabs/scribe-v2",
     "git_text": "google/gemini-3.5-flash-lite"
   },
+  "review": {
+    "models": ["openai/gpt-6-luna", "openai/gpt-6.1-terra", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5"],
+    "effort": "medium"
+  },
   "plan_side": {
     "title": { "model": "openai/gpt-6-luna", "effort": "low" },
-    "overseer": { "model": "openai/gpt-6.1-terra", "effort": "medium" },
     "vision": { "model": "openai/gpt-6-luna", "effort": "low" },
     "git_text": { "model": "openai/gpt-6-luna", "effort": "low" }
   },

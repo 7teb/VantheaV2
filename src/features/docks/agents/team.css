@@ -1,0 +1,47 @@
+.team-crew {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.team-crew-member {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.team-crew-member:is([data-status="completed"], [data-status="cancelled"]) {
+  opacity: 0.4;
+}
+
+.team-crew-member:is([data-status="failed"], [data-status="interrupted"])::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--text-danger);
+  box-shadow: 0 0 0 1px var(--surface-dock);
+}
+
+.team-crew-more {
+  padding-left: 2px;
+  color: var(--text-detail);
+  font-size: var(--font-size-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.team-run {
+  gap: 10px;
+}
+
+.team-lead {
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--divider);
+}

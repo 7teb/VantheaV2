@@ -1,6 +1,7 @@
 import { remote_client } from "../../api/bridge.ts";
 import { FolderIcon, GlobeIcon, ImageIcon, LayersIcon, SquareTerminalIcon, type IconComponent } from "../../components/icons.tsx";
 import type { MessageKey } from "../../i18n/translate.ts";
+import { close_team } from "../../state/agent-team.ts";
 import { close_agent_run } from "../../state/agents.ts";
 import { toggle_dock, ui_store, type DockKind } from "../../state/ui.ts";
 import type { ShortcutId } from "./shortcuts.ts";
@@ -20,6 +21,7 @@ export const titlebar_docks: DockKind[] = remote_client ? ["terminal", "files"] 
 export const toggle_background_dock = () => {
   if (ui_store.get().dock.kind !== "background") {
     close_agent_run();
+    close_team();
   }
   toggle_dock("background");
 };

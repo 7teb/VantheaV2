@@ -2,6 +2,7 @@ import { useState } from "react";
 import { use_t } from "../../i18n/index.ts";
 import { agent_approvals_store } from "../../state/agent-approvals.ts";
 import { use_store } from "../../state/use-store.ts";
+import { name_path } from "../docks/agents/team-meta.ts";
 import { ApprovalCard } from "../tools/ApprovalCard.tsx";
 
 export const AgentApprovals = ({ chat_id }: { chat_id: string }) => {
@@ -19,7 +20,7 @@ export const AgentApprovals = ({ chat_id }: { chat_id: string }) => {
   const run = { agent_id: shown.agent_id, run_id: shown.run_id };
   return (
     <div className="composer-dock-card raised-surface enter-fade-up">
-      <ApprovalCard key={shown_key} chat_id={chat_id} request={shown.request} run={run} actor={shown.name || t("agent.transcript")} />
+      <ApprovalCard key={shown_key} chat_id={chat_id} request={shown.request} run={run} actor={name_path(shown.lead_name, shown.name) || t("agent.transcript")} />
     </div>
   );
 };

@@ -11,6 +11,7 @@ export const agent: Record<keyof typeof en, string> = {
   "agent.transcript_failed": "Transcript konnte nicht geladen werden",
   "agent.profile_explore": "Explore",
   "agent.profile_worker": "Worker",
+  "agent.profile_lead": "Lead",
   "agent.without_tools": "ohne {x}",
   "agent.status_running": "Läuft",
   "agent.status_completed": "Abgeschlossen",

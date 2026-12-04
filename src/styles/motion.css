@@ -108,6 +108,18 @@
     animation: pulse 1.6s var(--ease-in-out) infinite;
   }
 
+  [data-offscreen],
+  [data-offscreen]::before,
+  [data-offscreen]::after,
+  [data-offscreen] *,
+  [data-offscreen] *::before,
+  [data-offscreen] *::after,
+  :is(.collapsible-body[data-open="false"], .turn-fold-item[data-folded="true"]) :not(.label-morph-item),
+  :is(.collapsible-body[data-open="false"], .turn-fold-item[data-folded="true"]) :not(.label-morph-item)::before,
+  :is(.collapsible-body[data-open="false"], .turn-fold-item[data-folded="true"]) :not(.label-morph-item)::after {
+    animation-play-state: paused !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

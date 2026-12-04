@@ -315,9 +315,15 @@ export type Vx = { invoke: (name: string, ...args: unknown[]) => Promise<unknown
 
 export const quiet_vx: Vx = { invoke: async () => undefined, on: () => () => {}, send: () => {} };
 
-const global_names = ["window", "document", "localStorage", "navigator", "ResizeObserver", "MutationObserver"];
+const global_names = ["window", "document", "localStorage", "navigator", "ResizeObserver", "MutationObserver", "IntersectionObserver"];
 
 class FakeResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+class FakeIntersectionObserver {
   observe() {}
   unobserve() {}
   disconnect() {}
@@ -339,6 +345,7 @@ export const install_dom = (vx: Vx) => {
   Object.defineProperty(globalThis, "window", { configurable: true, value: window });
   Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, value: FakeResizeObserver });
   Object.defineProperty(globalThis, "MutationObserver", { configurable: true, value: FakeMutationObserver });
+  Object.defineProperty(globalThis, "IntersectionObserver", { configurable: true, value: FakeIntersectionObserver });
   const restore = () => {
     for (const name of global_names) {
       const descriptor = saved.get(name);

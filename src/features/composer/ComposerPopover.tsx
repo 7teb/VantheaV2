@@ -33,6 +33,7 @@ export const ComposerPopover = ({ open, label, focus, keep, on_close, on_key_dow
     if (!open || !node || !slot || !composer) {
       return;
     }
+    slot.setAttribute("data-popover", "open");
     const measure = () => fit_popover(node, slot, composer);
     measure();
     const observer = new ResizeObserver(measure);
@@ -43,6 +44,7 @@ export const ComposerPopover = ({ open, label, focus, keep, on_close, on_key_dow
       observer.disconnect();
       window.removeEventListener("resize", measure);
       if (!other_open(slot, node)) {
+        slot.removeAttribute("data-popover");
         slot.style.removeProperty("--composer-popover-lift");
         slot.style.removeProperty("--composer-card-cap");
       }

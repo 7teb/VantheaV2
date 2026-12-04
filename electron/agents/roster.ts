@@ -8,6 +8,7 @@ import { view_paths } from "./peer-steps.ts";
 import { questions_asked_by, questions_asked_to, type OpenQuestion } from "./questions.ts";
 import { current_run, type AgentRecord, type RunRecord } from "./records.ts";
 import { chat_agents } from "./store.ts";
+import { lead_entry, line_mark, overlap_route, roster_head, roster_view } from "./team-roster.ts";
 
 export type RosterEntry = {
   agent: AgentRecord;
@@ -52,52 +53,55 @@ export const roster_entries = (chat_id: string): RosterEntry[] =>
 export const question_line = (question: OpenQuestion): string =>
   `to ${agent_label(question.to_name, question.to_id)} about ${question.about} since ${clock(question.at)} (${question.message_id})`;
 
-const held_line = (entry: HeldEntry): string =>
-  entry.from === "main"
-    ? "an instruction from the main agent that it had not read when the app closed"
-    : `${entry.type} ${entry.message_id} from ${agent_label(entry.sender_name, entry.sender_id)} about ${entry.about}`;
+type Line = { label: string; part: string; member: boolean };
 
-const held_text = (agent: AgentRecord): string =>
-  agent.held.length ? `kept for its next run: ${agent.held.map(held_line).join("; ")} (continue_agent delivers them)` : "";
+const held_line = (entry: HeldEntry, member: boolean): string => {
+  if (entry.from === "main") {
+    return member ? "an instruction from its lead that it had not read when the app closed" : "an instruction from the main agent that it had not read when the app closed";
+  }
+  return `${entry.type} ${entry.message_id} from ${agent_label(entry.sender_name, entry.sender_id)} about ${entry.about}`;
+};
+
+const held_text = (agent: AgentRecord, member = false): string =>
+  agent.held.length ? `kept for its next run: ${agent.held.map((entry) => held_line(entry, member)).join("; ")} (continue_agent delivers them)` : "";
 
 const task_of = (entry: RosterEntry) => entry.agent.description || entry.run?.prompt.split("\n")[0]?.trim() || "no task text";
 
-const running_line = (entry: RosterEntry, self: AgentRecord | null, now: number): string => {
+const line_of = (all: RosterEntry[], self_id: string | null, entry: RosterEntry): Line => ({ ...line_mark(all, self_id, entry), member: lead_entry(all, entry.agent) !== null });
+
+const running_line = (entry: RosterEntry, self: AgentRecord | null, now: number, line: Line): string => {
   const { agent } = entry;
   const started = Date.parse(entry.run?.started_at ?? "") || now;
   const own = self?.agent_id === agent.agent_id;
   const parts = [
-    `${label_of(agent)}${own ? " (you)" : ""}`,
+    `${line.label}${own ? " (you)" : ""}`,
     `topic ${agent.topic || "none"}${self && !own && same_topic(self, agent) ? " (same topic as you)" : ""}`,
+    ...(line.part ? [line.part] : []),
     agent.scope.length ? `scope ${agent.scope.join(", ")}` : "no scope",
     `${profile_text(agent)}, model ${agent.model}`,
     `running since ${clock(started)} (${minutes_since(started, now)} min)`,
   ];
   const written = entry.written.length ? ` Wrote: ${entry.written.join(", ")}.` : "";
   const questions = entry.questions.length ? ` Open questions: ${entry.questions.map(question_line).join("; ")}.` : "";
-  const held = held_text(agent);
+  const held = held_text(agent, line.member);
   return `${parts.join(", ")}. Task: ${task_of(entry)}.${written}${questions}${held ? ` Messages ${held}.` : ""}`;
 };
 
-const ended_line = (entry: RosterEntry, now: number | null = null): string => {
+const ended_line = (entry: RosterEntry, line: Line, now: number | null = null): string => {
   const ended = Date.parse(entry.run?.ended_at ?? "");
   const status = entry.run?.status ?? "not started";
-  const held = held_text(entry.agent);
-  const limited = entry.agent.without_tools.length ? `, ${profile_text(entry.agent)}` : "";
+  const held = held_text(entry.agent, line.member);
+  const limited = entry.agent.without_tools.length || entry.agent.profile === "lead" ? `, ${profile_text(entry.agent)}` : "";
   const age = now === null ? "" : ` (${minutes_since(ended, now)} min ago)`;
-  return `${label_of(entry.agent)}, topic ${entry.agent.topic || "none"}${limited}, ${status}${Number.isFinite(ended) ? ` at ${clock(ended)}${age}` : ""}${held ? `, ${held}` : ""}`;
+  const part = line.part ? `, ${line.part}` : "";
+  return `${line.label}, topic ${entry.agent.topic || "none"}${limited}${part}, ${status}${Number.isFinite(ended) ? ` at ${clock(ended)}${age}` : ""}${held ? `, ${held}` : ""}`;
 };
 
-const entry_line = (entry: RosterEntry, self: AgentRecord | null, now: number) => (entry.running ? running_line(entry, self, now) : ended_line(entry, now));
-
-export const roster_text = (entries: RosterEntry[], self_id: string | null, now = Date.now()): string => {
-  const self = entries.find((entry) => entry.agent.agent_id === self_id)?.agent ?? null;
-  const head =
-    self_id === null
-      ? `Agents in this chat at ${clock(now)}. You are the main agent; these are your sub-agents.`
-      : `Agents in this chat at ${clock(now)}. The main agent leads the work; reach it with message_main_agent.`;
-  const lines = entries.map((entry) => `- ${entry_line(entry, self, now)}`);
-  return [head, ...(lines.length ? lines : ["- no sub-agents yet"])].join("\n");
+export const roster_text = (all: RosterEntry[], self_id: string | null, now = Date.now()): string => {
+  const self = all.find((entry) => entry.agent.agent_id === self_id)?.agent ?? null;
+  const entry_line = (entry: RosterEntry) => (entry.running ? running_line(entry, self, now, line_of(all, self_id, entry)) : ended_line(entry, line_of(all, self_id, entry), now));
+  const lines = roster_view(all, self_id).map((entry) => `- ${entry_line(entry)}`);
+  return [roster_head(all, self_id, clock(now)), ...(lines.length ? lines : ["- no sub-agents yet"])].join("\n");
 };
 
 export const roster_facts = (chat_id: string, self_id: string | null): string => {
@@ -112,14 +116,15 @@ export const roster_facts = (chat_id: string, self_id: string | null): string =>
 
 const seen_value = (entry: RosterEntry) => `${entry.run?.run_id ?? ""}:${entry.run?.status ?? "none"}`;
 
-const change_line = (entry: RosterEntry, before: string | undefined, self: AgentRecord | null, now: number): string => {
+const change_line = (entry: RosterEntry, before: string | undefined, self: AgentRecord | null, now: number, line: Line): string => {
   if (entry.running) {
-    return `${before === undefined ? "New" : "Running again"}: ${running_line(entry, self, now)}`;
+    return `${before === undefined ? "New" : "Running again"}: ${running_line(entry, self, now, line)}`;
   }
-  return `${before === undefined ? "New and already ended" : "Ended"}: ${ended_line(entry)}. get_agent_status with agent_id ${entry.agent.agent_id} gives its report.`;
+  return `${before === undefined ? "New and already ended" : "Ended"}: ${ended_line(entry, line)}. get_agent_status with agent_id ${entry.agent.agent_id} gives its report.`;
 };
 
-export const roster_delta = (live: LiveRun, entries: RosterEntry[], now = Date.now()): string | null => {
+export const roster_delta = (live: LiveRun, all: RosterEntry[], now = Date.now()): string | null => {
+  const entries = roster_view(all, live.agent_id);
   const self = entries.find((entry) => entry.agent.agent_id === live.agent_id)?.agent ?? null;
   const first = live.roster_seen.size === 0;
   const lines: string[] = [];
@@ -129,11 +134,11 @@ export const roster_delta = (live: LiveRun, entries: RosterEntry[], now = Date.n
     const before = live.roster_seen.get(id);
     live.roster_seen.set(id, value);
     if (!first && before !== value && id !== live.agent_id) {
-      lines.push(`- ${change_line(entry, before, self, now)}`);
+      lines.push(`- ${change_line(entry, before, self, now, line_of(all, live.agent_id, entry))}`);
     }
   }
   if (first) {
-    return roster_text(entries, live.agent_id, now);
+    return roster_text(all, live.agent_id, now);
   }
   return lines.length ? [`Agents of this chat that started or ended since your last round (${clock(now)}):`, ...lines].join("\n") : null;
 };
@@ -159,41 +164,58 @@ const narrower_scope = (a: string, b: string): string | null => {
 
 const paths_of = (entry: RosterEntry): Paths => ({ scope: entry.agent.scope, written: entry.written, read: entry.read });
 
-const relations = (own: Paths, peer: Paths, name: string): Map<string, string> => {
-  const found = new Map<string, string>();
-  const add = (path: string, text: string) => {
+type Voice = { own: string | null; peer: string };
+
+const relation_text = {
+  shared_scope: (path: string, voice: Voice) => (voice.own ? `both have ${path} in their scope` : `both of you have ${path} in your scope`),
+  wrote_in_peer_scope: (path: string, voice: Voice) => `${voice.own ?? "you"} wrote ${path}, which is in the scope of ${voice.peer}`,
+  both_wrote: (path: string, voice: Voice) => `${voice.own ?? "you"} and ${voice.peer} both wrote ${path}`,
+  wrote_peer_read: (path: string, voice: Voice) => `${voice.own ?? "you"} wrote ${path}, which ${voice.peer} read`,
+  peer_wrote_in_scope: (path: string, voice: Voice) => `${voice.peer} wrote ${path}, which is in ${voice.own ? `the scope of ${voice.own}` : "your scope"}`,
+  peer_wrote_read: (path: string, voice: Voice) => `${voice.peer} wrote ${path}, which ${voice.own ?? "you"} read`,
+};
+
+type Relation = { kind: keyof typeof relation_text; path: string };
+
+const relations = (own: Paths, peer: Paths): Map<string, Relation> => {
+  const found = new Map<string, Relation>();
+  const add = (path: string, kind: Relation["kind"]) => {
     if (!found.has(path_key(path))) {
-      found.set(path_key(path), text);
+      found.set(path_key(path), { kind, path });
     }
   };
   for (const mine of own.scope) {
     for (const theirs of peer.scope) {
       const narrower = narrower_scope(mine, theirs);
       if (narrower) {
-        add(narrower, `both of you have ${narrower} in your scope`);
+        add(narrower, "shared_scope");
       }
     }
   }
   for (const file of own.written) {
     if (peer.scope.some((scope) => inside(file, scope))) {
-      add(file, `you wrote ${file}, which is in the scope of ${name}`);
+      add(file, "wrote_in_peer_scope");
     } else if (peer.written.some((entry) => same_path(entry, file))) {
-      add(file, `you and ${name} both wrote ${file}`);
+      add(file, "both_wrote");
     } else if (peer.read.some((entry) => same_path(entry, file))) {
-      add(file, `you wrote ${file}, which ${name} read`);
+      add(file, "wrote_peer_read");
     }
   }
   for (const file of peer.written) {
     if (own.scope.some((scope) => inside(file, scope))) {
-      add(file, `${name} wrote ${file}, which is in your scope`);
+      add(file, "peer_wrote_in_scope");
     } else if (own.read.some((entry) => same_path(entry, file))) {
-      add(file, `${name} wrote ${file}, which you read`);
+      add(file, "peer_wrote_read");
     }
   }
   return found;
 };
 
-export const overlaps = (live: LiveRun, entries: RosterEntry[]): string[] => {
+const relation_list = (fresh: Relation[], voice: Voice) => fresh.map((relation) => relation_text[relation.kind](relation.path, voice)).join("; ");
+
+export type OverlapNote = { text: string; digest: string | null };
+
+export const overlap_notes = (live: LiveRun, entries: RosterEntry[]): OverlapNote[] => {
   const own = entries.find((entry) => entry.agent.agent_id === live.agent_id);
   if (!own) {
     return [];
@@ -203,14 +225,18 @@ export const overlaps = (live: LiveRun, entries: RosterEntry[]): string[] => {
       return [];
     }
     const name = label_of(peer.agent);
-    const fresh = [...relations(paths_of(own), paths_of(peer), name)].filter(([path]) => !live.overlaps_seen.has(`${peer.agent.agent_id}|${path}`));
+    const fresh = [...relations(paths_of(own), paths_of(peer))].filter(([path]) => !live.overlaps_seen.has(`${peer.agent.agent_id}|${path}`));
     if (!fresh.length) {
       return [];
     }
     for (const [path] of fresh) {
       live.overlaps_seen.add(`${peer.agent.agent_id}|${path}`);
     }
+    const found = fresh.map(([, relation]) => relation);
     const topic = `topic ${peer.agent.topic || "none"}${same_topic(own.agent, peer.agent) ? ", same topic as you" : ""}`;
-    return [`Overlap with ${name} (${topic}): ${fresh.map(([, text]) => text).join("; ")}. Agree with ${name} on who changes what, with message_peer.`];
+    const route = overlap_route(entries, own, peer, relation_list(found, { own: label_of(own.agent), peer: name }));
+    return [{ text: `Overlap with ${name} (${topic}): ${relation_list(found, { own: null, peer: name })}. ${route.tail}`, digest: route.digest }];
   });
 };
+
+export const overlaps = (live: LiveRun, entries: RosterEntry[]): string[] => overlap_notes(live, entries).map((note) => note.text);

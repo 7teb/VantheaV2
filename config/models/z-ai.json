@@ -1,9 +1,21 @@
 [
   {
+    "id": "z-ai/glm-5.4",
+    "label": "GLM 5.4",
+    "provider": "Z.ai",
+    "provider_order": ["modal", "z-ai/fp8"],
+    "efforts": ["low", "high", "max"],
+    "default_effort": "high",
+    "vision": true,
+    "context_length": 1048576,
+    "max_output": 131072,
+    "note": "Z.ai's first flagship with native vision. Runs on Modal with Z.ai's own endpoint (fp8) as fallback. 1.40 USD per million input tokens and 4.40 USD per million output tokens."
+  },
+  {
     "id": "z-ai/glm-5.3",
     "label": "GLM 5.3",
     "provider": "Z.ai",
-    "provider_order": ["gmicloud/fp8", "baidu/fp8"],
+    "provider_order": ["modal", "z-ai/fp8"],
     "tiers": { "fast": { "id": "z-ai/glm-5.3:nitro", "provider_order": ["baseten/fast", "gmicloud/fp8", "baidu/fp8"] } },
     "efforts": ["low", "high", "max"],
     "default_effort": "high",

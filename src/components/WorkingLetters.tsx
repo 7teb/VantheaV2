@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useRef } from "react";
 import { wave_frames, wave_timing } from "./letter-wave.ts";
+import { hold_if_offscreen, use_offscreen_pause } from "./offscreen.ts";
 import { reduced_motion } from "./reduced-motion.ts";
 import "./WorkingLetters.css";
 
@@ -8,6 +9,7 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const LetterWave = ({ text }: { text: string }) => {
   const root = useRef<HTMLSpanElement>(null);
   const letters = Array.from(graphemes.segment(text), ({ segment }) => segment);
+  use_offscreen_pause(root);
 
   useLayoutEffect(() => {
     const node = root.current;
@@ -16,6 +18,7 @@ const LetterWave = ({ text }: { text: string }) => {
     }
     const spans = [...node.children];
     const running = spans.map((span, index) => span.animate(wave_frames(), wave_timing(spans.length, index)));
+    hold_if_offscreen(node);
     return () => running.forEach((animation) => animation.cancel());
   }, [text]);
 

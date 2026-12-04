@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import { bridge_frames, bridge_ms, dot_motions, emerge_frames, emerge_ms, first_motion, next_motion } from "./dot-sequence.ts";
+import { hold_if_offscreen, use_offscreen_pause } from "./offscreen.ts";
 import { reduced_motion } from "./reduced-motion.ts";
 import "./DotSpinner.css";
 
 export const DotSpinner = () => {
   const root = useRef<HTMLSpanElement>(null);
+  use_offscreen_pause(root);
 
   useLayoutEffect(() => {
     const node = root.current;
@@ -19,6 +21,7 @@ export const DotSpinner = () => {
       const previous = running;
       running = dots.map((dot, index) => dot.animate(frames(index), { ...options, fill: "forwards" }));
       previous.forEach((animation) => animation.cancel());
+      hold_if_offscreen(node);
       const first = running[0];
       if (then && first) {
         first.onfinish = () => {

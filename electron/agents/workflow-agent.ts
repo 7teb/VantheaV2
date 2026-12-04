@@ -2,6 +2,7 @@ import type { AgentRunStatus } from "../../shared/ipc/work.ts";
 import type { PromptSection } from "../prompts/sections.ts";
 import { define_tool, type JsonSchema, type Tool } from "../tools/types.ts";
 import type { TurnNote } from "../turn/session.ts";
+import type { RoleSpec } from "../workflows/meta.ts";
 import { validate_result } from "../workflows/schema.ts";
 import type { AgentRecord } from "./records.ts";
 
@@ -24,7 +25,7 @@ export const result_tool_name = "structured_result";
 
 const removed_tools = new Set(["message_main_agent", "message_peer"]);
 
-const profile_texts: Record<AgentRecord["profile"], string> = {
+const profile_texts: Record<RoleSpec["profile"], string> = {
   explore: "Your profile is explore: you are read-only, and your file tools reach only your project folder.",
   worker: "Your profile is worker: you may read, edit files and run commands, under the same permission checks as the main agent. Destructive or system-changing actions outside the project that your task does not name explicitly: do not run them, report them as blockers in your result.",
 };
@@ -75,7 +76,7 @@ export const workflow_role_section = (agent: AgentRecord, link: WorkflowAgentLin
   body: [
     `You are the sub-agent "${agent.name}" (id ${agent.agent_id}), started by the workflow script "${link.workflow_name}" (run ${link.run_id}, call ${link.index + 1}) of the main VantheaX agent. A script runs many agents like you and combines their results in code. There is no interactive user in this conversation, and this block overrides any guidance above that conflicts with it.`,
     "Do only the task in the latest message. Do not ask questions or wait for input: find missing details with your tools, and if you are genuinely blocked, put the exact blocker into your result. Do not broaden or replace the task. If the evidence shows the named target is wrong, change nothing there and report the evidence and the right place instead.",
-    profile_texts[agent.profile],
+    profile_texts[agent.profile === "explore" ? "explore" : "worker"],
     ...(link.instructions ? [`Your role is ${link.role_name}. Its instructions:\n${link.instructions}`] : []),
     ...worktree_text(link),
     "Your final message is the return value of agent() in the script, not a message to a person. Code reads it. Return raw data: no greeting, no recap of the task, no closing remark, no offer of further help. Keep what you observed apart from what you inferred, and mark inferences as such. If you found nothing, say so plainly and say what you covered.",

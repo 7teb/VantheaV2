@@ -25,11 +25,17 @@ export const use_fitted_phrases = (ref: RefObject<HTMLElement | null>, phrases: 
       set_fitted(null);
       return;
     }
+    const style = window.getComputedStyle(element);
+    const font = ["font-style", "font-weight", "font-size", "font-family"].map((name) => style.getPropertyValue(name)).join(" ");
+    let fitted_width = -1;
     const fit = () => {
-      const style = window.getComputedStyle(element);
-      const font = ["font-style", "font-weight", "font-size", "font-family"].map((name) => style.getPropertyValue(name)).join(" ");
+      const width = group.clientWidth;
+      if (width === fitted_width) {
+        return;
+      }
+      fitted_width = width;
       const beside = head.offsetWidth - element.offsetWidth;
-      set_fitted(fit_phrases(phrases, more, group.clientWidth - beside - 1, (text) => text_width(font, text)));
+      set_fitted(fit_phrases(phrases, more, width - beside - 1, (text) => text_width(font, text)));
     };
     fit();
     const observer = new ResizeObserver(fit);

@@ -9,6 +9,7 @@ export const agent = {
   "agent.transcript_failed": "Transcript could not be loaded",
   "agent.profile_explore": "Explore",
   "agent.profile_worker": "Worker",
+  "agent.profile_lead": "Lead",
   "agent.without_tools": "without {x}",
   "agent.status_running": "Running",
   "agent.status_completed": "Completed",

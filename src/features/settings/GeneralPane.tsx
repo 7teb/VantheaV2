@@ -10,6 +10,7 @@ import { AccentRow } from "./AccentRow.tsx";
 import { BalanceLine } from "./BalanceLine.tsx";
 import { ChatgptRow } from "./panes/ChatgptRow.tsx";
 import { ClaudeRow } from "./panes/ClaudeRow.tsx";
+import { ReviewGroup } from "./panes/ReviewGroup.tsx";
 import { SecretRow } from "./panes/SecretRow.tsx";
 import { SettingsGroup, SettingsRow } from "./SettingsLayout.tsx";
 import "./GeneralPane.css";
@@ -99,6 +100,7 @@ export const GeneralPane = () => {
           <BalanceLine has_key={has_key} revision={revision} />
         </SettingsRow>
       </SettingsGroup>
+      <ReviewGroup />
       <SettingsGroup label={t("settings.appearance")}>
         <AccentRow />
       </SettingsGroup>

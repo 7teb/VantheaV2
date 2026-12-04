@@ -38,6 +38,8 @@ export const settings_sections: SettingsSection[] = [
       "billing.claude_mode",
       "billing.claude_login",
       "billing.mode_claude_plan",
+      "billing.review_title",
+      "billing.review_model",
       "settings.api_key",
       "settings.api_key_sub",
       "settings.balance",

@@ -9,17 +9,20 @@ import { build_system_prompt } from "../prompts/index.ts";
 import { error_text } from "../storage/coerce.ts";
 import { push_notes, run_turn_loop } from "../turn/loop.ts";
 import { close_journal } from "./journal.ts";
-import { agent_approval_key, final_report, forget_live, type LiveRun } from "./live.ts";
+import { lead_role_section } from "./lead-prompt.ts";
+import { agent_approval_key, final_report, forget_live, reachable_live, type LiveRun } from "./live.ts";
 import { on_peer_ended, return_undelivered } from "./peers.ts";
 import { agent_role_section, kept_instruction_note, peer_note } from "./prompt.ts";
 import { questions_asked_by } from "./questions.ts";
 import type { AgentRecord, RunRecord } from "./records.ts";
 import { write_report_file } from "./report-file.ts";
-import { deliver_report, wake_idle } from "./reports.ts";
+import { deliver_report, drop_agent_notes, has_team_notes, queue_digest, wake_idle } from "./reports.ts";
 import { label_of, profile_text, question_line } from "./roster.ts";
 import type { AgentDeps, RunContext } from "./runner.ts";
 import { agent_session, allowed_tools } from "./session.ts";
 import { end_run, run_file, save_context, set_agent_claude_session, take_held } from "./store.ts";
+import { lead_of, running_members } from "./team.ts";
+import { team_block } from "./team-report.ts";
 import { workflow_agent_tools, workflow_role_section, type WorkflowAgentLink } from "./workflow-agent.ts";
 
 const final_status = (live: LiveRun): Exclude<AgentRunStatus, "running"> => {
@@ -60,6 +63,8 @@ export const with_open_questions = (agent: Pick<AgentRecord, "agent_id" | "name"
   return open.length ? [report, `Open questions of ${label_of(agent)}:`, ...open].filter(Boolean).join("\n\n") : report;
 };
 
+export const lead_report = (agent: AgentRecord, report: string): string => [report, team_block(agent)].filter(Boolean).join("\n\n");
+
 const stop_reason_of = (live: LiveRun): string => {
   const error = live.transcript.error;
   if (error) {
@@ -96,11 +101,26 @@ const settle_link = (link: WorkflowAgentLink, status: Exclude<AgentRunStatus, "r
   }
 };
 
+const wake_parents = (agent: AgentRecord, lead: AgentRecord | null) => {
+  wake_idle(agent.chat_id);
+  if (lead) {
+    wake_idle(lead.agent_id);
+  }
+};
+
+const settle_team = (agent: AgentRecord, status: AgentRunStatus) => {
+  if (status === "completed" && !running_members(agent).length && !has_team_notes(agent.agent_id)) {
+    drop_agent_notes(agent.agent_id);
+  }
+};
+
 const finish = async (agent: AgentRecord, run: RunRecord, live: LiveRun, api_messages: ApiMessage[], link: WorkflowAgentLink | undefined) => {
   let status: Exclude<AgentRunStatus, "running"> = "failed";
+  const lead = lead_of(agent);
   try {
     status = final_status(live);
-    const report = with_open_questions(agent, ended_report(live, status));
+    const answer = with_open_questions(agent, ended_report(live, status));
+    const report = agent.profile === "lead" ? lead_report(agent, answer) : answer;
     let report_path: string | null = null;
     let report_error = "";
     if (!live.removed) {
@@ -124,12 +144,15 @@ const finish = async (agent: AgentRecord, run: RunRecord, live: LiveRun, api_mes
       on_peer_ended(agent);
       status = ended.status === "running" ? status : ended.status;
     }
+    if (agent.profile === "lead") {
+      settle_team(agent, status);
+    }
     if (link) {
       wake_idle(agent.chat_id);
       return;
     }
     if (!ended || live.stop_reason === "cancelled" || live.stop_reason === "app_closed") {
-      wake_idle(agent.chat_id);
+      wake_parents(agent, lead);
       return;
     }
     deliver_report({
@@ -145,7 +168,14 @@ const finish = async (agent: AgentRecord, run: RunRecord, live: LiveRun, api_mes
       report_path,
       report_error,
       stop_reason: stop_reason_of(live),
+      ...(lead ? { lead_id: lead.agent_id } : {}),
     });
+    if (lead && !reachable_live(lead)) {
+      queue_digest(
+        agent.chat_id,
+        `${label_of(agent)} of the team of ${label_of(lead)} finished with status ${ended.status} while its lead is not running. Its report is kept for the lead's next run; continue_agent with agent_id ${lead.agent_id} delivers it.`,
+      );
+    }
   } catch (error) {
     console.error(`[agents] finishing run ${run.run_id} of agent ${agent.agent_id} failed:`, error);
   } finally {
@@ -155,12 +185,19 @@ const finish = async (agent: AgentRecord, run: RunRecord, live: LiveRun, api_mes
   }
 };
 
+const role_of = (agent: AgentRecord, lead: AgentRecord | null, link: WorkflowAgentLink | undefined) => {
+  if (link) {
+    return workflow_role_section(agent, link);
+  }
+  return agent.profile === "lead" ? lead_role_section(agent) : agent_role_section(agent, lead);
+};
+
 export const drive = async (deps: () => AgentDeps, agent: AgentRecord, run: RunRecord, live: LiveRun, request: RunContext, model: ModelEntry, context: ApiMessage[], stored: StoredContext): Promise<void> => {
   const api_messages: ApiMessage[] = [];
   try {
     const offered = allowed_tools(deps().resolve_tools(agent.profile, request.settings, model), agent);
     const tools = request.workflow ? workflow_agent_tools(offered, request.workflow) : offered;
-    const role = request.workflow ? workflow_role_section(agent, request.workflow) : agent_role_section(agent);
+    const lead = lead_of(agent);
     const claude = claude_plan_serves(model);
     const system = await build_system_prompt({
       model,
@@ -174,10 +211,12 @@ export const drive = async (deps: () => AgentDeps, agent: AgentRecord, run: RunR
       user_attachments: false,
       effort: agent.effort,
       deferred_mcp: [],
-      role,
+      role: role_of(agent, lead, request.workflow),
       claude_plan: claude,
+      lead: agent.profile === "lead",
     });
-    const held = take_held(agent.agent_id).map((entry) => (entry.from === "main" ? kept_instruction_note(entry.text) : peer_note(entry)));
+    const parent = lead ? "lead" : "main";
+    const held = take_held(agent.agent_id).map((entry) => (entry.from === "main" ? kept_instruction_note(entry.text, parent) : peer_note(entry, Date.now(), parent)));
     api_messages.push({ role: "system", content: system }, ...context);
     push_notes(live.emit, held, 0, api_messages);
     api_messages.push({ role: "user", instruction: true, content: request.prompt });

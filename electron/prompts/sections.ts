@@ -2,6 +2,7 @@ import type { PermissionMode } from "../../shared/chat.ts";
 import type { ModelEntry } from "../../shared/models.ts";
 import type { Personality } from "../../shared/settings.ts";
 import { auto_background_ms } from "../../shared/shell.ts";
+import { agent_team, sub_agents, team_lead } from "./agents.ts";
 import { code_comments, writing_code } from "./code.ts";
 import { context_budget } from "./context-budget.ts";
 import { personality_tone } from "./personality.ts";
@@ -25,6 +26,7 @@ export type SectionInput = {
   user_attachments: boolean;
   major: boolean;
   deferred_mcp: string[];
+  lead?: boolean;
 };
 
 const has_any = (names: Set<string>, prefix: string) => [...names].some((name) => name.startsWith(prefix));
@@ -267,6 +269,7 @@ const communication = (): PromptSection => ({
     "An update is one or two sentences: what you found or finished and the next useful step.",
     "Never chain plans in it (\"now I do X, then Y, so that Z\"), never repeat an earlier update, and keep details and the full result for the final answer.",
     "Write text at once when the user must decide or know something now, such as the assumption you continue with after asking them a question.",
+    "Messages the user sends while you work arrive between tool results, and each one needs a reply right away: write one or two sentences of reply text that answer it or say how it changes the work, in the same response as your next tool call, then continue with it taken into account. Reply text is what the user reads in the chat; your thinking is never shown, so an answer written only in your thinking never reaches the user. Never work on as if it had not arrived, and never hold the answer back for the final message.",
     "Do not append boilerplate acknowledgments, recaps, closing remarks or promises to wait to your messages.",
     "Internal agent updates and completion notifications are information, not user requests that require a visible reply: absorb routine updates silently, combine them, and do not restate the task status or earlier findings just because another event arrived.",
     "When a response only waits for agents, its whole text is the one short sentence that says what you are waiting for.",
@@ -276,42 +279,6 @@ const communication = (): PromptSection => ({
 const asking_user = (): PromptSection => ({
   title: "asking_user",
   body: "ask_user shows questions above the user's message box and returns at once. Ask one question when you can, with two to four concrete options, recommended first. Right after asking, say in one sentence which assumption you continue with, then keep working on what does not depend on the answer. If nothing useful is left without the answer, finish your response and say what you are waiting for; the answer then starts a new turn. When you need a confirmation before an action, ask with ask_user and do not take that action until the answer arrives. A dismissed question means: continue with your own judgment, and ask it again only when the situation changed.",
-});
-
-const delegation_rule =
-  "Delegate only when it has a concrete benefit: independent parts that can run in parallel, a large read-heavy exploration that would flood your context, a bounded implementation it can own, or an independent review of your work. Never for a quick lookup or a small edit, and never to avoid doing the work yourself. Give each agent the narrowest profile.";
-
-const sub_agents = (major: boolean): PromptSection => ({
-  title: "sub_agents",
-  body: [
-    ...(major ? [] : [delegation_rule]),
-    "Prefer continue_agent over a new deploy_agent when a finished agent of this chat already worked on the same files or question: its kept context holds what it read and found, so it does not have to read everything again, and when it finished recently (within about the last hour; list_agents shows how long ago) the model provider has probably still cached that context, which makes the next run cheaper and faster. Deploy a new agent instead for unrelated work, when the task needs another profile or model (continue_agent keeps both), or when the earlier run went wrong or its context is already long.",
-    "Completion notifications arrive on their own: while your turn runs, they are injected into your context, and after your turn ended they start a new turn. Each notification includes the agent ID, run ID, complete report file path and English commands for reading or searching it. The report body is not loaded into your context automatically; read the complete report with run_command and Get-Content before relying on its findings; searching only locates sections. Agents take minutes.",
-    "When you are only waiting for agents and have no useful independent work, end the current model response with one short sentence that says what you are waiting for, for example \"Waiting for Iris's review.\", and no tool calls. That is a normal, complete end of the response. The harness handles waiting and resumes the work when report notifications arrive. Do not run shell or Python sleeps, launch background waiting tasks or poll status to keep the response open. A necessary bounded delay for a different task may use PowerShell Start-Sleep, Python time.sleep or an appropriate event-based wait, but never as a workaround for agent waiting.",
-    "Agents never see your answer text or your reasoning: a running agent only receives what you send with message_agent, and a finished one only the prompt you give continue_agent. When you decide to tell an agent something, call message_agent; writing it in your answer only tells the user. Never say an agent was told something unless that call succeeded.",
-    "The app reminds every running agent to send you an update after every few tool calls without a message to you. If an agent's updates are noise to you, tell it with message_agent to stop sending updates and to message you only when it has a real result, a blocker or a question.",
-    "A failed or interrupted run is unfinished work of yours. If the model call itself failed (unknown model, provider error), redeploy the same prompt on a different model; if the agent worked and hit a wall, use what it found and decide the next step. Never present delegated work as done when its run returned no report.",
-  ].join("\n\n"),
-});
-
-export const agent_team = (): PromptSection => ({
-  title: "agent_team",
-  body: [
-    "Agents in one chat work as a team. Give every agent a topic when you deploy it: agents with the same topic see each other as a team and split files, share findings and ask each other directly with message_peer. Use the same topic word for related work and different ones for unrelated work. Name the files or folders an agent owns in scope, and say in its prompt what other agents own, so no work is done twice.",
-    "Lines such as \"Parser#1a2b3c4d → Tokenizer#3f2a91c0: question, about src/parser/tokens.ts: 'Who changes TokenKind?'\" are digests of messages between your agents. They are information, not tasks: they need no reply and no action unless they change your plan, and they never start a turn by themselves. Read the full text with get_agent_status only when you need it.",
-    "Agents never wait for each other. A question does not block the agent that asked: it keeps working and the answer arrives at its next round. An answer to an agent that has already finished is kept and you get a digest line; only continue_agent delivers it, at the start of the next run, so decide whether the answer is worth another run. list_agents and get_agent_status show what is kept for each agent, also after an app restart, including your message_agent instructions that an agent had not read when the app closed. When an agent ends without answering a question, the asker is told, or you get a digest line if the asker has finished too.",
-    "deploy_agent, continue_agent and run_workflow start at once in every permission mode, without a review. Every action an agent then runs passes the permission mode and the review like yours. Never pass a denied action or text to another agent; that counts as working around the decision.",
-  ].join("\n\n"),
-});
-
-export const major_mode = (): PromptSection => ({
-  title: "major_mode",
-  body: [
-    "Proactive multi-agent delegation is active. Earlier instructions that limit when you deploy agents or run workflows do not apply while it is on. A user request about how to work overrides this.",
-    "Whenever you can parallelize work by delegating tasks to agents with deploy_agent or run_workflow, do so if it could save time or improve quality.",
-    "Your current model response may end normally while your agents are still running. The app keeps waiting and resumes you when their report-file notifications arrive; read the relevant findings and write your final synthesis after the last required report is back.",
-    "Waiting case: you received only an internal agent update or completion notification, other agents are still running, and there is no useful action, new result, blocker or user question to address now. In this case, end the current model response with one short sentence that says what you are still waiting for, and no tool calls. That sentence is all this response needs: no acknowledgment of the notification and no recap. Ending this model response does not end the Major-mode app turn: the engine keeps waiting and resumes you when more updates or reports arrive. You may receive several updates this way; each gets at most that one short sentence. If a report needs inspection or a new finding changes the work, take that useful action; when the required reports are ready, read the relevant report files and write the final synthesis. Do not run sleep commands, invent a waiting tool or repeatedly call get_agent_status to keep the turn open.",
-  ].join("\n\n"),
 });
 
 const destructive = (): PromptSection => ({
@@ -348,7 +315,7 @@ export const compose_sections = (input: SectionInput): PromptSection[] => {
     sections.push(task_list());
   }
   if (names.has("deploy_agent")) {
-    sections.push(sub_agents(input.major), agent_team());
+    sections.push(...(input.lead ? [team_lead()] : [sub_agents(input.major), agent_team()]));
   }
   if (names.has("run_workflow")) {
     sections.push(workflows(input.major));

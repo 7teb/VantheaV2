@@ -6,6 +6,8 @@ import { AgentMessageIcon, ChevronRightIcon, CritterIcon, ShieldAlertIcon } from
 import { Markdown } from "../../components/Markdown.tsx";
 import { use_t } from "../../i18n/index.ts";
 import type { MessageKey } from "../../i18n/translate.ts";
+import { agents_store } from "../../state/agents.ts";
+import { use_store } from "../../state/use-store.ts";
 import "../tools/tools.css";
 import "./AgentNoteRow.css";
 
@@ -39,6 +41,8 @@ export const AgentNoteRow = memo(({ note }: { note: AgentNote }) => {
   const t = use_t();
   const [open, set_open] = useState(false);
   const [seen, set_seen] = useState(false);
+  const from_lead = use_store(agents_store, (state) => note.kind === "update" && state.agents.some((agent) => agent.agent_id === note.agent_id && agent.profile === "lead"));
+  const label = from_lead ? "chat.lead_update_from" : labels[note.kind];
   const status = note.kind === "alert" ? alert_keys[note.status] : status_keys[note.status];
   const expandable = note.kind !== "report" && note.body.trim().length > 0;
   if (open && !seen) {
@@ -50,7 +54,7 @@ export const AgentNoteRow = memo(({ note }: { note: AgentNote }) => {
         <span className="tool-row-icon">
           <NoteIcon note={note} />
         </span>
-        <span className="tool-row-label">{t(labels[note.kind], { x: note.name || note.agent_id })}</span>
+        <span className="tool-row-label">{t(label, { x: note.name || note.agent_id })}</span>
         {status && <span className={class_names("tool-row-status", (note.status === "failed" || note.status === "blocked") && "is-failed")}>{t(status)}</span>}
         {expandable && <ChevronRightIcon className="tool-row-chevron" />}
       </button>
