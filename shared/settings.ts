@@ -14,6 +14,12 @@ export const claude_billing_modes = ["api", "claude"] as const;
 
 export type ClaudeBillingMode = (typeof claude_billing_modes)[number];
 
+export const review_routes = ["api", "plan"] as const;
+
+export type ReviewRoute = (typeof review_routes)[number];
+
+export type ReviewSetting = { model: string; route: ReviewRoute };
+
 export type ProjectEntry = { path: string; name: string; pinned: boolean; folder_id: string };
 
 export type McpServerConfig = {
@@ -56,6 +62,7 @@ export type Settings = {
   billing: BillingMode;
   inactive_billing_model: string;
   claude_billing: ClaudeBillingMode;
+  review: ReviewSetting;
 };
 
 export const is_accent_color = (value: string): boolean => /^#[0-9a-f]{6}$/.test(value);

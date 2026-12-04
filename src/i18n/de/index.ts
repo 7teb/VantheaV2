@@ -34,6 +34,7 @@ import { shortcuts } from "./shortcuts.ts";
 import { sidebar } from "./sidebar.ts";
 import { skills } from "./skills.ts";
 import { status } from "./status.ts";
+import { team } from "./team.ts";
 import { terminal } from "./terminal.ts";
 import { time } from "./time.ts";
 import { tool_label } from "./tool-label.ts";
@@ -82,6 +83,7 @@ export const de: Record<MessageKey, string> = {
   ...sidebar,
   ...skills,
   ...status,
+  ...team,
   ...terminal,
   ...time,
   ...tool_label,

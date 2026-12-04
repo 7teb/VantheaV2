@@ -1,9 +1,9 @@
 [
   {
-    "id": "minimax/minimax-m3.1-flash",
-    "label": "MiniMax M3.1 Flash",
+    "id": "minimax/minimax-m4",
+    "label": "MiniMax M4",
     "provider": "MiniMax",
-    "provider_order": ["parasail/fp8", "novita/fp16"],
+    "provider_order": ["minimax"],
     "efforts": ["low", "medium", "high", "xhigh", "max"],
     "default_effort": "high",
     "vision": true,
@@ -12,6 +12,6 @@
     "max_output": 524288,
     "reasoning_passback": true,
     "reasoning_required": true,
-    "note": "Runs on Parasail (fp8, about 260 to 370 output tokens per second, first token after about 0.7 s, measured) with Novita (fp16, about 125 tokens per second) as fallback. MiniMax ships the weights in MXFP8 with NVFP4 experts, so both serve the full release quality. 0.15 USD per million input tokens and 0.60 USD per million output tokens."
+    "note": "Flagship open-weight multimodal reasoning model (66B active of 2.74T parameters). Runs on MiniMax's own endpoint, the only provider on OpenRouter. 0.80 USD per million input tokens and 3.10 USD per million output tokens."
   }
 ]

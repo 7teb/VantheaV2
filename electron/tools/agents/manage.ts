@@ -2,9 +2,10 @@ import { agent_detail } from "../../agents/detail.ts";
 import { reachable_live, unreachable_state } from "../../agents/live.ts";
 import { current_run, type AgentRecord, type RunRecord } from "../../agents/records.ts";
 import { cancel_agent, message_agent } from "../../agents/runner.ts";
+import { running_members } from "../../agents/team.ts";
 import { failed, guarded, read_int_arg } from "../fs/common.ts";
 import { define_tool } from "../types.ts";
-import { agent_id_property, agent_view, read_agent_id, read_text, resolve_agent } from "./common.ts";
+import { agent_id_property, agent_view, caller_agent, owned_agent, read_agent_id, read_text, readable_agent } from "./common.ts";
 
 const id_parameters = {
   type: "object" as const,
@@ -25,7 +26,7 @@ export const get_agent_status_tool = define_tool<{ agent_id: string; report_from
   spec: {
     name: "get_agent_status",
     description:
-      "Detail of one agent's latest run: status and runtime, topic and scope, the task, files read and written, every peer message it sent and received with the full text, open questions, recent activity while it runs, and its report once it finished. The main agent gets the path of the complete report file; a sub-agent gets the report text itself, in pages: when the report continues, the result names the report_from value for the rest. It never waits; completion notifications arrive automatically, so do not poll it.",
+      "Detail of one agent's latest run: status and runtime, topic and scope, the task, files read and written, every peer message it sent and received with the full text, open questions, recent activity while it runs, and its report once it finished. The main agent gets the path of the complete report file; a sub-agent gets the report text itself, in pages: when the report continues, the result names the report_from value for the rest. It never waits; completion notifications arrive automatically, so do not poll it. For a lead it also lists the team with each member's status. You can read the agents list_agents shows you.",
     parameters: {
       type: "object",
       properties: {
@@ -41,7 +42,7 @@ export const get_agent_status_tool = define_tool<{ agent_id: string; report_from
   parse: (raw) => ({ agent_id: read_agent_id(raw), report_from: read_int_arg(raw, "report_from", 0, Number.MAX_SAFE_INTEGER) ?? 0 }),
   run: (ctx, args) =>
     guarded(ctx, "get_agent_status", async () => {
-      const agent = resolve_agent(ctx, args.agent_id);
+      const agent = readable_agent(ctx, args.agent_id);
       const run = latest(agent);
       return { status: "done", text: await agent_detail(agent, run, ctx.profile, args.report_from), view: agent_view(agent, run) };
     }),
@@ -51,18 +52,23 @@ export const cancel_agent_tool = define_tool<{ agent_id: string }>({
   spec: {
     name: "cancel_agent",
     description:
-      "Stop an agent's running run. Its transcript stays readable but no report comes back, and continue_agent can start it again later. Use it for an agent that is stuck or drifted, or whose work is no longer needed.",
+      "Stop an agent's running run. Its transcript stays readable but no report comes back, and continue_agent can start it again later. Use it for an agent that is stuck or drifted, or whose work is no longer needed. Cancelling a lead also stops every running member of its team.",
     parameters: id_parameters,
   },
-  profiles: ["main"],
+  profiles: ["main", "lead"],
   parse: (raw) => ({ agent_id: read_agent_id(raw) }),
   run: (ctx, args) =>
     guarded(ctx, "cancel_agent", async () => {
-      const agent = resolve_agent(ctx, args.agent_id);
+      const agent = owned_agent(ctx, args.agent_id, "cancel_agent");
       const run = latest(agent);
-      const text = cancel_agent(agent)
-        ? `Cancelled agent ${agent.agent_id} ("${agent.name}"). No report will arrive from this run.`
-        : `Agent ${agent.agent_id} is not running (${run.status}); nothing was stopped.`;
+      const members = agent.profile === "lead" ? running_members(agent).length : 0;
+      if (!cancel_agent(agent, caller_agent(ctx) ? "parent" : "outside")) {
+        return { status: "done", text: `Agent ${agent.agent_id} is not running (${run.status}); nothing was stopped.`, view: agent_view(agent, run) };
+      }
+      const text =
+        agent.profile === "lead"
+          ? `Cancelled lead ${agent.agent_id} ("${agent.name}") and ${members} running member(s) of its team. No report will arrive from these runs.`
+          : `Cancelled agent ${agent.agent_id} ("${agent.name}"). No report will arrive from this run.`;
       return { status: "done", text, view: agent_view(agent, run) };
     }),
 });
@@ -77,7 +83,7 @@ export const message_agent_tool = define_tool<{ agent_id: string; text: string }
   spec: {
     name: "message_agent",
     description:
-      "Send an instruction to a running agent. It arrives at the start of the agent's next round, after the step it is on. Use it to narrow the scope, hand over a missing fact, tell it to wrap up and report now, or step in when agents are stuck messaging each other.",
+      "Send an instruction to a running agent. It arrives at the start of the agent's next round, after the step it is on. Use it to narrow the scope, hand over a missing fact, tell it to wrap up and report now, or step in when agents are stuck messaging each other. You message the agents you deployed yourself: the main agent its own sub-agents and leads, a lead the members of its team.",
     parameters: {
       type: "object",
       properties: {
@@ -88,11 +94,11 @@ export const message_agent_tool = define_tool<{ agent_id: string; text: string }
       additionalProperties: false,
     },
   },
-  profiles: ["main"],
+  profiles: ["main", "lead"],
   parse: (raw) => ({ agent_id: read_agent_id(raw), text: read_text(raw, "text") }),
   run: (ctx, args) =>
     guarded(ctx, "message_agent", async () => {
-      const agent = resolve_agent(ctx, args.agent_id);
+      const agent = owned_agent(ctx, args.agent_id, "message_agent");
       const run = latest(agent);
       if (!reachable_live(agent)) {
         return not_running(agent);

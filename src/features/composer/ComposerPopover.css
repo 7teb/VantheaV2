@@ -255,7 +255,7 @@
     transition: translate var(--duration-slow) var(--ease-out);
   }
 
-  .composer-slot:has(> .composer > .composer-popover[data-state="open"]) > :not(.composer) {
+  .composer-slot[data-popover="open"] > :not(.composer) {
     translate: 0 calc(-1 * var(--composer-popover-lift, 0px));
   }
 
@@ -263,7 +263,7 @@
     transition: top var(--duration-slow) var(--ease-out);
   }
 
-  .composer-slot[data-placement="docked"]:has(> .composer > .composer-popover[data-state="open"])::before {
+  .composer-slot[data-placement="docked"][data-popover="open"]::before {
     top: calc(-1 * var(--composer-popover-lift, 0px));
   }
 

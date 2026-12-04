@@ -1,0 +1,16 @@
+export const team = {
+  "team.open": "Open team",
+  "team.stop": "Stop team",
+  "team.size_one": "1 agent",
+  "team.size_other": "{n} agents",
+  "team.running_one": "1 running",
+  "team.running_other": "{n} running",
+  "team.failed": "{n} failed",
+  "team.done": "{n} done",
+  "team.more": "+{n}",
+  "team.main": "Main agent",
+  "team.main_stop": "Stop all agents",
+  "team.main_stop_title": "Stop all agents?",
+  "team.main_stop_detail_one": "1 running agent of the main agent will be stopped.",
+  "team.main_stop_detail_other": "{n} running agents of the main agent will be stopped.",
+};

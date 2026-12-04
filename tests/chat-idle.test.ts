@@ -18,7 +18,7 @@ const stubs: Record<string, string> = {
   manager: "export const tasks = []; export const running_background_count = (chat_id) => tasks.filter((task) => task.chat_id === chat_id && task.status === 'running').length; export const result_was_read = () => false;",
   agents_live: "export const lives = []; export const live_runs = () => [...lives];",
   workflows_live: "export const flows = []; export const live_workflows = () => [...flows];",
-  agents_store: "export const running_in_chat = () => 0;",
+  agents_store: "export const running_in_chat = () => 0; export const chat_agents = () => []; export const get_agent = () => null; export const clear_interrupt_notices = () => undefined;",
   workflows_store: "export const running_workflows_in_chat = () => 0;",
 };
 

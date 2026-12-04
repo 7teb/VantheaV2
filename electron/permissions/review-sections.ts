@@ -28,7 +28,14 @@ export type ChatView = {
   app_data: readonly string[];
 };
 
-export type AgentView = { actor: ReviewActor; model: { id: string; label: string }; profile: string | null; delegated_task: string | null; earlier_commands: number };
+export type AgentView = {
+  actor: ReviewActor;
+  model: { id: string; label: string };
+  profile: string | null;
+  delegated_task: string | null;
+  earlier_commands: number;
+  lead?: { id: string; name: string } | null;
+};
 
 export const section = (header: string, lines: string[]): string => (lines.length ? `${header}:\n${lines.join("\n")}\n\n` : "");
 
@@ -89,7 +96,16 @@ export const chat_part = (view: ChatView, tag: string, level: TrimLevel, dropped
 
 const reviewed_agent = (view: AgentView): string => {
   const model = `model ${view.model.label} (${view.model.id})`;
-  return view.actor.kind === "main" ? `main agent, ${model}` : `sub-agent ${view.actor.name} (${view.profile ?? "worker"} profile, id ${view.actor.id}, ${model}), deployed by the main agent`;
+  if (view.actor.kind === "main") {
+    return `main agent, ${model}`;
+  }
+  if (view.profile === "lead") {
+    return `lead agent ${view.actor.name} (id ${view.actor.id}, ${model}), deployed by the main agent; it deploys and directs its own team of sub-agents`;
+  }
+  if (view.lead) {
+    return `sub-agent ${view.actor.name} (${view.profile ?? "worker"} profile, id ${view.actor.id}, ${model}), deployed by the lead agent ${view.lead.name} (id ${view.lead.id}), which the main agent deployed`;
+  }
+  return `sub-agent ${view.actor.name} (${view.profile ?? "worker"} profile, id ${view.actor.id}, ${model}), deployed by the main agent`;
 };
 
 export const decision_lines = (feed: FeedLine[], level: TrimLevel): string[] => {

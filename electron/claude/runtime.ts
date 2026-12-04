@@ -2,7 +2,7 @@ import type { AccountInfo, Options, SDKMessage, SDKUserMessage } from "@anthropi
 
 export type ClaudeSessionRef = { session_id: string; cwd: string; through_message_id: string };
 
-export type ClaudeQueryInput = { prompt: AsyncIterable<SDKUserMessage>; options: Options };
+export type ClaudeQueryInput = { prompt: string | AsyncIterable<SDKUserMessage>; options: Options };
 
 export type ClaudeQuery = AsyncIterable<SDKMessage> & {
   interrupt: () => Promise<unknown>;

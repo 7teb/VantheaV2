@@ -1,4 +1,4 @@
-import { find_model, flex_base, verbosity_levels, type ImageModelEntry, type ModelCatalog, type ModelEntry, type ProVariant, type SideModelEntry, speed_tiers, type SpeedRoute, type SpeedTier, type SideModelRole, type Verbosity } from "../../shared/models.ts";
+import { find_model, flex_base, verbosity_levels, type ImageModelEntry, type ModelCatalog, type ModelEntry, type ProVariant, type ReviewModels, type ReviewPlan, type SideModelEntry, speed_tiers, type SpeedRoute, type SpeedTier, type SideModelRole, type Verbosity } from "../../shared/models.ts";
 import type { AccountModel } from "../../shared/chatgpt.ts";
 import { compact_percent_range, min_context_limit, type ModelContext } from "../../shared/settings.ts";
 
@@ -6,7 +6,7 @@ export const major_effort = "major";
 
 const effort_rank = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
-const side_roles: SideModelRole[] = ["title", "overseer", "vision", "reasoning_status", "transcription", "git_text"];
+const side_roles: SideModelRole[] = ["title", "vision", "reasoning_status", "transcription", "git_text"];
 
 type Raw = Record<string, unknown>;
 
@@ -166,6 +166,33 @@ const parse_side = (value: unknown): Record<SideModelRole, string> => {
   return Object.fromEntries(entries) as Record<SideModelRole, string>;
 };
 
+const review_model = (id: string, models: ModelEntry[]): ModelEntry => models.find((model) => model.id === id) ?? fail("review.models", `${id} has no entry in models`);
+
+const review_plans = (entries: ModelEntry[]): Record<string, ReviewPlan> => {
+  const plans: Record<string, ReviewPlan> = {};
+  for (const entry of entries) {
+    if (plan_eligible(entry)) {
+      plans[entry.id] = "chatgpt";
+    } else if (entry.claude_code !== undefined) {
+      plans[entry.id] = "claude";
+    }
+  }
+  return plans;
+};
+
+const parse_review = (value: unknown, models: ModelEntry[]): ReviewModels => {
+  const raw = as_record(value, "review");
+  const effort = as_text(raw.effort, "review.effort");
+  if (!effort_rank.includes(effort)) {
+    fail("review.effort", `must be one of ${effort_rank.join(", ")}`);
+  }
+  const listed = Array.isArray(raw.models) && raw.models.length ? raw.models : fail("review.models", "must be a non-empty array");
+  const entries = listed.map((id, index) => review_model(as_text(id, `review.models[${index}]`), models));
+  const ids = entries.map((entry) => entry.id);
+  unique_ids(ids, "review.models");
+  return { models: ids, effort, plans: review_plans(entries) };
+};
+
 const parse_side_model = (value: unknown, index: number): SideModelEntry => {
   const where = `side_models[${index}]`;
   const raw = as_record(value, where);
@@ -207,7 +234,7 @@ export const parse_catalog = (value: unknown): ModelCatalog => {
     side_models.map((model) => model.id),
     "side_models",
   );
-  return { models, side: parse_side(raw.side), side_models, image_models };
+  return { models, side: parse_side(raw.side), review: parse_review(raw.review, models), side_models, image_models };
 };
 
 export const side_window = (catalog: ModelCatalog, role: SideModelRole): SideModelEntry => {
@@ -250,7 +277,7 @@ export type PlanSideEntry = { model: string; effort: string };
 
 export type PlanSide = Record<PlanSideRole, PlanSideEntry>;
 
-const plan_side_roles: PlanSideRole[] = ["title", "overseer", "vision", "git_text"];
+const plan_side_roles: PlanSideRole[] = ["title", "vision", "git_text"];
 
 const parse_plan_side_entry = (value: unknown, role: PlanSideRole, catalog: ModelCatalog): PlanSideEntry => {
   const where = `plan_side.${role}`;

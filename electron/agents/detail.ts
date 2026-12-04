@@ -8,10 +8,12 @@ import type { ToolProfile } from "../tools/types.ts";
 import { last_text, read_agent_run } from "./live.ts";
 import { received_messages, sent_messages, view_paths, type PeerView } from "./peer-steps.ts";
 import { questions_asked_by, questions_asked_to } from "./questions.ts";
-import type { AgentRecord, RunRecord } from "./records.ts";
+import { elapsed_seconds, type AgentRecord, type RunRecord } from "./records.ts";
 import { ensure_report_file } from "./report-file.ts";
 import { label_of, profile_text, question_line } from "./roster.ts";
 import { get_agent } from "./store.ts";
+import { lead_of } from "./team.ts";
+import { team_lines } from "./team-report.ts";
 
 const activity_chars = 500;
 
@@ -24,12 +26,6 @@ const outcome_text: Record<PeerOutcome, string> = {
   declined: "declined by the user, not delivered",
   not_running: "not sent, the recipient was not running",
   duplicate: "not sent again, identical to an earlier message",
-};
-
-export const elapsed_seconds = (run: RunRecord): number => {
-  const started = Date.parse(run.started_at);
-  const ended = run.ended_at ? Date.parse(run.ended_at) : Date.now();
-  return Number.isFinite(started) && Number.isFinite(ended) ? Math.max(0, Math.round((ended - started) / 1000)) : 0;
 };
 
 const list = (label: string, entries: string[]) => (entries.length ? [`${label} (${entries.length}):`, ...entries.map((entry) => `- ${entry}`)] : [`${label}: none.`]);
@@ -49,11 +45,21 @@ const message_lines = (steps: Step[]): string[] => {
   return [...list("Peer messages sent in this run", sent), ...list("Peer messages received in this run", received_messages(steps).map(received_line))];
 };
 
-const held_lines = (agent: AgentRecord): string[] =>
-  list(
+const held_lines = (agent: AgentRecord): string[] => {
+  const sender = lead_of(agent) ? "its lead" : "the main agent";
+  return list(
     "Messages kept for its next run, continue_agent delivers them",
-    agent.held.map((entry) => (entry.from === "main" ? `instruction from the main agent, unread when the app closed:\n${entry.text}` : received_line(entry))),
+    agent.held.map((entry) => (entry.from === "main" ? `instruction from ${sender}, unread when the app closed:\n${entry.text}` : received_line(entry))),
   );
+};
+
+const team_section = (agent: AgentRecord, caller: ToolProfile): string[] => {
+  if (agent.profile !== "lead") {
+    return [];
+  }
+  const lines = team_lines(agent, caller === "main");
+  return lines.length ? [`Team (${lines.length}):`, ...lines.map((line) => `- ${line}`)] : ["Team: no members yet."];
+};
 
 const question_lines = (agent: AgentRecord): string[] => {
   const asked = questions_asked_by(agent.agent_id).map(question_line);
@@ -109,6 +115,7 @@ export const agent_detail = async (agent: AgentRecord, run: RunRecord, caller: T
   const sections = [
     `Topic: ${agent.topic || "none"}. Scope: ${agent.scope.join(", ") || "none"}.`,
     `Task of this run:\n${run.prompt}`,
+    ...team_section(agent, caller),
     ...list("Files read in this run", view_paths(steps, "read")),
     ...list("Files written in this run", view_paths(steps, "edit")),
     ...message_lines(steps),

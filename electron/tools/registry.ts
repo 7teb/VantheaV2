@@ -50,8 +50,10 @@ const headless_hidden = new Set<Tool[]>([computer_tools, scheduled_tools]);
 
 const all_tools = () => (is_headless() ? groups.filter((group) => !headless_hidden.has(group)) : groups).flat();
 
+const offered_to = (tool: Tool, profile: ToolProfile): boolean => tool.profiles.includes(profile) || (profile === "lead" && tool.profiles.includes("worker"));
+
 export const tools_for = (profile: ToolProfile, settings: Settings, model: ModelEntry, dynamic: Tool[] = []): Tool[] =>
-  [...all_tools(), ...dynamic].filter((tool) => tool.profiles.includes(profile) && tool.available(settings, model));
+  [...all_tools(), ...dynamic].filter((tool) => offered_to(tool, profile) && tool.available(settings, model));
 
 export const find_tool = (name: string, dynamic: Tool[] = []): Tool | null =>
   [...all_tools(), ...dynamic].find((tool) => tool.spec.name === name) ?? null;

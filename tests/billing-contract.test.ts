@@ -133,7 +133,8 @@ const entry = (id: string): ModelEntry => ({
 
 const plan_catalog: ModelCatalog = {
   models: [entry("openai/gpt-6-luna")],
-  side: { title: "s/t", overseer: "s/o", vision: "s/v", reasoning_status: "s/r", transcription: "s/x", git_text: "s/g" },
+  side: { title: "s/t", vision: "s/v", reasoning_status: "s/r", transcription: "s/x", git_text: "s/g" },
+  review: { models: [], effort: "medium", plans: {} },
   side_models: [],
   image_models: [],
   plan_ids: ["openai/gpt-6-luna"],

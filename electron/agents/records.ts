@@ -19,6 +19,7 @@ export type AgentRecord = Omit<AgentSummary, "runs"> & {
   scope: string[];
   held: HeldEntry[];
   claude_session?: ClaudeSessionRef;
+  interrupt_notice?: true;
 };
 
 export type StoredEvent = Sequenced & StreamEventBody;
@@ -29,7 +30,7 @@ const max_stored_runs = 50;
 
 const statuses: readonly AgentRunStatus[] = ["running", "completed", "failed", "cancelled", "interrupted"];
 
-const profiles: readonly AgentProfile[] = ["explore", "worker"];
+const profiles: readonly AgentProfile[] = ["explore", "worker", "lead"];
 
 const event_types: readonly StreamEventBody["type"][] = [
   "text",
@@ -77,9 +78,16 @@ export const public_summary = (record: AgentRecord): AgentSummary => ({
   without_tools: record.without_tools,
   runs: record.runs.map(public_run),
   ...(record.workflow ? { workflow: record.workflow } : {}),
+  ...(record.lead_id ? { lead_id: record.lead_id } : {}),
 });
 
 export const current_run = (record: AgentRecord): RunRecord | null => record.runs.at(-1) ?? null;
+
+export const elapsed_seconds = (run: RunRecord): number => {
+  const started = Date.parse(run.started_at);
+  const ended = run.ended_at ? Date.parse(run.ended_at) : Date.now();
+  return Number.isFinite(started) && Number.isFinite(ended) ? Math.max(0, Math.round((ended - started) / 1000)) : 0;
+};
 
 export const is_running = (record: AgentRecord): boolean => current_run(record)?.status === "running";
 
@@ -115,6 +123,13 @@ const parse_workflow_link = (value: unknown): Pick<AgentRecord, "workflow"> => {
   return typeof raw.run_id === "string" && typeof raw.index === "number" ? { workflow: { run_id: raw.run_id, index: raw.index } } : {};
 };
 
+const parse_lead_link = (raw: Record<string, unknown>, agent_id: string, profile: AgentProfile): Pick<AgentRecord, "lead_id"> => {
+  const lead_id = raw.lead_id;
+  return typeof lead_id === "string" && safe_id.test(lead_id) && lead_id !== agent_id && profile !== "lead" ? { lead_id } : {};
+};
+
+const was_running = (raw: Record<string, unknown>): boolean => as_array(raw.runs).some((run) => as_record(run).status === "running");
+
 const parse_agent = (value: unknown, now: string): AgentRecord | null => {
   const raw = as_record(value);
   const agent_id = as_string(raw.agent_id);
@@ -126,6 +141,7 @@ const parse_agent = (value: unknown, now: string): AgentRecord | null => {
     .map((entry) => parse_run(entry, now))
     .filter((run): run is RunRecord => run !== null);
   const claude_session = parse_claude_session(raw.claude_session);
+  const profile = pick(raw.profile, profiles, "explore");
   return {
     agent_id,
     chat_id,
@@ -134,7 +150,7 @@ const parse_agent = (value: unknown, now: string): AgentRecord | null => {
     topic: as_string(raw.topic),
     model: as_string(raw.model),
     effort: as_string(raw.effort),
-    profile: pick(raw.profile, profiles, "explore"),
+    profile,
     without_tools: as_array(raw.without_tools).filter((entry): entry is string => typeof entry === "string"),
     project_root: as_string(raw.project_root),
     created_at: as_iso(raw.created_at, now),
@@ -145,7 +161,9 @@ const parse_agent = (value: unknown, now: string): AgentRecord | null => {
       .map(parse_held)
       .filter((entry): entry is HeldEntry => entry !== null),
     ...parse_workflow_link(raw.workflow),
+    ...parse_lead_link(raw, agent_id, profile),
     ...(claude_session ? { claude_session } : {}),
+    ...(raw.interrupt_notice === true || was_running(raw) ? { interrupt_notice: true as const } : {}),
   };
 };
 

@@ -29,7 +29,8 @@ const minimal = (patch: Record<string, unknown> = {}) => ({
       ...patch,
     },
   ],
-  side: { title: "s/t", overseer: "s/o", vision: "s/v", reasoning_status: "s/r", transcription: "s/x", git_text: "s/g" },
+  side: { title: "s/t", vision: "s/v", reasoning_status: "s/r", transcription: "s/x", git_text: "s/g" },
+  review: { models: ["a/one"], effort: "medium" },
   image_models: [],
 });
 
@@ -49,7 +50,7 @@ test("the shipped catalog parses and holds no NVIDIA entry", () => {
     assert.ok(model.efforts.includes(model.default_effort), model.id);
   }
   assert.deepEqual(catalog.models.filter((model) => !model.efforts.length).map((model) => model.id), []);
-  assert.deepEqual(Object.keys(catalog.side).sort(), ["git_text", "overseer", "reasoning_status", "title", "transcription", "vision"]);
+  assert.deepEqual(Object.keys(catalog.side).sort(), ["git_text", "reasoning_status", "title", "transcription", "vision"]);
   assert.equal(catalog.side.title, "google/gemini-3.1-flash-lite");
   assert.equal(catalog.side.reasoning_status, "google/gemini-3.5-flash-lite");
   assert.equal(catalog.image_models.find((entry) => entry.quality)?.id, "openai/gpt-image-2");
@@ -74,7 +75,6 @@ test("git_text is a required side role and its window comes from models or side_
   const shipped_catalog = parse_catalog(shipped());
   assert.equal(shipped_catalog.side.git_text, "google/gemini-3.5-flash-lite");
   assert.deepEqual(side_window(shipped_catalog, "git_text"), { id: "google/gemini-3.5-flash-lite", context_length: 1048576, max_output: 65536 });
-  assert.equal(side_window(shipped_catalog, "overseer").id, "openai/gpt-6-luna");
   const without = Object.fromEntries(Object.entries(minimal().side).filter(([role]) => role !== "git_text"));
   assert.throws(() => parse_catalog({ ...minimal(), side: without }), /side\.git_text/);
   assert.throws(() => side_window(parse_catalog(minimal()), "git_text"), /side\.git_text names s\/g, which has no entry/);
@@ -106,7 +106,7 @@ test("major maps to the highest real effort and unknown efforts fall back to the
   assert.equal(find_model(catalog, "missing/model"), null);
 });
 
-test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6, Gemini 4, DeepSeek, Kimi K3.1 Pro and MiniMax M3.1 Flash models", () => {
+test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6, Gemini 4, DeepSeek, Kimi K3.1 Pro and MiniMax M4 models", () => {
   assert.equal(parse_catalog(minimal()).models[0]?.reasoning_passback, false);
   const catalog = parse_catalog(shipped());
   const passback = catalog.models.filter((model) => model.reasoning_passback).map((model) => model.id);
@@ -127,7 +127,7 @@ test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6
     "google/gemini-4-hydrogen",
     "moonshotai/kimi-k3.1-pro",
     "deepseek/deepseek-v4.1-flash-1017",
-    "minimax/minimax-m3.1-flash",
+    "minimax/minimax-m4",
   ]);
 });
 
@@ -162,7 +162,12 @@ test("invalid entries throw an error naming the entry", () => {
     [minimal({ vision: "yes" }), /a\/one\)\.vision/],
     [minimal({ provider_order: "deepseek" }), /a\/one\)\.provider_order/],
     [minimal({ reasoning_passback: "yes" }), /a\/one\)\.reasoning_passback/],
-    [{ ...minimal(), side: { title: "x" } }, /side\.overseer/],
+    [{ ...minimal(), side: { title: "x" } }, /side\.vision/],
+    [{ ...minimal(), review: undefined }, /review: must be an object/],
+    [{ ...minimal(), review: { models: [], effort: "medium" } }, /review\.models: must be a non-empty array/],
+    [{ ...minimal(), review: { models: ["a/missing"], effort: "medium" } }, /review\.models: a\/missing has no entry in models/],
+    [{ ...minimal(), review: { models: ["a/one"], effort: "ultra" } }, /review\.effort: must be one of/],
+    [{ ...minimal(), review: { models: ["a/one", "a/one"], effort: "medium" } }, /duplicate id a\/one/],
     [{ ...minimal(), image_models: [{ id: "i/1", label: "I" }] }, /image_models\[0\] \(i\/1\)\.quality/],
     [{ ...minimal(), models: [] }, /models: must be a non-empty array/],
   ];
@@ -176,7 +181,7 @@ test("invalid entries throw an error naming the entry", () => {
 
 test("a fallback names another catalog model and resolves to its route", () => {
   const entry = (id: string, extra: Record<string, unknown> = {}) => ({ id, label: id.toUpperCase(), provider: "Z.ai", provider_order: [`${id}-provider`], efforts: [], vision: false, context_length: 1000, max_output: 100, ...extra });
-  const catalog = (models: unknown[]) => ({ models, side: { title: "a", overseer: "a", vision: "a", reasoning_status: "a", transcription: "a", git_text: "a" }, image_models: [] });
+  const catalog = (models: unknown[]) => ({ models, side: { title: "a", vision: "a", reasoning_status: "a", transcription: "a", git_text: "a" }, review: { models: [(models[0] as { id: string }).id], effort: "medium" }, image_models: [] });
   const parsed = parse_catalog(catalog([entry("glm"), entry("glm-fast", { fallback: "glm" })]));
   assert.deepEqual(parsed.models[1]?.fallback, { id: "glm", label: "GLM", provider_order: ["glm-provider"] });
   assert.equal(parsed.models[0]?.fallback, undefined);
@@ -187,7 +192,7 @@ test("a fallback names another catalog model and resolves to its route", () => {
 
 test("a vision model may not fall back to a model without vision", () => {
   const entry = (id: string, vision: boolean, extra: Record<string, unknown> = {}) => ({ id, label: id, provider: "P", provider_order: [], efforts: [], vision, context_length: 1000, max_output: 100, ...extra });
-  const catalog = (models: unknown[]) => ({ models, side: { title: "a", overseer: "a", vision: "a", reasoning_status: "a", transcription: "a", git_text: "a" }, image_models: [] });
+  const catalog = (models: unknown[]) => ({ models, side: { title: "a", vision: "a", reasoning_status: "a", transcription: "a", git_text: "a" }, review: { models: [(models[0] as { id: string }).id], effort: "medium" }, image_models: [] });
   assert.throws(() => parse_catalog(catalog([entry("blind", false), entry("seer", true, { fallback: "blind" })])), /seer\)\.fallback: must name a model that takes images/);
   assert.equal(parse_catalog(catalog([entry("seer-b", true), entry("seer", true, { fallback: "seer-b" })])).models[1]?.fallback?.id, "seer-b");
   assert.equal(parse_catalog(catalog([entry("seer", true), entry("blind", false, { fallback: "seer" })])).models[1]?.fallback?.id, "seer");
@@ -247,12 +252,6 @@ test("parse_plan_side refuses unknown and non-OpenAI models, unknown efforts and
   );
   assert.throws(
     with_plan_side((plan_side) => {
-      plan_side.overseer = { model: "google/gemini-4-neon", effort: "low" };
-    }),
-    /plan_side\.overseer\.model: google\/gemini-4-neon does not route to OpenAI/,
-  );
-  assert.throws(
-    with_plan_side((plan_side) => {
       plan_side.title = { model: "openai/gpt-6-luna", effort: "ultra" };
     }),
     /plan_side\.title\.effort: must be one of none, minimal, low, medium, high, xhigh, max/,
@@ -280,7 +279,8 @@ test("the plan_side vision role needs a model that takes images", () => {
   const source = (vision_model: string) => ({
     ...minimal(),
     models: [entry("openai/fixture-vision", true), entry("openai/fixture-text", false)],
-    plan_side: { title: role("openai/fixture-text"), overseer: role("openai/fixture-text"), vision: role(vision_model), git_text: role("openai/fixture-text") },
+    review: { models: ["openai/fixture-text"], effort: "low" },
+    plan_side: { title: role("openai/fixture-text"), vision: role(vision_model), git_text: role("openai/fixture-text") },
   });
   const blind = source("openai/fixture-text");
   assert.throws(() => parse_plan_side(blind, parse_catalog(blind)), /plan_side\.vision\.model: openai\/fixture-text has vision false/);

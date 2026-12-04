@@ -9,6 +9,7 @@ import type { InboxEntry } from "./inbox.ts";
 import { append_journal, flush_journal, read_journal } from "./journal.ts";
 import { current_run, parse_event, public_run, type AgentRecord, type RunRecord, type StoredEvent } from "./records.ts";
 import { get_agent, run_file } from "./store.ts";
+import { lead_of } from "./team.ts";
 
 export type StopReason = "cancelled" | "app_closed";
 
@@ -144,7 +145,9 @@ export const waiting_approvals = (chat_id: string): AgentApproval[] => {
     if (!live) {
       return [];
     }
-    return [{ agent_id: live.agent_id, run_id: live.run_id, call_id, name: get_agent(live.agent_id)?.name ?? "", request }];
+    const agent = get_agent(live.agent_id);
+    const lead = agent ? lead_of(agent) : null;
+    return [{ agent_id: live.agent_id, run_id: live.run_id, call_id, name: agent?.name ?? "", ...(lead ? { lead_name: lead.name } : {}), request }];
   });
 };
 

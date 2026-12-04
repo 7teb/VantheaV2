@@ -45,6 +45,7 @@ export const assemble_review = (input: ReviewInput, cap_tokens: number = request
     const estimated_tokens = system_tokens + all.reduce((total, part) => total + estimate_review_tokens(part.text), 0);
     const call: ReviewCall = {
       session_id: review_session_id(input.chat.chat_id),
+      cwd: input.action.cwd,
       system: review_system_prompt,
       parts: all,
       schema: { name: review_schema_name, schema: review_schema },

@@ -49,7 +49,7 @@ const RunRow = ({ agent_id, run, now }: RunRowProps) => {
   );
 };
 
-export const AgentEntry = ({ agent, now }: { agent: AgentSummary; now: number }) => {
+export const AgentEntry = ({ agent, now, stoppable = true }: { agent: AgentSummary; now: number; stoppable?: boolean }) => {
   const t = use_t();
   const catalog = use_store(models_store, (state) => state.catalog);
   const [stopping, set_stopping] = useState(false);
@@ -77,7 +77,7 @@ export const AgentEntry = ({ agent, now }: { agent: AgentSummary; now: number })
         <span className="agent-entry-meta">
           {meta}
         </span>
-        {running && (
+        {running && stoppable && (
           <IconButton size="sm" label={t("agent.cancel")} disabled={stopping} onClick={() => void stop()}>
             <CircleStopIcon />
           </IconButton>

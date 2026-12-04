@@ -34,7 +34,8 @@ const model = (id: string, extra: Partial<ModelEntry> = {}): ModelEntry => ({
 
 const catalog = {
   models: [model("vendor/a", { pro: { id: "vendor/a-pro", label: "A Pro" } }), model("vendor/b")],
-  side: { title: "s", overseer: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" },
+  side: { title: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" },
+  review: { models: [], effort: "medium", plans: {} },
   side_models: [],
   image_models: [],
 };

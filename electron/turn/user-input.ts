@@ -12,7 +12,7 @@ export type ImageReader = (id: string, mime: string, rules: NativeSize[]) => Pro
 type Piece = { text: string } | { image: string };
 
 export const steer_prefix =
-  "[The user sent this while you were working on this turn. Reply to it in your next visible output before your next tool call, in one or two sentences, then keep working. It does not end the turn.]";
+  "[The user sent this while you were working on this turn. Answer it in one or two sentences of reply text, the text the user reads in the chat, then keep working. Your thinking is never shown to the user, so an answer written only in your thinking never reaches them. It does not end the turn.]";
 
 export const continuation_text = "Your last message hit the model's maximum output length and was cut off. Continue exactly where you left off and keep going until the task is finished. Do not start over or repeat what you already wrote.";
 

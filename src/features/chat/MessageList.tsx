@@ -1,13 +1,15 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useLayoutEffect, useMemo } from "react";
 import type { Chat } from "../../../shared/chat.ts";
 import { undoable_turn } from "../../../shared/file-changes.ts";
 import { ArrowDownIcon } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { last_assistant } from "../../state/chat-view-reduce.ts";
 import { regenerable_turn, turn_segments } from "../../state/turn-groups.ts";
+import { dock_offset } from "../shell/dock-offset.ts";
 import { AssistantMessage } from "./AssistantMessage.tsx";
 import { last_own_send, plan_state } from "./assistant-blocks.ts";
 import { stepless_summary_after, summary_line_step } from "./compaction-line.ts";
+import { turns_before_note } from "./note-rows.ts";
 import { chat_rows } from "./quiet-runs.ts";
 import { QuietRun } from "./QuietRun.tsx";
 import { CompactionRow } from "./StepRows.tsx";
@@ -28,6 +30,9 @@ export const MessageList = ({ chat_id, chat }: MessageListProps) => {
   const last_id = messages.at(-1)?.id ?? "";
   const summary_after = useMemo(() => stepless_summary_after(messages, chat.summary), [messages, chat.summary]);
   const rows = useMemo(() => chat_rows(segments, summary_after), [segments, summary_after]);
+  const before_note = useMemo(() => turns_before_note(rows, summary_after), [rows, summary_after]);
+
+  useLayoutEffect(() => dock_offset(content.current), [content]);
 
   return (
     <div className="chat-slot">
@@ -56,13 +61,14 @@ export const MessageList = ({ chat_id, chat }: MessageListProps) => {
                 summary_after={summary_after}
                 retry_from={segment === segments.at(-1) ? regenerable : null}
                 scheduled_run={row.scheduled_run}
+                before_note={before_note.has(segment)}
               />
             );
           })}
         </div>
       </div>
       {away && (
-        <button type="button" className="jump-latest raised-surface" onClick={jump}>
+        <button type="button" ref={dock_offset} className="jump-latest raised-surface" onClick={jump}>
           <ArrowDownIcon />
           <span>{t("composer.jump_latest")}</span>
         </button>

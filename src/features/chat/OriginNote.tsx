@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { parse_report_events, parse_update_batch, type AgentNote } from "../../../shared/agent-notes.ts";
 import type { CommandOrigin, UserMessage, UserOrigin } from "../../../shared/chat.ts";
-import { parse_workflow_notice, split_workflow_notices } from "../../../shared/workflow-notes.ts";
 import { CollapsibleBody } from "../../components/Collapsible.tsx";
 import { ChevronRightIcon, ClipboardListIcon, CritterMark, MessageSquareIcon, RetryIcon, UndoIcon, WorkflowIcon, type IconComponent } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import type { MessageKey } from "../../i18n/translate.ts";
 import { AgentNoteRow } from "./AgentNoteRow.tsx";
+import { workflow_notes_of } from "./note-rows.ts";
 import { ScheduledRunNote } from "./RunDivider.tsx";
 import { WorkflowNoteRow } from "./WorkflowNoteRow.tsx";
 
@@ -38,7 +38,7 @@ export const OriginNote = ({ message }: { message: UserMessage }) => {
   if (message.origin === "scheduled") {
     return <ScheduledRunNote message={message} />;
   }
-  const workflow_notes = message.origin === "workflow" ? split_workflow_notices(message.text).flatMap((text) => parse_workflow_notice(text) ?? []) : [];
+  const workflow_notes = workflow_notes_of(message);
   if (workflow_notes.length) {
     return (
       <>

@@ -3,7 +3,6 @@ import type { ToolContext } from "../tools/types.ts";
 import { last_human_id } from "./context.ts";
 import { decide_command, type CommandDecision } from "./decide.ts";
 import { command_input } from "./review.ts";
-import { command_sleep_reason, rejected_text } from "./sleep.ts";
 import { changed_pins, type PinChange } from "./source-read.ts";
 import type { Dialect } from "./statements.ts";
 import { scripts_changed_text } from "./verdict-text.ts";
@@ -70,11 +69,6 @@ export const reviewed_until_stable = async (
   settle: (decision: CommandDecision, rechecked: boolean) => Promise<Settled>,
 ): Promise<Settled> => {
   ctx.signal.throwIfAborted();
-  const sleep = command_sleep_reason(ctx, spec.command, spec.shell);
-  if (sleep) {
-    const text = rejected_text(sleep);
-    return { kind: "denied", text, output: text };
-  }
   let changed: PinChange[] = [];
   for (let pass = 1; ; pass += 1) {
     const decision = await command_pass(ctx, spec, changed);

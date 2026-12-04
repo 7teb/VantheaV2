@@ -8,7 +8,7 @@ import type { Settings } from "../../shared/settings.ts";
 import type { ToolFailure } from "../../shared/tool-failure.ts";
 import type { ToolView } from "../../shared/tool-view.ts";
 
-export type ToolProfile = "main" | "plan" | "explore" | "worker";
+export type ToolProfile = "main" | "plan" | "explore" | "worker" | "lead";
 
 export type JsonSchema = {
   type: "object";
@@ -23,7 +23,7 @@ export type SideMessage = { role: "system" | "user" | "assistant"; content: stri
 
 export type SideModelCall = (role: SideModelRole, messages: SideMessage[], max_tokens: number | null, signal: AbortSignal) => Promise<string>;
 
-export type ReviewCall = { session_id: string; system: string; parts: { text: string; marker: boolean }[]; schema: { name: string; schema: JsonSchema } };
+export type ReviewCall = { session_id: string; cwd?: string; system: string; parts: { text: string; marker: boolean }[]; schema: { name: string; schema: JsonSchema } };
 
 export type ReviewReply = { text: string; finish_reason: string | null; usage: ReviewUsage | null };
 
@@ -33,6 +33,7 @@ export type ReviewHistory = { records: ReviewRecord[]; steps: ReviewStep[]; earl
 
 export type ActorReview = {
   actor: ReviewActor;
+  lead?: { id: string; name: string };
   model: ModelEntry;
   call: ReviewModelCall;
   history: () => Promise<ReviewHistory>;

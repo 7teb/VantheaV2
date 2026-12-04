@@ -5,7 +5,7 @@ import { CollapsibleBody } from "../../components/Collapsible.tsx";
 import { ChevronRightIcon, ShieldTerminalIcon } from "../../components/icons.tsx";
 import { LabelMorph } from "../../components/LabelMorph.tsx";
 import { use_t } from "../../i18n/index.ts";
-import { open_agent_run } from "../../state/agents.ts";
+import { open_agent } from "../../state/agent-team.ts";
 import { AgentCritter } from "./AgentCritter.tsx";
 import { AgentRunMark } from "./AgentRunMark.tsx";
 import { DraftLines } from "./DraftLines.tsx";
@@ -14,7 +14,7 @@ import { is_reviewing } from "./review-phase.ts";
 import { ReviewingLabel } from "./ReviewPending.tsx";
 import { RowDetail } from "./RowMeta.tsx";
 import { has_body, is_agent_message, opens_by_itself } from "./tool-body.ts";
-import { is_active_status, started_run, tool_label, tool_meta } from "./tool-meta.ts";
+import { is_active_status, started_run, text_arg, tool_label, tool_meta } from "./tool-meta.ts";
 import { todo_count } from "./tool-summary.ts";
 import { WorkingLetters } from "../../components/WorkingLetters.tsx";
 import { WebSearchRow, shows_web_row } from "./WebSearchRow.tsx";
@@ -69,7 +69,7 @@ const PlainToolRow = ({ chat_id, step, running = false, main_chat = false }: Too
         className="tool-row-head"
         aria-expanded={expandable ? open : undefined}
         disabled={!expandable && !run}
-        onClick={() => (run ? open_agent_run({ agent_id: run.agent_id, run_id: run.run_id }) : set_chosen(!open))}
+        onClick={() => (run ? open_agent({ agent_id: run.agent_id, run_id: run.run_id }, text_arg(step, "profile") === "lead") : set_chosen(!open))}
       >
         <span className="tool-row-icon">
           {step.status !== "denied" && tool_meta(step).icon === "agent" ? <AgentCritter step={step} /> : <Icon plain />}

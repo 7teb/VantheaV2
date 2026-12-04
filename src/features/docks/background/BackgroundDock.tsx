@@ -5,18 +5,21 @@ import { TrashIcon } from "../../../components/icons.tsx";
 import { Skeleton, SkeletonLines } from "../../../components/Skeleton.tsx";
 import { use_clock } from "../../../components/use-clock.ts";
 import { use_t } from "../../../i18n/index.ts";
+import { team_store } from "../../../state/agent-team.ts";
 import { agents_store, load_agents } from "../../../state/agents.ts";
 import { background_store, clear_finished_tasks, load_background } from "../../../state/background.ts";
 import { toggle_task_section, ui_store, type TaskSection } from "../../../state/ui.ts";
 import { use_store } from "../../../state/use-store.ts";
 import { list_status } from "../../../state/workflows-reduce.ts";
 import { workflows_store } from "../../../state/workflows.ts";
-import { AgentEntry } from "../agents/AgentEntry.tsx";
+import { team_of } from "../agents/team-meta.ts";
+import { TeamEntry } from "../agents/TeamEntry.tsx";
+import { TeamPanel } from "../agents/TeamPanel.tsx";
 import { TranscriptPanel } from "../agents/TranscriptPanel.tsx";
 import type { DockViewProps } from "../dock-view.ts";
 import { DockEmpty, DockPanel, DockTitle } from "../DockPanel.tsx";
 import { BackgroundTaskRow } from "./BackgroundTaskRow.tsx";
-import { group_tasks, type TaskEntry } from "./task-groups.ts";
+import { group_tasks, main_members, type TaskEntry } from "./task-groups.ts";
 import { WorkflowEntry } from "./WorkflowEntry.tsx";
 import { WorkflowPanel } from "./WorkflowPanel.tsx";
 import "./BackgroundDock.css";
@@ -62,8 +65,8 @@ const TaskSectionList = ({ section, label, entries, now }: TaskSectionListProps)
       <div className="bg-section-list">
         {entries.map((entry) => {
           switch (entry.kind) {
-            case "agent":
-              return <AgentEntry key={entry.agent.agent_id} agent={entry.agent} now={now} />;
+            case "team":
+              return <TeamEntry key={entry.lead?.agent_id ?? "main"} lead={entry.lead} members={entry.members} now={now} />;
             case "workflow":
               return <WorkflowEntry key={entry.summary.run_id} summary={entry.summary} now={now} />;
             case "shell":
@@ -80,6 +83,7 @@ export const BackgroundDock = ({ visible, chat_id }: DockViewProps) => {
   const agents_status = use_store(agents_store, (state) => state.status);
   const agents = use_store(agents_store, (state) => state.agents);
   const entry = use_store(agents_store, (state) => state.transcript);
+  const team = use_store(team_store, (state) => state);
   const tasks_status = use_store(background_store, (state) => state.status);
   const tasks = use_store(background_store, (state) => state.tasks);
   const runs = use_store(workflows_store, (state) => state.runs);
@@ -100,6 +104,13 @@ export const BackgroundDock = ({ visible, chat_id }: DockViewProps) => {
 
   if (entry !== null) {
     return <TranscriptPanel entry={entry} agents={agents} now={now} />;
+  }
+
+  if (team !== null && team.chat_id === chat_id) {
+    const lead = team.lead_id === null ? null : (agents.find((agent) => agent.agent_id === team.lead_id) ?? null);
+    if (team.lead_id === null || lead !== null) {
+      return <TeamPanel lead={lead} members={lead ? team_of(agents, lead.agent_id) : main_members(agents, workflows)} now={now} />;
+    }
   }
 
   if (open_run !== null) {

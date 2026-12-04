@@ -63,13 +63,33 @@ const rename_with_retry_sync = (from: string, to: string) => {
   }
 };
 
+const write_to_disk = async (file: string, data: FileData) => {
+  await fsp.writeFile(file, data);
+  const handle = await fsp.open(file, "r+");
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+};
+
+const write_to_disk_sync = (file: string, data: FileData) => {
+  fs.writeFileSync(file, data);
+  const fd = fs.openSync(file, "r+");
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
 const write_once = async (file: string, data: FileData) => {
   const generation = generations.get(file) ?? 0;
   const superseded = () => (generations.get(file) ?? 0) !== generation;
   const temp = temp_path(file);
   await fsp.mkdir(path.dirname(file), { recursive: true });
   try {
-    await fsp.writeFile(temp, data);
+    await write_to_disk(temp, data);
     const renamed = await rename_with_retry(temp, file, superseded);
     if (!renamed) {
       await fsp.rm(temp, { force: true });
@@ -132,7 +152,7 @@ export const write_file_atomic_sync = (file: string, data: FileData) => {
   const temp = temp_path(file);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(temp, data);
+    write_to_disk_sync(temp, data);
     rename_with_retry_sync(temp, file);
   } catch (error) {
     fs.rmSync(temp, { force: true });

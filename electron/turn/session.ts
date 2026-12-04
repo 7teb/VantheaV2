@@ -52,7 +52,7 @@ export type TurnSession = {
   emit: Emitter;
   stream: StreamFn;
   resolve_tools: (profile: ToolProfile) => Tool[];
-  without_tools?: string[];
+  without_tools?: { names: string[]; removed_by: string };
   side_model: SideModelCall;
   wait_decision: (
     call_id: string,

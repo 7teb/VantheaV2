@@ -4,7 +4,7 @@ import type { AgentEvent } from "../events.ts";
 import type { ShellKind } from "../shell.ts";
 import { emit, invoke } from "./channel.ts";
 
-export type AgentProfile = "explore" | "worker";
+export type AgentProfile = "explore" | "worker" | "lead";
 
 export type AgentRunStatus = "running" | "completed" | "failed" | "cancelled" | "interrupted";
 
@@ -32,12 +32,13 @@ export type AgentSummary = {
   without_tools: string[];
   runs: AgentRunSummary[];
   workflow?: AgentWorkflowLink;
+  lead_id?: string;
 };
 
 export type AgentRun = AgentRunSummary &
   Pick<AssistantMessage, "steps" | "retry" | "error" | "context" | "last_seq"> & { agent_id: string; name: string };
 
-export type AgentApproval = { agent_id: string; run_id: string; call_id: string; name: string; request: PendingApprovalRequest };
+export type AgentApproval = { agent_id: string; run_id: string; call_id: string; name: string; lead_name?: string; request: PendingApprovalRequest };
 
 export type AgentApprovals = { chat_id: string; approvals: AgentApproval[] };
 

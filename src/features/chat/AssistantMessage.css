@@ -37,8 +37,8 @@
     animation: fade-up var(--duration-enter) var(--ease-out) backwards;
   }
 
-  .assistant-message > .turn-fold-item:has(+ .assistant-actions) > .turn-fold-clip > .assistant-text:last-child {
-    margin-bottom: 0;
+  .assistant-message > .turn-fold-item[data-text] + .assistant-actions {
+    margin-top: calc(5px - 14px);
   }
 
   .reasoning-row {

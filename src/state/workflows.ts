@@ -1,4 +1,5 @@
 import { api } from "../api/bridge.ts";
+import { close_team } from "./agent-team.ts";
 import { close_agent_run } from "./agents.ts";
 import { failure, type ActionResult } from "./chat-actions.ts";
 import { create_store } from "./create-store.ts";
@@ -10,6 +11,7 @@ export const workflows_store = create_store<WorkflowsState>(empty_workflows);
 export const open_workflow = (run_id: string) => {
   workflows_store.update((state) => show_run(state, run_id));
   close_agent_run();
+  close_team();
   if (ui_store.get().dock.kind !== "background") {
     toggle_dock("background");
   }

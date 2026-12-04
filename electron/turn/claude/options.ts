@@ -14,14 +14,15 @@ const efforts: readonly EffortLevel[] = ["low", "medium", "high", "xhigh", "max"
 
 const min_compact_window = 100_000;
 
-export const claude_effort = (session: TurnSession): EffortLevel => {
-  const effort = api_effort(session.model, session.effort);
+export const claude_effort_level = (effort: string, model: Pick<ModelEntry, "label">): EffortLevel => {
   const level = efforts.find((entry) => entry === effort);
   if (!level) {
-    throw new ModelError("claude_model", `Claude Code does not take the effort ${effort} for ${session.model.label}.`);
+    throw new ModelError("claude_model", `Claude Code does not take the effort ${effort} for ${model.label}.`);
   }
   return level;
 };
+
+export const claude_effort = (session: TurnSession): EffortLevel => claude_effort_level(api_effort(session.model, session.effort), session.model);
 
 export const compact_window = (model: ModelEntry): number => Math.max(min_compact_window, Math.floor(model.context_length * compact_threshold(model)));
 

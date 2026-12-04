@@ -25,7 +25,7 @@ import {
   type RunRecord,
 } from "./records.ts";
 
-export type NewAgent = Pick<AgentRecord, "chat_id" | "name" | "description" | "topic" | "scope" | "model" | "effort" | "profile" | "without_tools" | "project_root" | "workflow">;
+export type NewAgent = Pick<AgentRecord, "chat_id" | "name" | "description" | "topic" | "scope" | "model" | "effort" | "profile" | "without_tools" | "project_root" | "workflow" | "lead_id">;
 
 export type AgentLookup = { agent: AgentRecord } | { agent: null; error: string };
 
@@ -176,7 +176,10 @@ export const remove_agents = async (agent_ids: string[]): Promise<void> => {
 
 const prune = () => {
   const in_running_workflow = (record: AgentRecord) => record.workflow !== undefined && get_run(record.workflow.run_id)?.summary.status === "running";
-  const idle = [...agents.values()].filter((record) => record.runs.length > 0 && !starting.has(record) && !is_running(record) && !in_running_workflow(record)).sort(newest_first);
+  const leading = new Set([...agents.values()].flatMap((record) => (record.lead_id && is_running(record) ? [record.lead_id] : [])));
+  const idle = [...agents.values()]
+    .filter((record) => record.runs.length > 0 && !starting.has(record) && !is_running(record) && !in_running_workflow(record) && !leading.has(record.agent_id))
+    .sort(newest_first);
   const excess = agents.size - max_stored_agents;
   if (excess > 0) {
     void remove_agents(idle.slice(-excess).map((record) => record.agent_id));
@@ -203,6 +206,29 @@ export const move_project_agents = (old_path: string, next_path: string): void =
   save_index();
 };
 
+export const flag_interrupt_notice = (agent_id: string): void => {
+  const record = agents.get(agent_id);
+  if (record) {
+    record.interrupt_notice = true;
+  }
+};
+
+export const interrupt_notices = (): AgentRecord[] => [...agents.values()].filter((record) => record.interrupt_notice);
+
+const drop_interrupt_flags = (agent_ids: string[]): boolean => {
+  const flagged = interrupt_notices().filter((record) => agent_ids.includes(record.agent_id) || (record.lead_id !== undefined && agent_ids.includes(record.lead_id)));
+  for (const record of flagged) {
+    delete record.interrupt_notice;
+  }
+  return flagged.length > 0;
+};
+
+export const clear_interrupt_notices = (agent_ids: string[]): void => {
+  if (drop_interrupt_flags(agent_ids)) {
+    save_index();
+  }
+};
+
 export const begin_run = (record: AgentRecord, prompt: string, parent_message_id: string, parent_call_id?: string): RunRecord => {
   const now = now_iso();
   const run: RunRecord = {
@@ -218,6 +244,7 @@ export const begin_run = (record: AgentRecord, prompt: string, parent_message_id
   };
   record.runs = trim_runs([...record.runs, run]);
   record.updated_at = now;
+  drop_interrupt_flags([record.agent_id]);
   save_index();
   changed(record);
   return run;

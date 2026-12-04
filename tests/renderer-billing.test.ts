@@ -18,11 +18,14 @@ const entry = (id: string, label: string): ModelEntry => ({
   reasoning_passback: true,
 });
 
-const side = { title: "s", overseer: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" };
+const side = { title: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" };
+
+const review = { models: [], effort: "medium", plans: {} };
 
 const api_catalog: ModelCatalog = {
   models: [entry("deepseek/deepseek-v4.1-flash-1017", "DeepSeek"), entry("openai/gpt-6.2-sol", "GPT-6.2 Sol")],
   side,
+  review,
   side_models: [],
   image_models: [],
 };
@@ -34,6 +37,7 @@ const plan_catalog: ModelCatalog = {
     { ...entry("openai/gpt-6-luna", "GPT-6 Luna"), pro: { id: "openai/gpt-6-luna-pro", label: "GPT-6 Luna Pro" } },
   ],
   side,
+  review,
   side_models: [],
   image_models: [],
   plan_ids: ["openai/gpt-6.2-sol", "openai/gpt-6.2-sol-pro"],
@@ -60,6 +64,7 @@ const view = (billing: BillingMode, model: string): SettingsView => ({
   billing,
   inactive_billing_model: "",
   claude_billing: "api",
+  review: { model: "", route: "api" },
   secrets: { openrouter: false, tavily: false },
 });
 

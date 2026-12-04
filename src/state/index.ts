@@ -1,5 +1,6 @@
 import { remote_client } from "../api/bridge.ts";
 import { init_agent_approvals } from "./agent-approvals.ts";
+import { init_agent_team } from "./agent-team.ts";
 import { init_agents } from "./agents.ts";
 import { init_artifacts } from "./artifacts.ts";
 import { init_attention } from "./attention.ts";
@@ -49,6 +50,7 @@ export const init_state = (): void => {
   init_computer();
   init_background();
   init_agents();
+  init_agent_team();
   init_workflows();
   init_agent_approvals();
   init_full_window();

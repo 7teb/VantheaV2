@@ -14,16 +14,22 @@ import { app_closed_end, create_live, final_report, last_text, live_run, live_ru
 import { deliver_to, forget_chat_peers, on_peer_ended, return_undelivered } from "./peers.ts";
 import { sync_open_questions } from "./questions.ts";
 import { current_run, is_running, public_run, public_summary, type AgentRecord } from "./records.ts";
-import { drop_agent_notes, wake_idle } from "./reports.ts";
-import { drive, with_open_questions } from "./run-drive.ts";
+import { deliver_report, drop_agent_notes, hold_report, wake_idle } from "./reports.ts";
+import { label_of, profile_text } from "./roster.ts";
+import { drive, lead_report, with_open_questions } from "./run-drive.ts";
+import { parent_tools } from "./session.ts";
+import { lead_of, parent_key, running_members, team_members } from "./team.ts";
 import type { WorkflowAgentLink } from "./workflow-agent.ts";
 import {
   begin_run,
   chat_agents,
+  clear_interrupt_notices,
   create_agent,
   end_run,
+  flag_interrupt_notice,
   get_agent, retain_agent,
   init_agent_store,
+  interrupt_notices,
   load_context,
   remove_agents,
   running_in_chat,
@@ -53,7 +59,7 @@ export type RunContext = {
   workflow?: WorkflowAgentLink;
 };
 
-export type DeployRequest = RunContext & Pick<AgentRecord, "name" | "description" | "topic" | "scope" | "profile" | "without_tools" | "effort"> & { model: ModelEntry; model_id?: string };
+export type DeployRequest = RunContext & Pick<AgentRecord, "name" | "description" | "topic" | "scope" | "profile" | "without_tools" | "effort" | "lead_id"> & { model: ModelEntry; model_id?: string };
 
 export type StartedRun = { agent: AgentSummary; run: AgentRunSummary };
 
@@ -67,9 +73,45 @@ const current_deps = (): AgentDeps => {
   return deps;
 };
 
+const interrupt_reason = (lead: AgentRecord, flagged: AgentRecord[]): string => {
+  const team = team_members(lead);
+  const interrupted = team.filter((member) => flagged.includes(member));
+  const labels = interrupted.length ? `: ${interrupted.map(label_of).join(", ")}` : "";
+  return `error app_closed: The app was closed while this lead and its team were running. ${interrupted.length} of its ${team.length} members were interrupted with it${labels}. get_agent_status with the lead's agent_id lists the team; continue_agent on the lead continues it with its team knowledge, and it can continue its members.`;
+};
+
+const hold_interrupt_notices = () => {
+  const flagged = interrupt_notices();
+  const covered = new Set<AgentRecord>();
+  for (const lead of flagged) {
+    const run = current_run(lead);
+    if (lead.profile !== "lead" || !run) {
+      continue;
+    }
+    for (const record of [lead, ...team_members(lead)]) {
+      covered.add(record);
+    }
+    hold_report({
+      chat_id: lead.chat_id,
+      agent_id: lead.agent_id,
+      run_id: run.run_id,
+      name: lead.name,
+      profile: profile_text(lead),
+      model: lead.model,
+      status: "interrupted",
+      started_at: run.started_at,
+      ended_at: run.ended_at ?? run.started_at,
+      report_path: null,
+      stop_reason: interrupt_reason(lead, flagged),
+    });
+  }
+  clear_interrupt_notices(flagged.filter((record) => !covered.has(record)).map((record) => record.agent_id));
+};
+
 export const init_agents = async (options: AgentDeps): Promise<void> => {
   deps = options;
   await init_agent_store(options.dir);
+  hold_interrupt_notices();
 };
 
 export const find_agent_model = async (id: string): Promise<ModelEntry> => {
@@ -81,8 +123,8 @@ export const find_agent_model = async (id: string): Promise<ModelEntry> => {
   return listed_model(listed);
 };
 
-export const validate_without_tools = (profile: AgentProfile, names: string[], settings: Settings, model: ModelEntry): string[] => {
-  const offered = current_deps().resolve_tools(profile, settings, model).map((tool) => tool.spec.name);
+export const validate_without_tools = (profile: AgentProfile, names: string[], settings: Settings, model: ModelEntry, member = false): string[] => {
+  const offered = parent_tools(current_deps().resolve_tools(profile, settings, model), member).map((tool) => tool.spec.name);
   const unknown = names.filter((name) => !offered.includes(name));
   if (unknown.length) {
     throw new Error(`without_tools can only remove tools of the ${profile} profile; ${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} not among them. Tools of the ${profile} profile: ${offered.join(", ")}.`);
@@ -124,7 +166,28 @@ const launch = (agent: AgentRecord, request: RunContext, model: ModelEntry, cont
   return { agent: public_summary(agent), run: public_run(run) };
 };
 
+const ensure_lead_live = (lead: AgentRecord | null) => {
+  if (lead && !reachable_live(lead)) {
+    throw new Error(`Lead ${label_of(lead)} is not running, so it cannot start a run of a team member.`);
+  }
+};
+
+const ensure_lead = (request: DeployRequest) => {
+  if (!request.lead_id) {
+    return;
+  }
+  const lead = get_agent(request.lead_id);
+  if (!lead || lead.chat_id !== request.chat_id || lead.profile !== "lead") {
+    throw new Error(`Agent ${request.lead_id} is not a lead of this chat, so it cannot have team members.`);
+  }
+  if (request.profile === "lead") {
+    throw new Error("A lead cannot deploy another lead.");
+  }
+  ensure_lead_live(lead);
+};
+
 export const deploy_agent = (request: DeployRequest): StartedRun => {
+  ensure_lead(request);
   if (!request.workflow) {
     ensure_capacity(request.chat_id);
   }
@@ -140,6 +203,7 @@ export const deploy_agent = (request: DeployRequest): StartedRun => {
     without_tools: request.without_tools,
     project_root: request.project_root,
     ...(request.workflow ? { workflow: { run_id: request.workflow.run_id, index: request.workflow.index } } : {}),
+    ...(request.lead_id ? { lead_id: request.lead_id } : {}),
   });
   return launch(agent, request, request.model, [], no_stored_context);
 };
@@ -168,13 +232,14 @@ export const continue_agent = async (agent: AgentRecord, request: RunContext): P
     const stored = await stored_agent_context(agent);
     ensure_idle(agent);
     ensure_capacity(agent.chat_id);
+    ensure_lead_live(lead_of(agent));
     return launch(agent, request, model, context, stored);
   } finally {
     release();
   }
 };
 
-export const cancel_agent = (agent: AgentRecord): boolean => {
+const stop_run = (agent: AgentRecord): boolean => {
   const run = current_run(agent);
   if (run?.status !== "running") {
     return false;
@@ -185,7 +250,46 @@ export const cancel_agent = (agent: AgentRecord): boolean => {
   }
   end_run(agent.agent_id, run.run_id, "cancelled", live ? last_text(live.transcript) : "");
   on_peer_ended(agent);
+  wake_idle(parent_key(agent));
   wake_idle(agent.chat_id);
+  return true;
+};
+
+const tell_lead = (agent: AgentRecord, lead: AgentRecord) => {
+  const run = current_run(agent);
+  if (!run || !reachable_live(lead)) {
+    return;
+  }
+  deliver_report({
+    chat_id: agent.chat_id,
+    agent_id: agent.agent_id,
+    run_id: run.run_id,
+    name: agent.name,
+    profile: profile_text(agent),
+    model: agent.model,
+    status: "cancelled",
+    started_at: run.started_at,
+    ended_at: run.ended_at ?? new Date().toISOString(),
+    report_path: null,
+    stop_reason: "stopped from outside your team, by the user or the main agent; no report was written",
+    lead_id: lead.agent_id,
+  });
+};
+
+export const cancel_agent = (agent: AgentRecord, origin: "parent" | "outside" = "outside"): boolean => {
+  if (agent.profile === "lead") {
+    const members = running_members(agent);
+    const lead_stopped = stop_run(agent);
+    const stopped = members.map(stop_run);
+    return lead_stopped || stopped.some(Boolean);
+  }
+  if (!stop_run(agent)) {
+    return false;
+  }
+  const lead = lead_of(agent);
+  if (lead && origin === "outside") {
+    tell_lead(agent, lead);
+  }
   return true;
 };
 
@@ -200,6 +304,11 @@ export const message_agent = (agent: AgentRecord, text: string): boolean => {
 
 export const clear_chat_agents = async (chat_id: string): Promise<void> => {
   drop_agent_notes(chat_id);
+  for (const agent of chat_agents(chat_id)) {
+    if (agent.profile === "lead") {
+      drop_agent_notes(agent.agent_id);
+    }
+  }
   forget_chat_peers(chat_id);
   const owned = chat_agents(chat_id).map((agent) => agent.agent_id);
   const settling: Promise<void>[] = [];
@@ -215,15 +324,21 @@ export const clear_chat_agents = async (chat_id: string): Promise<void> => {
   await remove_agents(owned);
 };
 
+const is_lead_run = (live: LiveRun) => get_agent(live.agent_id)?.profile === "lead";
+
 export const shutdown_agents_sync = (): void => {
   const reports = new Map(live_runs().map((live) => [live.run_id, with_open_questions({ agent_id: live.agent_id, name: get_agent(live.agent_id)?.name ?? "Agent" }, final_report(live))]));
   for (const live of live_runs()) {
     return_undelivered(live, true);
   }
-  for (const live of live_runs()) {
+  const ordered = [...live_runs().filter((live) => !is_lead_run(live)), ...live_runs().filter(is_lead_run)];
+  for (const live of ordered) {
+    const agent = get_agent(live.agent_id);
+    const report = reports.get(live.run_id) ?? "";
+    flag_interrupt_notice(live.agent_id);
     live.emit(app_closed_end);
     stop_live(live, "app_closed");
-    end_run(live.agent_id, live.run_id, "interrupted", reports.get(live.run_id) ?? "");
+    end_run(live.agent_id, live.run_id, "interrupted", agent?.profile === "lead" ? lead_report(agent, report) : report);
   }
   flush_journals_sync();
   save_index_sync();

@@ -1,7 +1,9 @@
+import { useRef } from "react";
 import { agent_blooms, type AgentBloom } from "./agent-blooms.tsx";
 import { agent_sprites, agent_tints, type AgentSprite, type AgentTint } from "./agent-sprites.ts";
 import { class_names } from "./class-names.ts";
 import type { IconProps } from "./icons-base.tsx";
+import { use_offscreen_pause } from "./offscreen.ts";
 import "./critters.css";
 
 type Glyph = { kind: "sprite"; sprite: AgentSprite } | { kind: "bloom"; bloom: AgentBloom };
@@ -27,10 +29,13 @@ const glyph_key = (glyph: Glyph) => (glyph.kind === "sprite" ? glyph.sprite.key 
 type CritterIconProps = { name: string | null; running?: boolean; className?: string };
 
 export const CritterIcon = ({ name, running = false, className }: CritterIconProps) => {
+  const root = useRef<SVGSVGElement>(null);
+  use_offscreen_pause(root, running);
   const hash = name === null ? 0 : name_hash(name);
   const glyph = name === null ? neutral : (glyphs[hash % glyphs.length] as Glyph);
   const tint: AgentTint | undefined = name === null ? undefined : glyph.kind === "sprite" ? glyph.sprite.tint : agent_tints[(hash >>> 8) % agent_tints.length];
   const shared = {
+    ref: root,
     "aria-hidden": true,
     focusable: false,
     className: class_names("critter", running && "is-running", className),

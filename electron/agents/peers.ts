@@ -9,9 +9,10 @@ import { live_run, reachable_live, unreachable_state, type LiveRun } from "./liv
 import { received_message, sent_message, sent_messages, type SentMessage } from "./peer-steps.ts";
 import { answer_question, ask_question, close_question, close_questions_to, forget_chat_questions } from "./questions.ts";
 import { current_run, type AgentRecord } from "./records.ts";
-import { queue_digest } from "./reports.ts";
+import { queue_digest, wake_idle } from "./reports.ts";
 import { label_of } from "./roster.ts";
 import { find_agent, get_agent, hold_message } from "./store.ts";
+import { lead_of, parent_key, parent_phrase, same_level } from "./team.ts";
 
 export type PeerSender = { agent: AgentRecord; live: LiveRun };
 
@@ -23,6 +24,7 @@ const pair_key = (chat_id: string, a: string, b: string) => `${chat_id}|${[a, b]
 
 export const deliver_to = (live: LiveRun, entry: InboxEntry): void => {
   live.inbox.push(entry);
+  wake_idle(live.agent_id);
 };
 
 const new_message_id = () => `msg_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
@@ -44,16 +46,34 @@ const is_empty = (steps: Step[], peer_id: string): boolean => {
   return anchor >= 0 && !steps.slice(anchor + 1).some(counts_as_work);
 };
 
-const queued_text = (to: string, message_id: string, request: PeerRequest): string => {
+const queued_text = (sender: AgentRecord, to: string, message_id: string, request: PeerRequest): string => {
   const head = `In the inbox of ${to} as ${message_id}; it arrives at its next round boundary.`;
   if (request.type !== "question") {
     return `${head} Keep working.`;
   }
-  return `${head} The question does not block you: keep working. The answer arrives at your next round boundary; if you finish first, it is kept for your next run and the main agent is told. Do not stop or idle to wait for it.`;
+  return `${head} The question does not block you: keep working. The answer arrives at your next round boundary; if you finish first, it is kept for your next run and ${parent_phrase(sender)} is told. Do not stop or idle to wait for it.`;
 };
 
-const not_running_text = (target: AgentRecord, to: string, type: PeerRequest["type"]) =>
-  `${to} ${unreachable_state(target)}, so this ${type} was not sent; only an answer reaches an agent that has finished. get_agent_status with agent_id ${target.agent_id} gives its report. Only the main agent can continue it, with continue_agent.`;
+const not_running_text = (sender: AgentRecord, target: AgentRecord, to: string, type: PeerRequest["type"]) =>
+  `${to} ${unreachable_state(target)}, so this ${type} was not sent; only an answer reaches an agent that has finished. get_agent_status with agent_id ${target.agent_id} gives its report. Only ${parent_phrase(sender)} can continue it, with continue_agent.`;
+
+const peer_refusal = (sender: AgentRecord, target: AgentRecord, to: string): string | null => {
+  if (same_level(sender, target)) {
+    return null;
+  }
+  const sender_lead = lead_of(sender);
+  const target_lead = lead_of(target);
+  if (sender_lead?.agent_id === target.agent_id) {
+    return `${to} is your lead, not a peer; reach it with message_lead.`;
+  }
+  if (target_lead?.agent_id === sender.agent_id) {
+    return `${to} is a member of your team; instruct it with message_agent.`;
+  }
+  if (target_lead && !sender_lead) {
+    return `${to} is a member of the team of ${label_of(target_lead)}, so message_peer cannot reach it. Message its lead ${label_of(target_lead)} instead.`;
+  }
+  return `${to} is not in your team, so message_peer cannot reach it. Tell your lead with message_lead; the leads settle it.`;
+};
 
 const same_message = (sent: SentMessage, request: PeerRequest): boolean =>
   sent.view.type === request.type && sent.in_reply_to === request.in_reply_to && same_subject(sent.view.about, request.about) && same_subject(sent.text, request.text);
@@ -80,20 +100,27 @@ const track_exchange = (sender: PeerSender, target: AgentRecord, target_live: Li
 
 const hold_answer = (target: AgentRecord, entry: PeerEntry, line: string) => {
   hold_message(target.agent_id, entry);
-  queue_digest(target.chat_id, `${line}. ${label_of(target)} has finished, so the answer ${entry.message_id} is kept for its next run; continue_agent with agent_id ${target.agent_id} delivers it.`);
+  queue_digest(parent_key(target), `${line}. ${label_of(target)} has finished, so the answer ${entry.message_id} is kept for its next run; continue_agent with agent_id ${target.agent_id} delivers it.`);
 };
+
+const main_text = (sender: AgentRecord): string =>
+  lead_of(sender) ? "The main agent is not a peer and you cannot reach it; tell your lead with message_lead." : "The main agent is not a peer; reach it with message_main_agent.";
 
 export const send_peer = async (sender: PeerSender, request: PeerRequest): Promise<ToolResult> => {
   const found = find_agent(request.to, sender.agent.chat_id);
   if (!found.agent) {
     const main = /^main(\s|$)/i.test(request.to.trim());
-    return { status: "failed", text: main ? "The main agent is not a peer; reach it with message_main_agent." : found.error, view: null };
+    return { status: "failed", text: main ? main_text(sender.agent) : found.error, view: null };
   }
   const target = found.agent;
   if (target.agent_id === sender.agent.agent_id) {
     return { status: "failed", text: "That is your own id; message_peer sends to another agent of this chat.", view: null };
   }
   const [from, to] = [label_of(sender.agent), label_of(target)];
+  const refusal = peer_refusal(sender.agent, target, to);
+  if (refusal) {
+    return { status: "failed", text: refusal, view: null };
+  }
   const view = (message_id: string, outcome: PeerOutcome): ToolView => ({
     kind: "peer_message",
     message_id,
@@ -107,7 +134,7 @@ export const send_peer = async (sender: PeerSender, request: PeerRequest): Promi
   const answer = request.type === "answer";
   const live = reachable_live(target);
   if (!answer && !live) {
-    return { status: "failed", text: not_running_text(target, to, request.type), view: view("", "not_running") };
+    return { status: "failed", text: not_running_text(sender.agent, target, to, request.type), view: view("", "not_running") };
   }
   const steps = sender.live.transcript.steps;
   const duplicate = sent_messages(steps).find(
@@ -135,7 +162,8 @@ export const send_peer = async (sender: PeerSender, request: PeerRequest): Promi
   const answered = answer && request.in_reply_to ? answer_question(request.in_reply_to, target.agent_id, sender.agent.agent_id) : null;
   if (!live) {
     hold_answer(target, entry, line);
-    const text = `${to} has finished. Your answer ${message_id} is kept and reaches it when the main agent continues it; the main agent was told. Keep working.`;
+    const parent = parent_phrase(sender.agent);
+    const text = `${to} has finished. Your answer ${message_id} is kept and reaches it when ${parent} continues it; ${parent} was told. Keep working.`;
     return { status: "done", text, view: view(message_id, "held") };
   }
   deliver_to(live, entry);
@@ -152,11 +180,11 @@ export const send_peer = async (sender: PeerSender, request: PeerRequest): Promi
       at: Date.now(),
     });
   }
-  queue_digest(sender.agent.chat_id, line);
+  queue_digest(parent_key(sender.agent), line);
   if (!answered) {
     track_exchange(sender, target, live, empty);
   }
-  return { status: "done", text: queued_text(to, message_id, request), view: view(message_id, "queued") };
+  return { status: "done", text: queued_text(sender.agent, to, message_id, request), view: view(message_id, "queued") };
 };
 
 const unread_ids = (agent: AgentRecord): Set<string> => {
@@ -175,7 +203,7 @@ export const on_peer_ended = (agent: AgentRecord): void => {
       deliver_to(live, { from: "app", text: `${name} ended without an answer to your question ${question.message_id} about ${question.about}; get_agent_status with agent_id ${agent.agent_id} gives its report.` });
       continue;
     }
-    queue_digest(question.chat_id, `${name} ended without answering the question ${question.message_id} of ${agent_label(question.asker_name, question.asker_id)} about ${question.about}; the asker has finished too.`);
+    queue_digest(parent_key(agent), `${name} ended without answering the question ${question.message_id} of ${agent_label(question.asker_name, question.asker_id)} about ${question.about}; the asker has finished too.`);
   }
 };
 
@@ -206,7 +234,7 @@ export const return_undelivered = (live: LiveRun, closing = false): void => {
       continue;
     }
     if (entry.from === "main") {
-      queue_digest(live.chat_id, `${name} ended before it read your message_agent instruction: ${entry.text}`);
+      queue_digest(parent_key(agent), `${name} ended before it read your message_agent instruction: ${entry.text}`);
       continue;
     }
     const line = message_line(agent_label(entry.sender_name, entry.sender_id), name, entry);
@@ -222,7 +250,7 @@ export const return_undelivered = (live: LiveRun, closing = false): void => {
       tell_sender(sender_live, `${name} ended before it read your message ${entry.message_id} (${entry.type}, about ${entry.about}).`, closing);
       continue;
     }
-    queue_digest(live.chat_id, `${name} ended before it read the message ${entry.message_id} (${line}); the sender has finished too.`);
+    queue_digest(parent_key(agent), `${name} ended before it read the message ${entry.message_id} (${line}); the sender has finished too.`);
   }
 };
 

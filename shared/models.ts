@@ -57,7 +57,11 @@ export const with_context_limit = (model: ModelEntry, setting: ModelContext | un
   compact_percent: compact_percent_of(setting),
 });
 
-export type SideModelRole = "title" | "overseer" | "vision" | "reasoning_status" | "transcription" | "git_text";
+export type SideModelRole = "title" | "vision" | "reasoning_status" | "transcription" | "git_text";
+
+export type ReviewPlan = "chatgpt" | "claude";
+
+export type ReviewModels = { models: string[]; effort: string; plans: Record<string, ReviewPlan> };
 
 export type SideModelEntry = { id: string; context_length: number; max_output: number };
 
@@ -66,6 +70,7 @@ export type ImageModelEntry = { id: string; label: string; quality: boolean };
 export type ModelCatalog = {
   models: ModelEntry[];
   side: Record<SideModelRole, string>;
+  review: ReviewModels;
   side_models: SideModelEntry[];
   image_models: ImageModelEntry[];
   plan_ids?: string[];

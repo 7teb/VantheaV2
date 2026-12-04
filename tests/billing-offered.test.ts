@@ -37,9 +37,8 @@ const ids = (models: readonly ModelEntry[]) => models.map((model) => model.id);
 
 const plan_side: PlanSide = {
   title: { model: "openai/gpt-6-luna", effort: "none" },
-  overseer: { model: "openai/gpt-6-luna", effort: "low" },
   vision: { model: "openai/gpt-6-luna", effort: "none" },
-  git_text: { model: "openai/gpt-6-luna", effort: "none" },
+  git_text: { model: "openai/gpt-6-luna", effort: "low" },
 };
 
 test("the side pool follows the order of the account list, not the catalog", () => {
@@ -137,13 +136,13 @@ test("the configured side model is used when the account lists it or the list is
   const { side_pool } = plan_models(catalog, null);
   assert.deepEqual(pick_plan_side("title", plan_side, side_pool, null), { model_id: "openai/gpt-6-luna", effort: "none" });
   const account = [listed("gpt-6.2-sol"), listed("gpt-6-luna")];
-  assert.deepEqual(pick_plan_side("overseer", plan_side, plan_models(catalog, account).side_pool, account), { model_id: "openai/gpt-6-luna", effort: "low" });
+  assert.deepEqual(pick_plan_side("git_text", plan_side, plan_models(catalog, account).side_pool, account), { model_id: "openai/gpt-6-luna", effort: "low" });
 });
 
 test("a side model the account does not list falls back to the first offered model at its lowest effort", () => {
   const account = [listed("gpt-6-astra"), listed("gpt-6.2-sol")];
   const { side_pool } = plan_models(catalog, account);
-  for (const role of ["title", "overseer", "git_text"] as const) {
+  for (const role of ["title", "git_text"] as const) {
     assert.deepEqual(pick_plan_side(role, plan_side, side_pool, account), { model_id: "openai/gpt-6-astra", effort: "low" }, role);
   }
 });
@@ -167,7 +166,7 @@ test("every plan side pick is a plan eligible catalog model, so the completion r
   const accounts = [null, [], [listed("gpt-oss-120b")], [listed("gpt-oss-120b"), listed("gpt-6-astra")], [listed("gpt-6.2-sol")], [listed("gpt-6-luna")]];
   for (const account of accounts) {
     const { side_pool } = plan_models(catalog, account);
-    for (const role of ["title", "overseer", "vision", "git_text"] as const) {
+    for (const role of ["title", "vision", "git_text"] as const) {
       const pick = pick_plan_side(role, plan_side, side_pool, account);
       const picked = catalog.find((model) => model.id === pick.model_id);
       assert.ok(picked && plan_eligible(picked), `${role} with ${JSON.stringify(account)} picked ${pick.model_id}`);

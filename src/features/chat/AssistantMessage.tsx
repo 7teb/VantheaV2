@@ -52,6 +52,7 @@ type AssistantMessageProps = {
   summary_after: string | null;
   retry_from: UserMessage | null;
   scheduled_run: boolean;
+  before_note: boolean;
 };
 
 const same_turn = (before: AssistantMessageProps, after: AssistantMessageProps) =>
@@ -63,10 +64,11 @@ const same_turn = (before: AssistantMessageProps, after: AssistantMessageProps) 
   before.summary_after === after.summary_after &&
   before.retry_from === after.retry_from &&
   before.scheduled_run === after.scheduled_run &&
+  before.before_note === after.before_note &&
   before.messages.length === after.messages.length &&
   before.messages.every((message, index) => message === after.messages[index] && before.accepted.has(message.id) === after.accepted.has(message.id));
 
-export const AssistantMessage = memo(({ chat_id, messages, last_id, busy, last_plan_id, accepted, undoable_id, summary_after, retry_from, scheduled_run }: AssistantMessageProps) => {
+export const AssistantMessage = memo(({ chat_id, messages, last_id, busy, last_plan_id, accepted, undoable_id, summary_after, retry_from, scheduled_run, before_note }: AssistantMessageProps) => {
   const members = messages.filter((message): message is AssistantMessageData => message.role === "assistant");
   const layout = turn_layout(messages);
   const facts = members.map((member) => facts_with(member, layout.lead.get(member.id)));
@@ -89,7 +91,7 @@ export const AssistantMessage = memo(({ chat_id, messages, last_id, busy, last_p
     />
   );
   return (
-    <div ref={frame} className="assistant-message enter-fade-up" data-last={last.id === last_id} data-streaming={last.status === "streaming"}>
+    <div ref={frame} className="assistant-message enter-fade-up" data-last={last.id === last_id} data-streaming={last.status === "streaming"} data-before-note={before_note || undefined}>
       {head && <TurnHead chat_id={chat_id} message_id={leader.id} created_at={leader.created_at} head={head} foldable={fold.foldable} folded={fold.folded} />}
       {messages.map((message) => {
         const summary = summary_after === message.id && <CompactionRow step={summary_line_step} />;
@@ -122,6 +124,7 @@ export const AssistantMessage = memo(({ chat_id, messages, last_id, busy, last_p
               turn_started_at={leader.created_at}
               retry_from={index === members.length - 1 ? retry_from : null}
               scheduled_run={scheduled_run && index === 0}
+              before_note={before_note && index === members.length - 1}
             />
             {summary}
           </Fragment>

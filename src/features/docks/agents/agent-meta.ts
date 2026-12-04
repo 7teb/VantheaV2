@@ -14,6 +14,7 @@ export const status_icons: Record<AgentRunStatus, IconComponent> = {
 export const profile_labels: Record<AgentProfile, MessageKey> = {
   explore: "agent.profile_explore",
   worker: "agent.profile_worker",
+  lead: "agent.profile_lead",
 };
 
 type Timed = Pick<AgentRunSummary, "started_at" | "ended_at">;

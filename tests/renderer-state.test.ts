@@ -57,6 +57,7 @@ const settings = (): Settings => ({
   billing: "api",
   inactive_billing_model: "",
   claude_billing: "api",
+  review: { model: "", route: "api" },
 });
 
 test("settings patches merge objects one level and replace arrays and scalars", () => {

@@ -3,7 +3,7 @@ import type { PermissionMode } from "../../shared/chat.ts";
 import { compact_fraction } from "../../shared/chat.ts";
 import { empty_hooks } from "../../shared/hooks.ts";
 import { default_model_id, flex_base } from "../../shared/models.ts";
-import { billing_modes, claude_billing_modes, compact_percent_range, is_accent_color, min_context_limit, type Language, type McpServerConfig, type McpToolOverride, type ModelContext, type Personality, type ProjectEntry, type Settings } from "../../shared/settings.ts";
+import { billing_modes, claude_billing_modes, compact_percent_range, review_routes, is_accent_color, min_context_limit, type Language, type McpServerConfig, type McpToolOverride, type ModelContext, type Personality, type ProjectEntry, type Settings } from "../../shared/settings.ts";
 import { normalize_hooks } from "../hooks/validate.ts";
 import { as_array, as_boolean, as_record, as_string, clamp_int, is_record, pick } from "../storage/coerce.ts";
 import { folder_name, path_key } from "../storage/paths.ts";
@@ -15,7 +15,7 @@ const search_topics = ["general", "news"] as const;
 const image_qualities = ["auto", "low", "medium", "high"] as const;
 const mcp_tiers: readonly McpTier[] = ["readonly", "state_change", "dangerous", "shell_system"];
 
-const struct_keys = new Set<keyof Settings>(["memory", "web_search", "image_gen", "skills"]);
+const struct_keys = new Set<keyof Settings>(["memory", "web_search", "image_gen", "skills", "review"]);
 
 const max_projects = 500;
 const max_project_name = 80;
@@ -48,6 +48,7 @@ export const default_settings = (): Settings => ({
   billing: "api",
   inactive_billing_model: "",
   claude_billing: "api",
+  review: { model: "", route: "api" },
 });
 
 const model_id = (value: unknown, fallback: string): string => {
@@ -172,7 +173,9 @@ export const normalize_settings = (value: unknown, base: Settings): Settings => 
   const web = as_record(raw.web_search);
   const image = as_record(raw.image_gen);
   const skills = as_record(raw.skills);
+  const review = as_record(raw.review);
   const model = model_id(raw.model, base.model);
+  const review_route = raw.review === undefined && raw.billing === "chatgpt" ? "plan" : base.review.route;
   return {
     language: pick(raw.language, languages, base.language),
     model: flex_base(model) ?? model,
@@ -202,6 +205,7 @@ export const normalize_settings = (value: unknown, base: Settings): Settings => 
     billing: pick(raw.billing, billing_modes, base.billing),
     inactive_billing_model: model_id(raw.inactive_billing_model, base.inactive_billing_model),
     claude_billing: pick(raw.claude_billing, claude_billing_modes, base.claude_billing),
+    review: { model: model_id(review.model, base.review.model), route: pick(review.route, review_routes, review_route) },
   };
 };
 
