@@ -55,10 +55,10 @@ test("plan, recheck, instruction-file and MCP cards carry their own lines", () =
     "plain|This changes AGENTS.md or CLAUDE.md, the rules the automatic review checks against.",
   ]);
   assert.deepEqual(texts({ kind: "write", path: "a.ts", created: false, added: 1, removed: 0, diff: [] }), []);
-  assert.deepEqual(texts({ kind: "mcp", server: "ida", tool: "patch", tier: "dangerous", args_preview: "", scope: null, reason: "Ask mode confirms every MCP tool call." }), [
+  assert.deepEqual(texts({ kind: "mcp", server: "ida", tool: "patch", shell: false, args_preview: "", reason: "Ask mode confirms every MCP tool call." }), [
     "plain|Ask mode confirms every MCP tool call.",
   ]);
-  assert.deepEqual(texts({ kind: "mcp", server: "ida", tool: "patch", tier: "dangerous", args_preview: "", scope: null, review: note({ reason: "Writes memory." }) }), [
+  assert.deepEqual(texts({ kind: "mcp", server: "ida", tool: "patch", shell: false, args_preview: "", review: note({ reason: "Writes memory." }) }), [
     "plain|Automatic review: Writes memory.",
   ]);
 });

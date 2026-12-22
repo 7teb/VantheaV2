@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { approval_skip_ms, skips_unanswered } from "../../shared/approval.ts";
-import type { StepImage, ToolProgress } from "../../shared/chat.ts";
+import type { StepAudio, StepImage, ToolProgress } from "../../shared/chat.ts";
 import type { ToolEndStatus } from "../../shared/events.ts";
 import type { ToolFailure } from "../../shared/tool-failure.ts";
 import type { ToolView } from "../../shared/tool-view.ts";
@@ -11,9 +11,9 @@ import { cap_text, result_cap_tokens } from "../context/estimate.ts";
 import { image_rules } from "../model/image-limits.ts";
 import { as_record } from "../model/json.ts";
 import type { RoundToolCall } from "../model/types.ts";
-import { failure_of, type ContextReading, type Tool, type ToolContext, type ToolImage, type ToolProfile } from "../tools/types.ts";
+import { failure_of, type Tool, type ToolAudio, type ToolContext, type ToolImage, type ToolProfile } from "../tools/types.ts";
 import { unoffered_text } from "../tools/unoffered.ts";
-import { image_url, type CarrierImage } from "./carriers.ts";
+import { audio_part, image_url, type CarrierItem } from "./carriers.ts";
 import type { HookCall } from "../hooks/input.ts";
 import type { PostToolGate } from "../hooks/turn-hooks.ts";
 import type { Emitter, TurnSession } from "./session.ts";
@@ -58,7 +58,7 @@ export const parse_args = (raw: string): Record<string, unknown> | null => {
 const invalid_args_text = (name: string) =>
   `The arguments for ${name} were not a valid JSON object, most often because the response hit the output length limit and was cut off. The tool did not run. Call it again with complete arguments, and split very large content across several smaller calls.`;
 
-const removed_tool_text = (name: string, removed_by: string) =>
+export const removed_tool_text = (name: string, removed_by: string) =>
   `${name} was removed from your tools by ${removed_by}, so the call did not run. Continue without it; if the task cannot be done without it, report that as a blocker.`;
 
 const throttled_progress = (emit: Emitter, call_id: string): ((progress: ToolProgress) => void) => {
@@ -77,15 +77,17 @@ const throttled_progress = (emit: Emitter, call_id: string): ((progress: ToolPro
   };
 };
 
-type ToolOutcome = { aborted: boolean; status: ToolEndStatus; result_text: string; view: ToolView | null; error: string | null; failure?: ToolFailure; images: ToolImage[] };
+type ToolOutcome = { aborted: boolean; status: ToolEndStatus; result_text: string; view: ToolView | null; error: string | null; failure?: ToolFailure; images: ToolImage[]; audio?: ToolAudio };
 
-type KeptImages = { stored: StepImage[]; carried: CarrierImage[]; note: string };
+type Kept<T> = { stored: T[]; carried: CarrierItem[]; note: string };
 
 export type EngineCall = RoundToolCall & { engine_id: string; args: Record<string, unknown> | null; tool: Tool | null };
 
-export type CallResult = { aborted: true } | { aborted: false; status: ToolEndStatus; result_text: string; carried: CarrierImage[]; plan: boolean };
+export type CallResult = { aborted: true } | { aborted: false; status: ToolEndStatus; result_text: string; carried: CarrierItem[]; plan: boolean };
 
-const build_context = (session: TurnSession, call_id: string, profile: ToolProfile, image_count: number, context: () => ContextReading): ToolContext => ({
+export type CallReadings = Pick<ToolContext, "context" | "request">;
+
+const build_context = (session: TurnSession, call_id: string, profile: ToolProfile, image_count: number, readings: CallReadings): ToolContext => ({
   chat_id: session.chat_id,
   turn_id: session.message_id,
   call_id,
@@ -135,7 +137,8 @@ const build_context = (session: TurnSession, call_id: string, profile: ToolProfi
   },
   message_main: session.message_main ?? null,
   send_peer: session.send_peer ?? null,
-  context,
+  context: readings.context,
+  request: readings.request,
 });
 
 const execute_tool = async (
@@ -146,7 +149,7 @@ const execute_tool = async (
   args: Record<string, unknown> | null,
   profile: ToolProfile,
   image_count: number,
-  context: () => ContextReading,
+  readings: CallReadings,
 ): Promise<ToolOutcome> => {
   if (!tool) {
     const removed = session.without_tools;
@@ -158,7 +161,7 @@ const execute_tool = async (
     return { aborted: false, status: "failed", result_text: message, view: null, error: message, images: [] };
   }
   try {
-    const result = await tool.execute(build_context(session, call_id, profile, image_count, context), args);
+    const result = await tool.execute(build_context(session, call_id, profile, image_count, readings), args);
     return {
       aborted: false,
       status: result.status,
@@ -167,6 +170,7 @@ const execute_tool = async (
       error: result.status === "failed" ? result.text.slice(0, 2000) : null,
       ...(result.status === "failed" && result.failure ? { failure: result.failure } : {}),
       images: result.images ?? [],
+      ...(result.audio ? { audio: result.audio } : {}),
     };
   } catch (error) {
     if (session.signal.aborted) {
@@ -179,7 +183,7 @@ const execute_tool = async (
   }
 };
 
-const keep_images = async (session: TurnSession, call_id: string, images: ToolImage[]): Promise<KeptImages> => {
+const keep_images = async (session: TurnSession, call_id: string, images: ToolImage[]): Promise<Kept<StepImage>> => {
   if (!images.length || !session.model.vision) {
     return { stored: [], carried: [], note: "" };
   }
@@ -196,6 +200,23 @@ const keep_images = async (session: TurnSession, call_id: string, images: ToolIm
   }
 };
 
+const keep_audio = async (session: TurnSession, call_id: string, audio: ToolAudio | undefined): Promise<Kept<StepAudio>> => {
+  if (!audio) {
+    return { stored: [], carried: [], note: "" };
+  }
+  const { bytes, format, seconds, label } = audio;
+  const carried = [{ label, audio: audio_part(session.model, { data: bytes.toString("base64"), format }, seconds) }];
+  if (!session.store_audio) {
+    return { stored: [], carried, note: "" };
+  }
+  try {
+    return { stored: [{ id: await session.store_audio(bytes, format), label, seconds }], carried, note: "" };
+  } catch (error) {
+    console.error(`[turn] storing the audio of call ${call_id} in chat ${session.chat_id} failed:`, error);
+    return { stored: [], carried: [], note: `[The audio of this call could not be stored and is not attached: ${error_text(error)}.]` };
+  }
+};
+
 const hook_call = (session: TurnSession, call: EngineCall): HookCall | null =>
   session.hooks && call.tool && call.args ? { name: call.name, args: call.args, tool_use_id: api_call_id(session.call_scope ?? session.message_id, call.engine_id) } : null;
 
@@ -204,7 +225,7 @@ const after_hooks = (session: TurnSession, hooked: HookCall | null, outcome: Too
     ? session.hooks.post_tool(hooked, { status: outcome.status, text: outcome.result_text, view: outcome.view, duration_ms })
     : null;
 
-export const run_call = async (session: TurnSession, call: EngineCall, profile: ToolProfile, image_count: number, context: () => ContextReading): Promise<CallResult> => {
+export const run_call = async (session: TurnSession, call: EngineCall, profile: ToolProfile, image_count: number, readings: CallReadings): Promise<CallResult> => {
   session.emit({ type: "tool_start", call_id: call.engine_id });
   const hooked = hook_call(session, call);
   const pre = hooked && session.hooks ? await session.hooks.pre_tool(hooked) : null;
@@ -216,7 +237,7 @@ export const run_call = async (session: TurnSession, call: EngineCall, profile: 
     return { aborted: false, status: "denied", result_text: pre.text, carried: [], plan: false };
   }
   const started = Date.now();
-  const outcome = await execute_tool(session, call.tool, call.engine_id, call.name, call.args, profile, image_count, context);
+  const outcome = await execute_tool(session, call.tool, call.engine_id, call.name, call.args, profile, image_count, readings);
   if (outcome.aborted) {
     return { aborted: true };
   }
@@ -225,7 +246,8 @@ export const run_call = async (session: TurnSession, call: EngineCall, profile: 
   const runs = [...(pre?.runs ?? []), ...(finished?.runs ?? [])];
   const tool_text = finished?.result_text ?? outcome.result_text;
   const kept = await keep_images(session, call.engine_id, outcome.images);
-  const result_text = kept.note ? `${tool_text}\n${kept.note}` : tool_text;
+  const heard = await keep_audio(session, call.engine_id, outcome.audio);
+  const result_text = [tool_text, kept.note, heard.note].filter(Boolean).join("\n");
   session.emit({
     type: "tool_end",
     call_id: call.engine_id,
@@ -235,10 +257,11 @@ export const run_call = async (session: TurnSession, call: EngineCall, profile: 
     ...(outcome.failure ? { failure: outcome.failure } : {}),
     result_text,
     ...(kept.stored.length ? { images: kept.stored } : {}),
+    ...(heard.stored.length ? { audio: heard.stored } : {}),
     ...(runs.length ? { hooks: runs } : {}),
   });
   if (post?.kind === "aborted") {
     return { aborted: true };
   }
-  return { aborted: false, status: outcome.status, result_text, carried: kept.carried, plan: call.name === "present_plan" && outcome.status === "done" };
+  return { aborted: false, status: outcome.status, result_text, carried: [...kept.carried, ...heard.carried], plan: call.name === "present_plan" && outcome.status === "done" };
 };

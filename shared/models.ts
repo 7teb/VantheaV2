@@ -11,7 +11,21 @@ export type SpeedTier = (typeof speed_tiers)[number];
 
 export type SpeedRoute = { provider_order: string[]; id?: string; max_output?: number; service_tier?: string };
 
-export type ModelChoice = { model: string; effort: string; pro: boolean; tier?: SpeedTier };
+export type ModelChoice = { model: string; effort: string; major?: boolean; pro: boolean; tier?: SpeedTier };
+
+export const major_effort = "major";
+
+export const has_major = (choice: Pick<ModelChoice, "effort" | "major">): boolean => choice.major === true || choice.effort === major_effort;
+
+export const settings_choice = (settings: { model: string; effort: string; major: boolean }): ModelChoice => ({
+  model: settings.model,
+  effort: settings.effort,
+  ...(settings.major ? { major: true } : {}),
+  pro: false,
+});
+
+export const same_choice = (left: ModelChoice | undefined, right: ModelChoice): boolean =>
+  left?.model === right.model && left.effort === right.effort && has_major(left) === has_major(right) && left.pro === right.pro && left.tier === right.tier;
 
 export const verbosity_levels = ["low", "medium", "high", "xhigh", "max"] as const;
 
@@ -26,6 +40,7 @@ export type ModelEntry = {
   default_effort: string;
   major?: string;
   vision: boolean;
+  audio?: boolean;
   context_length: number;
   max_output: number;
   reasoning_passback: boolean;
@@ -39,6 +54,13 @@ export type ModelEntry = {
   service_tier?: string;
   default_context?: ModelContext;
   claude_code?: string;
+};
+
+export const resolve_effort = (model: ModelEntry, effort: string): string => {
+  if (model.efforts.includes(effort)) {
+    return effort;
+  }
+  return effort === major_effort ? (model.major ?? model.efforts.at(-1) ?? model.default_effort) : model.default_effort;
 };
 
 export const context_setting = (model: ModelEntry, stored: ModelContext | undefined): ModelContext | undefined => stored ?? model.default_context;
@@ -157,9 +179,13 @@ export const model_listing = (models: readonly ModelEntry[], id: string): ModelL
 
 export const listed_model = (listed: ModelListing, plan?: PlanServing | null): ModelEntry => with_choice(listed.entry, listed, plan);
 
+const with_plain_effort = (entry: ModelEntry, choice: ModelChoice): ModelChoice =>
+  choice.effort === major_effort ? { ...choice, effort: resolve_effort(entry, choice.effort), major: true } : choice;
+
 export const catalog_choice = (models: readonly ModelEntry[], choice: ModelChoice): ModelChoice => {
-  if (models.some((entry) => entry.id === choice.model)) {
-    return choice;
+  const known = models.find((entry) => entry.id === choice.model);
+  if (known) {
+    return with_plain_effort(known, choice);
   }
 
   const listed = model_listing(models, choice.model);
@@ -167,7 +193,7 @@ export const catalog_choice = (models: readonly ModelEntry[], choice: ModelChoic
     return choice;
   }
 
-  return { ...choice, model: listed.entry.id, pro: choice.pro || listed.pro, ...(listed.tier ? { tier: listed.tier } : {}) };
+  return with_plain_effort(listed.entry, { ...choice, model: listed.entry.id, pro: choice.pro || listed.pro, ...(listed.tier ? { tier: listed.tier } : {}) });
 };
 
 export const find_model = (catalog: ModelCatalog | null, id: string): ModelEntry | null => {
@@ -175,14 +201,14 @@ export const find_model = (catalog: ModelCatalog | null, id: string): ModelEntry
   return listed ? listed_model(listed, catalog) : null;
 };
 
-export const default_model_id = "deepseek/deepseek-v4.1-flash-1017";
+export const default_model_id = "deepseek/deepseek-v4.1-flash-1214";
 
 export const fallback_model = (models: readonly ModelEntry[]): ModelEntry => models.find((model) => model.id === default_model_id) ?? models[0];
 
 export const message_choice = (catalog: ModelCatalog | null, messages: readonly Message[]): ModelChoice | null => {
   const last = messages.findLast((message): message is AssistantMessage => message.role === "assistant");
   const listed = last ? model_listing(catalog?.models ?? [], last.model) : null;
-  return last && listed ? { model: listed.entry.id, effort: last.effort, pro: listed.pro, ...(listed.tier ? { tier: listed.tier } : {}) } : null;
+  return last && listed ? { model: listed.entry.id, effort: last.effort, ...(last.major ? { major: true } : {}), pro: listed.pro, ...(listed.tier ? { tier: listed.tier } : {}) } : null;
 };
 
 export const chat_choice = (stored: ModelChoice | undefined, messages: readonly Message[] | undefined, catalog: ModelCatalog | null, fallback: ModelChoice): ModelChoice =>

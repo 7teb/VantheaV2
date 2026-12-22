@@ -1,16 +1,17 @@
 import type { ContextCalibration } from "../../shared/chat.ts";
 import { budget_for_estimate, calibrate, calibration_scale, measure_request, sent_estimate } from "../context/calibration.ts";
 import { next_compaction } from "../context/compact.ts";
+import { fit_audio } from "../context/audio.ts";
 import { fit_images, image_slots, shrink_images } from "../context/images.ts";
 import { shrunk_data_url } from "../media/fitted-image.ts";
 import { image_limit } from "../model/image-limits.ts";
 import { reasoning_bound_to_prefix } from "../model/prompt-cache.ts";
 import { round_body } from "../model/stream.ts";
 import type { ApiAssistantMessage, ApiMessage, ApiToolCall, RoundRequest, RoundResult, RoundUsage } from "../model/types.ts";
-import type { ContextReading, ToolProfile } from "../tools/types.ts";
+import type { ToolProfile } from "../tools/types.ts";
 import { tool_batches } from "./batches.ts";
-import { api_call_id, details_with_api_ids, engine_call_id, parse_args, run_call, type EngineCall } from "./call.ts";
-import { carrier, type CarrierImage } from "./carriers.ts";
+import { api_call_id, details_with_api_ids, engine_call_id, parse_args, run_call, type CallReadings, type EngineCall } from "./call.ts";
+import { carrier, type CarrierItem } from "./carriers.ts";
 import { create_status_driver } from "./reasoning-status.ts";
 import type { TurnSession } from "./session.ts";
 
@@ -37,10 +38,12 @@ const assistant_api_message = (result: RoundResult, details: unknown[]): ApiAssi
 };
 
 export const fit_request = async (request: RoundRequest): Promise<void> => {
+  const body_bytes = () => Buffer.byteLength(JSON.stringify(round_body(request)));
+  request.model = fit_audio(request.messages, request.model, body_bytes);
   const limit = image_limit(request.model);
   const bound = reasoning_bound_to_prefix(request.model.id);
   await shrink_images(request.messages, limit, shrunk_data_url, bound);
-  fit_images(request.messages, limit, () => Buffer.byteLength(JSON.stringify(round_body(request))), bound);
+  fit_images(request.messages, limit, body_bytes, bound);
 };
 
 const aborted_outcome = (result: RoundResult, estimate: number): RoundOutcome => ({
@@ -135,24 +138,27 @@ export const run_round = async (session: TurnSession, round: number, api_message
     if (session.signal.aborted) return aborted_outcome(result, estimate);
     throw error;
   }
-  const context = (): ContextReading => {
-    const next = calibrate(result.usage, estimate) ?? calibration;
-    const rescale = calibration_scale(next) / calibration_scale(calibration);
-    return {
-      used: measure_request(api_messages, request.tools, session.model, next),
-      limit: session.model.context_length,
-      compact_at: next_compaction(Math.ceil(floor * rescale), session.model),
-    };
+  const readings: CallReadings = {
+    context: () => {
+      const next = calibrate(result.usage, estimate) ?? calibration;
+      const rescale = calibration_scale(next) / calibration_scale(calibration);
+      return {
+        used: measure_request(api_messages, request.tools, session.model, next),
+        limit: session.model.context_length,
+        compact_at: next_compaction(Math.ceil(floor * rescale), session.model),
+      };
+    },
+    request: () => ({ messages: api_messages, tools: request.tools }),
   };
   let plan_presented = false;
   const sent_images = image_slots(api_messages).length;
-  const carried: CarrierImage[] = [];
+  const carried: CarrierItem[] = [];
   for (const batch of tool_batches(calls)) {
     if (session.signal.aborted) {
       return aborted_outcome(result, estimate);
     }
     const image_count = sent_images + carried.length + batch.length;
-    const settled = await Promise.allSettled(batch.map((call) => run_call(session, call, profile, image_count, context)));
+    const settled = await Promise.allSettled(batch.map((call) => run_call(session, call, profile, image_count, readings)));
     let aborted = false;
     let rejected: PromiseRejectedResult | null = null;
     for (const [at, entry] of settled.entries()) {

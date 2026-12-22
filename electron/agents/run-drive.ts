@@ -8,6 +8,7 @@ import { clear_review_instance } from "../permissions/review-state.ts";
 import { build_system_prompt } from "../prompts/index.ts";
 import { error_text } from "../storage/coerce.ts";
 import { push_notes, run_turn_loop } from "../turn/loop.ts";
+import { fork_note, open_call_text } from "./fork.ts";
 import { close_journal } from "./journal.ts";
 import { lead_role_section } from "./lead-prompt.ts";
 import { agent_approval_key, final_report, forget_live, reachable_live, type LiveRun } from "./live.ts";
@@ -73,7 +74,9 @@ const stop_reason_of = (live: LiveRun): string => {
   return live.finish_reason || "unknown";
 };
 
-const close_open_calls = (messages: ApiMessage[]): ApiMessage[] => {
+const unrun_call_text = "[not executed: the run stopped before this call ran]";
+
+const close_open_calls = (messages: ApiMessage[], text: string): ApiMessage[] => {
   const at = messages.findLastIndex((message) => message.role === "assistant" && Boolean(message.tool_calls?.length));
   const assistant = messages[at];
   if (!assistant || assistant.role !== "assistant" || !assistant.tool_calls) {
@@ -84,7 +87,7 @@ const close_open_calls = (messages: ApiMessage[]): ApiMessage[] => {
   if (assistant.tool_calls.every((call) => answered.has(call.id))) {
     return messages;
   }
-  const results: ApiMessage[] = assistant.tool_calls.map((call) => answered.get(call.id) ?? { role: "tool", tool_call_id: call.id, content: "[not executed: the run stopped before this call ran]" });
+  const results: ApiMessage[] = assistant.tool_calls.map((call) => answered.get(call.id) ?? { role: "tool", tool_call_id: call.id, content: text });
   return [...messages.slice(0, at + 1), ...results, ...after.filter((message) => message.role !== "tool")];
 };
 
@@ -125,7 +128,7 @@ const finish = async (agent: AgentRecord, run: RunRecord, live: LiveRun, api_mes
     let report_error = "";
     if (!live.removed) {
       if (api_messages.length > 1) {
-        await save_context(agent.agent_id, close_open_calls(api_messages.slice(1)));
+        await save_context(agent.agent_id, close_open_calls(api_messages.slice(1), unrun_call_text));
       }
       await close_journal(run_file(agent.agent_id, run.run_id));
       try {
@@ -199,6 +202,7 @@ export const drive = async (deps: () => AgentDeps, agent: AgentRecord, run: RunR
     const tools = request.workflow ? workflow_agent_tools(offered, request.workflow) : offered;
     const lead = lead_of(agent);
     const claude = claude_plan_serves(model);
+    const role = role_of(agent, lead, request.workflow);
     const system = await build_system_prompt({
       model,
       settings: request.settings,
@@ -209,18 +213,24 @@ export const drive = async (deps: () => AgentDeps, agent: AgentRecord, run: RunR
       chat_id: agent.chat_id,
       tools,
       user_attachments: false,
-      effort: agent.effort,
+      major: false,
       deferred_mcp: [],
-      role: role_of(agent, lead, request.workflow),
+      role,
       claude_plan: claude,
       lead: agent.profile === "lead",
     });
     const parent = lead ? "lead" : "main";
     const held = take_held(agent.agent_id).map((entry) => (entry.from === "main" ? kept_instruction_note(entry.text, parent) : peer_note(entry, Date.now(), parent)));
-    api_messages.push({ role: "system", content: system }, ...context);
+    const fork = request.fork ?? null;
+    const inherited = fork && !claude ? fork : null;
+    api_messages.push({ role: "system", content: inherited ? inherited.system : system }, ...context);
+    if (fork) {
+      const names = tools.map((tool) => tool.spec.name);
+      api_messages.push(...close_open_calls(fork.messages, open_call_text), { role: "user", content: fork_note(inherited ? { role: role.body, tools: names } : null) });
+    }
     push_notes(live.emit, held, 0, api_messages);
     api_messages.push({ role: "user", instruction: true, content: request.prompt });
-    const session = agent_session(deps(), agent, run, live, request, model, stored);
+    const session = agent_session(deps(), agent, run, live, request, model, stored, inherited ? { specs: inherited.specs, system } : null);
     if (!claude) {
       await run_turn_loop(session, api_messages);
       return;

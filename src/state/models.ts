@@ -1,4 +1,4 @@
-import { fallback_model, find_model, type ModelCatalog, type ModelEntry } from "../../shared/models.ts";
+import { fallback_model, find_model, resolve_effort, type ModelCatalog, type ModelEntry } from "../../shared/models.ts";
 import { api } from "../api/bridge.ts";
 import { create_store } from "./create-store.ts";
 import { settings_store, update_settings } from "./settings.ts";
@@ -17,11 +17,9 @@ const load_models = async () => {
   }
 };
 
-export const effective_effort = (model: ModelEntry, effort: string) => (model.efforts.includes(effort) ? effort : model.default_effort);
-
 export const select_model = (model: ModelEntry) => {
   const effort = settings_store.get()?.effort ?? model.default_effort;
-  void update_settings({ model: model.id, effort: effective_effort(model, effort) });
+  void update_settings({ model: model.id, effort: resolve_effort(model, effort) });
 };
 
 const replace_unknown_model = () => {

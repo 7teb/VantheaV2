@@ -150,10 +150,10 @@ test("an explicit internal turn choice and mode still win over the pinned option
   const chat_id = await worked_chat();
   main.set_run_options(chat_id, pinned);
   try {
-    const choice = { model: "deepseek/deepseek-v4.1-flash-1017", effort: "high", pro: false };
+    const choice = { model: "deepseek/deepseek-v4.1-flash-1214", effort: "high", pro: false };
     assert.ok(await main.launch_internal_turn(chat_id, "scheduled", "scheduled run", { choice, mode: "ask" }));
     const turn = await newest_turn(chat_id);
-    assert.deepEqual([turn.mode, turn.model, turn.effort], ["ask", "deepseek/deepseek-v4.1-flash-1017", "high"]);
+    assert.deepEqual([turn.mode, turn.model, turn.effort], ["ask", "deepseek/deepseek-v4.1-flash-1214", "high"]);
   } finally {
     main.forget_run_options(chat_id);
   }
@@ -191,7 +191,7 @@ test("with ChatGPT plan billing an unpinned answer turn keeps the model it gets 
   const api_chat = await worked_chat(asked("a1"));
   await main.answer_questions(api_chat, [{ id: "a1:c0_0:0", answer: "vitest" }]);
   const api_model = (await newest_turn(api_chat)).model;
-  assert.equal(api_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(api_model, "deepseek/deepseek-v4.1-flash-1214");
   await main.update_settings({ billing: "chatgpt" });
   try {
     const plan_chat = await worked_chat(asked("a1"));

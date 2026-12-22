@@ -71,13 +71,13 @@ const fixture = async (t: { after: (fn: () => Promise<void>) => void }, request:
       const command = String(args.command);
       if (name === "mcp_shell") {
         ctx.execution_cwd = root;
-        const verdict = await decide_mcp({ server: "fixture", tool: "shell", tier: "shell_system", args: { command }, scope: null, trusted: true, skip_review: false }, ctx, async () => {
+        const verdict = await decide_mcp({ server: "fixture", tool: "shell", shell: true, args: { command }, skip_review: false }, ctx, async () => {
           throw new Error("MCP shell must use the command gate");
         });
         if (verdict.kind === "block" || verdict.kind === "denied") {
           return { status: "denied", text: verdict.reason, view: null };
         }
-        if (verdict.kind === "ask" && !(await ctx.approve({ kind: "mcp", server: "fixture", tool: "shell", tier: "shell_system", args_preview: command, scope: null })).approved) {
+        if (verdict.kind === "ask" && !(await ctx.approve({ kind: "mcp", server: "fixture", tool: "shell", shell: true, args_preview: command })).approved) {
           return { status: "denied", text: "denied", view: null };
         }
       } else {

@@ -4,7 +4,12 @@ import { estimate_tokens } from "./estimate.ts";
 
 const image_tokens = 1600;
 
-const part_tokens = (part: ApiContentPart): number => (part.type === "text" ? estimate_tokens(part.text) : image_tokens);
+const part_tokens = (part: ApiContentPart): number => {
+  if (part.type === "text") {
+    return estimate_tokens(part.text);
+  }
+  return part.type === "input_audio" ? part.tokens : image_tokens;
+};
 
 const content_tokens = (content: ApiMessage["content"]): number => {
   if (typeof content === "string") {

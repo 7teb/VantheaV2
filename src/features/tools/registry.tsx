@@ -20,6 +20,7 @@ import {
   GlobeIcon,
   HookIcon,
   HourglassIcon,
+  AudioIcon,
   ImageIcon,
   KeyboardIcon,
   LayersIcon,
@@ -55,7 +56,7 @@ import { HooksBody } from "./bodies-hooks.tsx";
 import { ModelsBody } from "./bodies-models.tsx";
 import { ScheduledBody } from "./bodies-scheduled.tsx";
 import { ImageBody, WebSearchBody } from "./bodies-web.tsx";
-import { McpBody, MemoryBody, PeerMessageBody, PlanBody, TextBody, TodosBody, ToolLoadBody } from "./bodies-work.tsx";
+import { McpBody, MemoryBody, PeerMessageBody, PlanBody, TextBody, ToolLoadBody } from "./bodies-work.tsx";
 import type { ChatBodyProps } from "./body-types.ts";
 import { MessageText } from "../chat/MessageText.tsx";
 import { DraftCode } from "./DraftCode.tsx";
@@ -87,6 +88,7 @@ export const tool_icons: Record<ToolIconName, IconComponent> = {
   plan: ClipboardListToolIcon,
   web: GlobeIcon,
   image: ImageIcon,
+  audio: AudioIcon,
   agent: CritterMark,
   agent_message: AgentMessageIcon,
   workflow: WorkflowToolIcon,
@@ -139,7 +141,6 @@ export const view_bodies: Bodies = {
   agent: AgentBody,
   peer_message: PeerMessageBody,
   plan: PlanBody,
-  todos: TodosBody,
   web_search: WebSearchBody,
   image: ImageBody,
   mcp: McpBody,

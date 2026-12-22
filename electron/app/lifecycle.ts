@@ -52,7 +52,8 @@ import { init_git_bash } from "../shell/git-bash.ts";
 import { system_probe } from "../shell/git-bash-probe.ts";
 import { init_persistence } from "../storage/init.ts";
 import { flush_pending_sync } from "../storage/json-file.ts";
-import { remove_retired_snapshots, storage_paths } from "../storage/paths.ts";
+import { resolve_data_root, sweep_old_root } from "../storage/location.ts";
+import { path_within, remove_retired_snapshots, storage_paths } from "../storage/paths.ts";
 import { load_scheduled_tasks, stop_scheduled_tasks } from "../scheduled/index.ts";
 import { forget_scheduled_chat } from "../scheduled/store.ts";
 import { set_command_gate } from "../tools/mcp/decide.ts";
@@ -64,17 +65,19 @@ import { set_event_notes_hook, set_turn_finished_hook } from "../turn/drive.ts";
 import { forget_run_options } from "../turn/run-options.ts";
 import { interrupt_all_turns, stop_turn } from "../turn/run.ts";
 import { release_worktree } from "../worktrees/remove.ts";
+import { repair_moved_worktrees } from "../worktrees/repair.ts";
 import { sweep_worktree_ledger } from "../worktrees/sweep.ts";
 import { saved_workflows_section } from "../workflows/prompt.ts";
 import { clear_chat_workflows, init_workflows, shutdown_workflows_sync } from "../workflows/runtime.ts";
 import { record_swept_worktrees } from "../workflows/store.ts";
 import { deliver_pending_events, drop_pending_events, notify_agent, notify_background_finished, take_background_notes } from "./notifications.ts";
+import { set_guarded_roots } from "./runtime.ts";
 
 let shutting_down = false;
 
-const run_step = async (step: string, action: () => unknown) => {
+const run_step = async <T>(step: string, action: () => T | Promise<T>): Promise<T> => {
   try {
-    await action();
+    return await action();
   } catch (error) {
     throw new Error(`startup step "${step}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
@@ -167,10 +170,25 @@ const wire_hooks = () => {
 
 export type StartedServices = { mcp_settled: Promise<void> };
 
+const open_storage = async (storage_root: string | undefined): Promise<string | null> => {
+  if (storage_root) {
+    await run_step("storage", () => init_persistence(storage_root));
+    return null;
+  }
+  const user_data = path.join(app.getPath("appData"), "VantheaX");
+  const resolved = await run_step("data folder", () => resolve_data_root(user_data));
+  await run_step("storage", () => init_persistence(user_data, resolved.root));
+  if (!path_within(user_data, resolved.root)) {
+    set_guarded_roots([resolved.root]);
+  }
+  void sweep_old_root(user_data);
+  return resolved.moved_from;
+};
+
 export const init_services = async (options: { storage_root?: string } = {}): Promise<StartedServices> => {
   wire_hooks();
   ensure_user_config();
-  await run_step("storage", () => init_persistence(options.storage_root ?? path.join(app.getPath("appData"), "VantheaX")));
+  const moved_from = await open_storage(options.storage_root);
   await run_step("chatgpt account", init_billing);
   await run_step("scheduled tasks", load_scheduled_tasks);
   const swept = sweep_worktree_ledger().catch((error: unknown) => {
@@ -183,6 +201,9 @@ export const init_services = async (options: { storage_root?: string } = {}): Pr
   await run_step("git", () =>
     init_git({ turn_chats: () => active_turns().map(([chat_id]) => chat_id), chat_root: turn_root, agent_roots: running_agent_roots, background_roots: running_background_roots }),
   );
+  if (moved_from) {
+    repair_moved_worktrees(storage_paths().worktrees).catch((error: unknown) => console.error(`[worktrees] repairing the worktrees moved from ${moved_from} failed:`, error));
+  }
   await run_step("github", init_github);
   await run_step("background tasks", () => init_background());
   await run_step("turn diffs", () =>

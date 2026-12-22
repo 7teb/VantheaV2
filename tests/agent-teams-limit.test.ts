@@ -20,7 +20,7 @@ scripts.set("tl park", block_until_abort);
 
 scripts.set("tl quick", async () => completed({ content: "done" }));
 
-const member_args = (index: number) => ({ name: `M${index}`, description: "one cell of the matrix", topic: "matrix", prompt: "tl park", profile: "worker" });
+const member_args = (index: number) => ({ name: `M${index}`, description: "one cell of the matrix", topic: "matrix", prompt: "tl park", profile: "worker", fork_turns: "none" });
 
 test("members count toward max_running_agents and the full limit stops the lead and the main agent alike", async () => {
   const chat_id = "tl-limit";
@@ -44,7 +44,7 @@ test("members count toward max_running_agents and the full limit stops the lead 
   register_active(chat_id, turn_id, () => undefined, model, "");
   try {
     const as_main = main_context(chat_id, { turn_id });
-    const from_main = await deploy_agent_tool.execute(as_main, { name: "Extra", description: "one more", topic: "other", prompt: "tl park", profile: "worker" });
+    const from_main = await deploy_agent_tool.execute(as_main, { name: "Extra", description: "one more", topic: "other", prompt: "tl park", profile: "worker", fork_turns: "none" });
     assert.equal(from_main.status, "failed");
     assert.match(from_main.text, full);
     const again = await continue_agent_tool.execute(as_main, { agent_id: finished.agent.agent_id, prompt: "tl park" });

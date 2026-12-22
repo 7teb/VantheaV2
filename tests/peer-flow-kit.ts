@@ -150,7 +150,7 @@ export const tool_context = (chat_id: string, profile: ToolProfile, over: Partia
   side_model: async () => "",
   review: review_stub([answer("allow")]),
   message_main: null,
-  send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+  send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   ...over,
 });
 

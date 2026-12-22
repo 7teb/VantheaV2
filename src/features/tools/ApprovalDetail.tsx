@@ -12,17 +12,6 @@ import { WorkflowApproval } from "./WorkflowApproval.tsx";
 
 const Command = ({ text }: { text: string }) => <pre className="approval-command inset-surface">{text}</pre>;
 
-const McpArgs = ({ args, scope }: { args: string; scope: string | null }) => (
-  <div className="command-card">
-    {args && <PreviewText text={args} />}
-    {scope && (
-      <div className="command-card-footer">
-        <span className="command-card-lead">{scope}</span>
-      </div>
-    )}
-  </div>
-);
-
 export const ApprovalDetail = ({ request }: { request: ApprovalRequest }) => {
   const t = use_t();
   switch (request.kind) {
@@ -40,7 +29,7 @@ export const ApprovalDetail = ({ request }: { request: ApprovalRequest }) => {
     case "write":
       return <EditCard {...request} />;
     case "mcp":
-      return <McpArgs args={request.args_preview} scope={request.scope} />;
+      return <div className="command-card">{request.args_preview && <PreviewText text={request.args_preview} />}</div>;
     case "mcp_server":
       return (
         <>
@@ -126,9 +115,6 @@ export const ApprovalHead = ({ request, actor }: { request: ApprovalRequest; act
         <>
           <span>{request.server}</span>
           <span className="tool-body-mono">{request.tool}</span>
-          <span className="approval-risk" data-tier={request.tier}>
-            {t(`approval.risk_${request.tier}`)}
-          </span>
         </>
       )}
     </>

@@ -9,7 +9,7 @@ const targets = [
     entryPoints: ["electron/main.ts"],
     outfile: "dist-electron/main.js",
     format: "esm",
-    external: ["electron", "node-pty", "@modelcontextprotocol/sdk", "@vscode/ripgrep", "@anthropic-ai/claude-agent-sdk"],
+    external: ["electron", "node-pty", "@modelcontextprotocol/sdk", "@vscode/ripgrep", "@anthropic-ai/claude-agent-sdk", "music-metadata"],
     banner: { js: require_shim },
   },
   {

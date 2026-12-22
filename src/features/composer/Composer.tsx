@@ -56,6 +56,7 @@ export const Composer = ({ chat_id, project_path, draft_key, placement }: Compos
   const dictating = use_store(dictation_store, (state) => (state?.draft_key === draft_key ? state.phase : null));
   const { model, setting: context_setting } = use_model_context(chat_id);
   const choice = use_model_choice(chat_id);
+  const major = choice?.major ?? false;
   const pro = choice?.pro ?? false;
   const tier = choice?.tier ?? null;
   const busy = use_chat_busy(chat_id);
@@ -84,6 +85,7 @@ export const Composer = ({ chat_id, project_path, draft_key, placement }: Compos
     usage: shown_usage,
     model,
     model_context: context_setting,
+    major,
     pro,
     tier,
     report,

@@ -72,7 +72,7 @@ test("normalize_settings validates enums, clamps numbers and drops invalid entri
     default_settings(),
   );
   assert.equal(settings.language, "en");
-  assert.equal(settings.model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(settings.model, "deepseek/deepseek-v4.1-flash-1214");
   assert.equal(settings.effort, "high");
   assert.equal(settings.mode, "auto");
   assert.equal(settings.personality, "friendly");
@@ -81,7 +81,7 @@ test("normalize_settings validates enums, clamps numbers and drops invalid entri
   assert.equal(settings.image_gen.quality, "auto");
   assert.deepEqual(settings.projects, [{ path: "D:\\a", name: "a", pinned: false, folder_id: "" }]);
   assert.deepEqual(settings.mcp_servers, { ok: { command: "uvx", args: ["x"], cwd: "", env: { A: "1" }, enabled: true, skip_review: false } });
-  assert.deepEqual(settings.mcp_tools, { "ok/tool": { risk: "dangerous", enabled: false }, "ok/other": { risk: null, enabled: true } });
+  assert.deepEqual(settings.mcp_tools, { "ok/tool": { enabled: false }, "ok/other": { enabled: true } });
 });
 
 test("model context settings keep a limit or null, clamp both values and drop bad model ids", () => {
@@ -143,8 +143,7 @@ test("convert_legacy_settings maps camelCase fields and drops removed features",
   });
   assert.equal(settings.mcp_servers.blender?.enabled, false);
   assert.deepEqual(settings.mcp_tools, {
-    "ida-pro/patch_address_assembles": { risk: "dangerous", enabled: false },
-    "ida-pro/decompile_function": { risk: "readonly", enabled: true },
+    "ida-pro/patch_address_assembles": { enabled: false },
   });
   assert.equal(legacy.secrets.openrouter, "djEwAAAAOeXmP2u1q3l8YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=");
   assert.equal(legacy.secrets.tavily, "djEwAAAAk7mQ9kq2dGF2aWx5LWZpeHR1cmUta2V5LWNpcGhlcnRleHQ=");

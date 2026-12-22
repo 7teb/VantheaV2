@@ -19,12 +19,13 @@ type CommandInputs = {
   usage: ContextUsage | null;
   model: ModelEntry | null;
   model_context: ModelContext | undefined;
+  major: boolean;
   pro: boolean;
   tier: SpeedTier | null;
   report: CommandContext["report"];
 };
 
-export const use_command_context = ({ chat_id, project_path, draft_key, busy, compacting, plan, visualize, usage, model, model_context, pro, tier, report }: CommandInputs): CommandContext => {
+export const use_command_context = ({ chat_id, project_path, draft_key, busy, compacting, plan, visualize, usage, model, model_context, major, pro, tier, report }: CommandInputs): CommandContext => {
   const t = use_t();
   const chat = use_store(chats_store, (state) => (chat_id === null ? null : (state.list.find((entry) => entry.id === chat_id) ?? null)));
   const last_message_id = use_store(chat_view_store, (state) => (chat_id === null ? null : (state.entries[chat_id]?.chat?.messages.at(-1)?.id ?? null)));
@@ -32,5 +33,5 @@ export const use_command_context = ({ chat_id, project_path, draft_key, busy, co
   const pro_locked = use_store(models_store, (state) => model !== null && (state.catalog?.pro_locked?.includes(model.id) ?? false));
   const usage_percent = usage && usage.limit > 0 ? Math.round(Math.min(1, usage.used / usage.limit) * 100) : null;
   const tiers = model ? with_choice(model, { pro }, catalog).tiers : undefined;
-  return { chat_id, project_path, draft_key, chat, last_message_id, busy, compacting, plan, visualize, usage_percent, model, model_context, pro, pro_locked, tier, tiers, t, report };
+  return { chat_id, project_path, draft_key, chat, last_message_id, busy, compacting, plan, visualize, usage_percent, model, model_context, major, pro, pro_locked, tier, tiers, t, report };
 };

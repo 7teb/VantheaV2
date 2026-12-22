@@ -46,10 +46,10 @@ test("the catalog refuses a Pro slug that repeats another id and a Pro entry wit
 });
 
 test("a chat without a stored choice takes the model of its last answer, Pro included", () => {
-  const messages = [assistant("deepseek/deepseek-v4.1-flash-1017", "high"), assistant("openai/gpt-6.1-sol-pro", "xhigh")];
+  const messages = [assistant("deepseek/deepseek-v4.1-flash-1214", "high"), assistant("openai/gpt-6.1-sol-pro", "xhigh")];
   assert.deepEqual(message_choice(catalog, messages), { model: "openai/gpt-6.1-sol", effort: "xhigh", pro: true });
   assert.equal(message_choice(catalog, [assistant("gone/model", "high")]), null);
-  const fallback = { model: "deepseek/deepseek-v4.1-flash-1017", effort: "high", pro: false };
+  const fallback = { model: "deepseek/deepseek-v4.1-flash-1214", effort: "high", pro: false };
   const stored = { model: "openai/gpt-6-luna", effort: "low", pro: false };
   assert.deepEqual(chat_choice(stored, messages, catalog, fallback), stored);
   assert.deepEqual(chat_choice(undefined, messages, catalog, fallback), { model: "openai/gpt-6.1-sol", effort: "xhigh", pro: true });
@@ -84,6 +84,7 @@ test("Fast, Ultrafast and Flex route the same model to the provider's other endp
   assert.deepEqual(
     catalog.models.filter((model) => model.tiers).map((model) => [model.id, Object.keys(model.tiers ?? {}).join(",")]),
     [
+      ["openai/gpt-6.3-astra", "fast"],
       ["openai/gpt-6.2-sol", "fast,ultrafast"],
       ["openai/gpt-6.2-astra", "fast,ultrafast"],
       ["openai/gpt-6.1-sol", "fast,ultrafast,flex"],
@@ -93,7 +94,6 @@ test("Fast, Ultrafast and Flex route the same model to the provider's other endp
       ["google/gemini-4-argon", "flex"],
       ["google/gemini-4-carbon", "flex"],
       ["google/gemini-4-neon", "flex"],
-      ["deepseek/deepseek-v4.1-flash-1017", "fast"],
       ["z-ai/glm-5.3", "fast"],
       ["xiaomi/mimo-v2.6-pro", "fast"],
     ],
@@ -105,9 +105,9 @@ test("Fast, Ultrafast and Flex route the same model to the provider's other endp
   const ultrafast = with_choice(sol, { pro: false, tier: "ultrafast" });
   assert.deepEqual([ultrafast.id, ultrafast.label, ultrafast.provider_order], ["openai/gpt-6.1-sol", "GPT 6.1 Sol Ultrafast", ["openai/ultrafast"]]);
   assert.equal(ultrafast.max_output, sol.max_output);
-  const deepseek = catalog.models.find((model) => model.id === "deepseek/deepseek-v4.1-flash-1017");
+  const deepseek = catalog.models.find((model) => model.id === "deepseek/deepseek-v4.1-flash-1214");
   assert.ok(deepseek);
-  const deepseek_fast = with_choice(deepseek, { pro: false, tier: "fast" });
+  const deepseek_fast = with_choice({ ...deepseek, tiers: { fast: { provider_order: ["baseten/fast"], max_output: 262144 } } }, { pro: false, tier: "fast" });
   assert.deepEqual(
     [deepseek_fast.label, deepseek_fast.provider_order, deepseek_fast.max_output],
     ["DeepSeek V4.1 Flash Fast", ["baseten/fast"], 262144],

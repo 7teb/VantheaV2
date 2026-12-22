@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { api_effort, major_effort, parse_catalog, parse_plan_side, plan_eligible, plan_served, plan_slug, resolve_effort, routes_to_openai, side_window } from "../electron/model/catalog.ts";
+import { parse_catalog, parse_plan_side, plan_eligible, plan_served, plan_slug, routes_to_openai, side_window } from "../electron/model/catalog.ts";
 import { read_catalog_source } from "../electron/model/catalog-source.ts";
-import { fallback_model, find_model } from "../shared/models.ts";
+import { fallback_model, find_model, major_effort, resolve_effort } from "../shared/models.ts";
 
 const config_dir = fileURLToPath(new URL("../config/models", import.meta.url));
 
@@ -46,7 +46,7 @@ test("the shipped catalog parses and holds no NVIDIA entry", () => {
       assert.equal(model.default_effort, "", model.id);
       continue;
     }
-    assert.equal(model.efforts.at(-1), major_effort, model.id);
+    assert.equal(model.efforts.includes(major_effort), false, model.id);
     assert.ok(model.efforts.includes(model.default_effort), model.id);
   }
   assert.deepEqual(catalog.models.filter((model) => !model.efforts.length).map((model) => model.id), []);
@@ -56,14 +56,19 @@ test("the shipped catalog parses and holds no NVIDIA entry", () => {
   assert.equal(catalog.image_models.find((entry) => entry.quality)?.id, "openai/gpt-image-2");
 });
 
-test("the four Claude models carry their Claude Code id and no other model has one", () => {
+test("the Claude models carry their Claude Code id and no other model has one", () => {
   const catalog = parse_catalog(shipped());
   const claude_code = catalog.models.flatMap((model) => (model.claude_code === undefined ? [] : [[model.id, model.claude_code]]));
   assert.deepEqual(claude_code, [
     ["anthropic/claude-haiku-5.5", "claude-haiku-5-5"],
+    ["anthropic/claude-sonnet-5.6", "claude-sonnet-5-6"],
     ["anthropic/claude-sonnet-5.5", "claude-sonnet-5-5"],
+    ["anthropic/claude-opus-5.6", "claude-opus-5-6"],
     ["anthropic/claude-opus-5.5", "claude-opus-5-5"],
     ["anthropic/claude-fable-5.2", "claude-fable-5-2"],
+    ["anthropic/claude-opus-5", "claude-opus-5"],
+    ["anthropic/claude-opus-4.7", "claude-opus-4-7"],
+    ["anthropic/claude-opus-4.6", "claude-opus-4-6"],
   ]);
   assert.equal(parse_catalog(minimal()).models[0]?.claude_code, undefined);
   assert.equal(parse_catalog(minimal({ claude_code: "claude-x-1" })).models[0]?.claude_code, "claude-x-1");
@@ -85,24 +90,24 @@ test("git_text is a required side role and its window comes from models or side_
   assert.throws(() => parse_catalog({ ...minimal(), side_models: {} }), /side_models: must be an array/);
 });
 
-test("major maps to the highest real effort and unknown efforts fall back to the default", () => {
+test("an effort stored as major maps to the model's Major effort and unknown efforts fall back to the default", () => {
   const catalog = parse_catalog(shipped());
-  const deepseek = find_model(catalog, "deepseek/deepseek-v4.1-flash-1017");
+  const deepseek = find_model(catalog, "deepseek/deepseek-v4.1-flash-1214");
   const gpt = find_model(catalog, "openai/gpt-6.1-sol");
   assert.ok(deepseek && gpt);
-  assert.equal(api_effort(deepseek, major_effort), "max");
-  assert.equal(api_effort(gpt, major_effort), "max");
+  assert.equal(resolve_effort(deepseek, major_effort), "max");
+  assert.equal(resolve_effort(gpt, major_effort), "max");
   const claude = find_model(catalog, "anthropic/claude-opus-5.5");
   const gemini = find_model(catalog, "google/gemini-4-neon");
   const grok = find_model(catalog, "x-ai/grok-4.7");
   assert.ok(claude && gemini && grok);
-  assert.equal(api_effort(claude, major_effort), "xhigh");
-  assert.equal(api_effort(gemini, major_effort), "medium");
-  assert.equal(api_effort(grok, major_effort), "xhigh");
-  assert.equal(api_effort(claude, "max"), "max");
-  assert.equal(api_effort(deepseek, "high"), "high");
+  assert.equal(resolve_effort(claude, major_effort), "xhigh");
+  assert.equal(resolve_effort(gemini, major_effort), "medium");
+  assert.equal(resolve_effort(grok, major_effort), "xhigh");
+  assert.equal(resolve_effort(claude, "max"), "max");
+  assert.equal(resolve_effort(deepseek, "high"), "high");
   assert.equal(resolve_effort(deepseek, "minimal"), "high");
-  assert.equal(api_effort(gpt, "minimal"), "high");
+  assert.equal(resolve_effort(gpt, "minimal"), "high");
   assert.equal(find_model(catalog, "missing/model"), null);
 });
 
@@ -112,9 +117,15 @@ test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6
   const passback = catalog.models.filter((model) => model.reasoning_passback).map((model) => model.id);
   assert.deepEqual(passback, [
     "anthropic/claude-haiku-5.5",
+    "anthropic/claude-sonnet-5.6",
     "anthropic/claude-sonnet-5.5",
+    "anthropic/claude-opus-5.6",
     "anthropic/claude-opus-5.5",
     "anthropic/claude-fable-5.2",
+    "anthropic/claude-opus-5",
+    "anthropic/claude-opus-4.7",
+    "anthropic/claude-opus-4.6",
+    "openai/gpt-6.3-astra",
     "openai/gpt-6.2-sol",
     "openai/gpt-6.2-astra",
     "openai/gpt-6.1-sol",
@@ -126,7 +137,7 @@ test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6
     "google/gemini-4-neon",
     "google/gemini-4-hydrogen",
     "moonshotai/kimi-k3.1-pro",
-    "deepseek/deepseek-v4.1-flash-1017",
+    "deepseek/deepseek-v4.1-flash-1214",
     "minimax/minimax-m4",
   ]);
 });
@@ -137,6 +148,7 @@ test("verbosity is optional and set to low only on the shipped GPT-6 models", ()
   assert.throws(() => parse_catalog(minimal({ verbosity: "short" })), /a\/one\)\.verbosity: must be one of low, medium, high, xhigh, max/);
   const low = parse_catalog(shipped()).models.filter((model) => model.verbosity === "low").map((model) => model.id);
   assert.deepEqual(low, [
+    "openai/gpt-6.3-astra",
     "openai/gpt-6.2-sol",
     "openai/gpt-6.2-astra",
     "openai/gpt-6.1-sol",
@@ -210,8 +222,8 @@ test("the catalog folder lists every model file once and each model sits in the 
   }
   const catalog = parse_catalog(shipped());
   assert.equal(catalog.models[0]?.id, "anthropic/claude-haiku-5.5");
-  assert.equal(catalog.models.at(-1)?.id, "stealth/crouton-alpha");
-  assert.equal(fallback_model(catalog.models).id, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(catalog.models.at(-1)?.id, "minimax/minimax-m4");
+  assert.equal(fallback_model(catalog.models).id, "deepseek/deepseek-v4.1-flash-1214");
 });
 
 test("the catalog reader joins the model files in index order and names the file that failed", async () => {

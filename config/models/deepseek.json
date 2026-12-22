@@ -1,10 +1,9 @@
 [
   {
-    "id": "deepseek/deepseek-v4.1-flash-1017",
+    "id": "deepseek/deepseek-v4.1-flash-1214",
     "label": "DeepSeek V4.1 Flash",
     "provider": "DeepSeek",
     "provider_order": ["deepseek", "relace/fp4"],
-    "tiers": { "fast": { "provider_order": ["baseten/fast"], "max_output": 262144 } },
     "efforts": ["low", "high", "max"],
     "default_effort": "high",
     "vision": true,

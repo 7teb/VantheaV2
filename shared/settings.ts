@@ -1,4 +1,3 @@
-import type { McpTier } from "./approval.ts";
 import type { PermissionMode } from "./chat.ts";
 import type { HooksConfig } from "./hooks.ts";
 
@@ -31,7 +30,7 @@ export type McpServerConfig = {
   skip_review: boolean;
 };
 
-export type McpToolOverride = { risk: McpTier | null; enabled: boolean };
+export type McpToolOverride = { enabled: boolean };
 
 export type ModelContext = { limit: number | null; compact_percent: number };
 
@@ -45,6 +44,7 @@ export type Settings = {
   language: Language;
   model: string;
   effort: string;
+  major: boolean;
   mode: PermissionMode;
   projects: ProjectEntry[];
   personality: Personality;

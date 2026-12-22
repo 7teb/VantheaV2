@@ -2,7 +2,6 @@ import type { PermissionMode } from "../../shared/chat.ts";
 import type { ModelEntry } from "../../shared/models.ts";
 import type { Personality, Settings } from "../../shared/settings.ts";
 import { instruction_fallback } from "../chats/workspace.ts";
-import { major_effort } from "../model/catalog.ts";
 import { open_scratchpad } from "../scratchpad/index.ts";
 import type { Tool } from "../tools/types.ts";
 import { claude_plan_sections } from "./claude-plan.ts";
@@ -32,7 +31,7 @@ export type BuildPromptInput = {
   chat_id: string;
   tools: Tool[];
   user_attachments: boolean;
-  effort: string;
+  major: boolean;
   deferred_mcp: string[];
   role: PromptSection | null;
   claude_plan?: boolean;
@@ -91,11 +90,11 @@ export const build_system_prompt = async (input: BuildPromptInput): Promise<stri
     custom_instructions: input.settings.custom_instructions,
     tool_names,
     user_attachments: input.user_attachments,
-    major: input.effort === major_effort,
+    major: input.major,
     deferred_mcp: input.deferred_mcp,
     lead: input.lead,
   });
-  const major = input.effort === major_effort && tool_names.has("deploy_agent") && !input.lead ? [major_mode()] : [];
+  const major = input.major && tool_names.has("deploy_agent") && !input.lead ? [major_mode()] : [];
   const sections = input.claude_plan ? claude_plan_sections(composed) : composed;
   return render_sections(arrange_sections(sections, major, extra, input.role));
 };

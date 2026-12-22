@@ -1,6 +1,6 @@
 import type { ReviewNote, ReviewRecord } from "../../../shared/review.ts";
 import { has_grant, type GrantTarget } from "../../mcp/grants.ts";
-import { shell_candidates } from "../../mcp/risk.ts";
+import { shell_candidates } from "../../mcp/shell-tool.ts";
 import { review_and_record } from "../../permissions/command-review.ts";
 import type { CommandDecision } from "../../permissions/decide.ts";
 import { effective_mode } from "../../permissions/full-window.ts";
@@ -10,7 +10,7 @@ import type { ToolContext } from "../types.ts";
 
 export type CommandGate = (command: string, ctx: ToolContext, changed: PinChange[]) => Promise<CommandDecision>;
 
-export type McpCall = GrantTarget & { args: Record<string, unknown>; trusted: boolean; skip_review: boolean };
+export type McpCall = GrantTarget & { args: Record<string, unknown>; skip_review: boolean };
 
 export type McpReview = (call: McpCall, ctx: ToolContext, granted: boolean) => Promise<CallReview>;
 
@@ -32,11 +32,7 @@ const run: Verdict = { kind: "run", pins: [], record: null };
 
 const ask = (reason: string, note: ReviewNote | null = null, pins: ScriptPin[] = [], record: ReviewRecord | null = null): Verdict => ({ kind: "ask", reason, note, pins, record });
 
-const shell_verdict = async (call: McpCall, ctx: ToolContext, changed: PinChange[]): Promise<Verdict> => {
-  const candidates = shell_candidates(call.args);
-  if (!candidates.length) {
-    return ask("The command inside this MCP tool could not be identified for review.");
-  }
+const shell_verdict = async (candidates: string[], ctx: ToolContext, changed: PinChange[]): Promise<Verdict> => {
   if (!command_gate) {
     return { kind: "block", reason: "The command policy is not initialized, shell MCP tools cannot run." };
   }
@@ -60,15 +56,13 @@ const model_verdict = async (call: McpCall, ctx: ToolContext, review: McpReview)
 };
 
 export const decide = async (call: McpCall, ctx: ToolContext, review: McpReview, changed: PinChange[] = []): Promise<Verdict> => {
-  if (call.skip_review) {
-    return call.tier === "shell_system" ? shell_verdict(call, { ...ctx, mode: "full" }, changed) : run;
-  }
-  const mode = effective_mode(ctx.chat_id, ctx.mode);
-  if (call.tier === "shell_system") {
-    return shell_verdict(call, ctx, changed);
+  const mode = call.skip_review ? "full" : effective_mode(ctx.chat_id, ctx.mode);
+  const candidates = call.shell ? shell_candidates(call.args) : [];
+  if (candidates.length) {
+    return shell_verdict(candidates, { ...ctx, mode }, changed);
   }
   if (mode === "full") {
-    return call.trusted || call.tier !== "dangerous" || has_grant(ctx.chat_id, call) ? run : ask("Dangerous MCP tool (memory write, patch, inject or execute), needs your approval.");
+    return run;
   }
   if (mode === "ask") {
     return has_grant(ctx.chat_id, call) ? run : ask("Ask mode confirms every MCP tool call.");

@@ -5,7 +5,8 @@ import { set_claude_runtime } from "../electron/claude/runtime.ts";
 import { run_claude_turn } from "../electron/turn/claude/drive.ts";
 import { blocked_limit, limit_error, names_missing_session, result_error, type ClaudeFacts } from "../electron/turn/claude/errors.ts";
 import { handoff_header } from "../electron/turn/claude/handoff.ts";
-import { claude_harness, claude_model, ends, error_result, fake_runtime, init, make_tool, open_steps, result, synthetic, text_response, transcript } from "./claude-turn-kit.ts";
+import { claude_harness, claude_model, ends, fake_runtime, make_tool, open_steps, transcript } from "./claude-turn-kit.ts";
+import { error_result, init, result, synthetic, text_response } from "./claude-frames.ts";
 
 const prefixes = ["You've hit your", "You're out of usage credits"];
 

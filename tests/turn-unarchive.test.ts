@@ -33,7 +33,7 @@ let main: any;
 let root = "";
 const changed: ChatMeta[] = [];
 
-const model = "deepseek/deepseek-v4.1-flash-1017";
+const model = "deepseek/deepseek-v4.1-flash-1214";
 
 const send = (chat_id: string, text: string, model_id = model) => ({ chat_id, text, attachment_ids: [], model: model_id, effort: "", mode: "auto", plan: false, origin: "user" });
 

@@ -40,7 +40,7 @@ after(async () => { mock.restoreAll(); main?.flush_all_sync(); if (root) await f
 for (const target of ["u1", "u2"]) for (const fail_at of ["chat", "index"]) test(`editing ${target} commits history once when ${fail_at} persistence fails`, async () => {
   const chat = await main.create_chat("");
   for (const message of [user_message("u1", "First"), assistant_message("a1", "Answer one"), user_message("u2", "Second"), assistant_message("a2", "Answer two")]) await main.append_message(chat.id, message);
-  await main.update_meta(chat.id, { choice: { model: "deepseek/deepseek-v4.1-flash-1017", effort: "", pro: false }, archived: true });
+  await main.update_meta(chat.id, { choice: { model: "deepseek/deepseek-v4.1-flash-1214", effort: "", pro: false }, archived: true });
   await main.flush_chat(chat.id);
   const before = await main.get_chat(chat.id);
   const file = path.join(chat_dirs_in(root).data_dir, `${chat.id}.vxc`);

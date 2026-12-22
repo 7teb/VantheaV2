@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ToolEndStatus } from "../../../shared/events.ts";
 import { engine_call_id } from "../call.ts";
-import type { CarrierImage } from "../carriers.ts";
+import type { CarrierItem } from "../carriers.ts";
 import type { Emitter } from "../session.ts";
 
-type CallRecord = { text: string; carried: CarrierImage[] };
+type CallRecord = { text: string; carried: CarrierItem[] };
 
 export type CallEntry = {
   id: string;

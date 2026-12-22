@@ -26,6 +26,12 @@ export const MicIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const AudioIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M1.5 7v2M4.5 4.5v7M7.5 2v12M10.5 5v6M13.5 7v2" />
+  </Icon>
+);
+
 export const StopIcon = (props: IconProps) => (
   <Icon {...codicon} {...props}>
     <path d="M12.5 3.5V12.5H3.5V3.5H12.5ZM12.5 2H3.5C2.672 2 2 2.672 2 3.5V12.5C2 13.328 2.672 14 3.5 14H12.5C13.328 14 14 13.328 14 12.5V3.5C14 2.672 13.328 2 12.5 2Z" />

@@ -31,7 +31,7 @@ const wrote = (run_id: string, file: string) =>
   (live_run(run_id)?.transcript.steps ?? []).some((step) => step.kind === "tool" && step.status === "done" && step.view?.kind === "edit" && step.view.path === file);
 
 const deploy_through_tool = async (chat_id: string, args: Record<string, unknown>) => {
-  const result = await deploy_agent_tool.execute(tool_context(chat_id, "main"), args);
+  const result = await deploy_agent_tool.execute(tool_context(chat_id, "main"), { fork_turns: "none", ...args });
   assert.equal(result.status, "done", result.text);
   const agent_id = result.view?.kind === "agent" ? result.view.agent_id : "";
   const run_id = result.view?.kind === "agent" ? result.view.run_id : "";
@@ -137,7 +137,7 @@ test("a deploy over the running-agent limit is refused before the review is aske
   try {
     await wait_for(() => started.every((entry) => live_run(entry.run.run_id) !== null));
     const stub = review_stub([answer("allow")]);
-    const result = await deploy_agent_tool.execute(tool_context(chat_id, "main", { review: stub }), { name: "Extra", description: "one too many", topic: "cap", prompt: "pf scope owner", profile: "worker" });
+    const result = await deploy_agent_tool.execute(tool_context(chat_id, "main", { review: stub }), { name: "Extra", description: "one too many", topic: "cap", prompt: "pf scope owner", profile: "worker", fork_turns: "none" });
     assert.equal(result.status, "failed");
     assert.match(result.text, /At most 20 agents can run at once in this chat/);
     assert.equal(stub.calls.length, 0);

@@ -7,7 +7,7 @@ import { prompt_cache_fields } from "./prompt-cache.ts";
 import { safety_fields } from "./safety.ts";
 import { create_sse_parser } from "./sse.ts";
 import { attempt_failure, create_watchdog, send, transport_with, with_retries, type Transport } from "./transport.ts";
-import { to_api_tools, wire_messages, type RoundCallbacks, type RoundRequest, type RoundResult, type ToolDraftUpdate } from "./types.ts";
+import { to_api_tools, wire_messages, without_audio_facts, type RoundCallbacks, type RoundRequest, type RoundResult, type ToolDraftUpdate } from "./types.ts";
 
 type Reader = ReadableStreamDefaultReader<Uint8Array>;
 
@@ -32,7 +32,7 @@ export const round_body = (request: RoundRequest): Record<string, unknown> => {
   const { model } = request;
   return {
     model: model.id,
-    messages: wire_messages(request.messages, model),
+    messages: wire_messages(request.messages, model).map(without_audio_facts),
     stream: true,
     temperature: 0.2,
     ...(request.tools.length ? { tools: to_api_tools(request.tools), tool_choice: request.tool_choice ?? "auto" } : {}),

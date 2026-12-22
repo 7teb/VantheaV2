@@ -44,7 +44,7 @@ const context = (mode: PermissionMode, decision: ApprovalDecision | null = null,
     },
     side_model: async () => "",
     review: review_stub(answers),
-    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   };
   return { ctx, requests };
 };

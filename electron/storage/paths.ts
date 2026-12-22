@@ -35,8 +35,9 @@ export type StoragePaths = {
   legacy_skills: string;
 };
 
-const storage_paths_for = (user_data: string): StoragePaths => {
-  const root = path.join(user_data, "v2");
+export const default_data_root = (user_data: string): string => path.join(user_data, "v2");
+
+const storage_paths_for = (user_data: string, root: string): StoragePaths => {
   const chats = path.join(root, "chats");
   return {
     user_data,
@@ -90,8 +91,8 @@ export const storage_dirs = (paths: StoragePaths): string[] => [
 
 let current: StoragePaths | null = null;
 
-export const set_storage_root = (user_data: string): StoragePaths => {
-  current = storage_paths_for(user_data);
+export const set_storage_root = (user_data: string, root = default_data_root(user_data)): StoragePaths => {
+  current = storage_paths_for(user_data, root);
   return current;
 };
 
@@ -123,6 +124,11 @@ export const remove_retired_snapshots = async (paths: StoragePaths): Promise<boo
 };
 
 export const path_key = (value: string): string => value.trim().replace(/[\\/]+/g, "/").replace(/\/+$/, "").toLowerCase();
+
+export const path_within = (root: string, target: string): boolean => {
+  const [base, key] = [path_key(root), path_key(target)];
+  return key === base || key.startsWith(`${base}/`);
+};
 
 export const folder_name = (value: string): string => {
   const parts = value.replace(/[\\/]+$/, "").split(/[\\/]/);

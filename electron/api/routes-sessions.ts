@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { RouteId } from "../../shared/api/routes.ts";
 import type { ChatMeta } from "../../shared/chat.ts";
-import { path_within } from "../app/headless-args.ts";
+import { path_within } from "../storage/paths.ts";
 import { error_text } from "../storage/coerce.ts";
 import { empty_reply, invalid, json_reply, read_json, RequestError, required_text } from "./body.ts";
 import { forget_session_options, parse_session_options, remember_session_options } from "./options.ts";

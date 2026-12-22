@@ -2,7 +2,7 @@ import type { WorkflowAgentStatus } from "../../shared/workflow.ts";
 import { cancel_agent, deploy_agent, find_agent_model } from "../agents/runner.ts";
 import { get_agent } from "../agents/store.ts";
 import type { WorkflowAgentEnd, WorkflowAgentLink } from "../agents/workflow-agent.ts";
-import { resolve_effort } from "../model/catalog.ts";
+import { resolve_effort } from "../../shared/models.ts";
 import { error_text } from "../storage/coerce.ts";
 import type { JsonSchema } from "../tools/types.ts";
 import { create_agent_worktree, release_agent_worktree } from "./isolation.ts";

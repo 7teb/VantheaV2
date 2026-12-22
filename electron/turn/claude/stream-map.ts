@@ -70,6 +70,13 @@ const tool_result_text = (content: ToolResultContent): string => {
 const uuids_of = (message: { user_message_uuids?: string[]; user_message_uuid?: string }): string[] =>
   message.user_message_uuids ?? (message.user_message_uuid ? [message.user_message_uuid] : []);
 
+const consumed_states: ReadonlySet<unknown> = new Set(["started", "completed"]);
+
+type CommandLifecycle = { command_uuid: string; state: unknown };
+
+const command_lifecycle = (message: unknown): CommandLifecycle | null =>
+  is_record(message) && message.type === "command_lifecycle" && typeof message.command_uuid === "string" ? { command_uuid: message.command_uuid, state: message.state } : null;
+
 export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
   const { session, rounds, calls, input, compaction } = deps;
   const responses = new Map<string, Response>();
@@ -264,6 +271,13 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
   };
 
   const feed = (message: SDKMessage): MapAction => {
+    const lifecycle = command_lifecycle(message);
+    if (lifecycle) {
+      if (consumed_states.has(lifecycle.state)) {
+        input.acknowledge([lifecycle.command_uuid]);
+      }
+      return none;
+    }
     switch (message.type) {
       case "stream_event":
         on_stream(message);
@@ -280,7 +294,6 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
         calls.streaming(false);
         rounds.flush();
         input.acknowledge(uuids_of(message));
-        input.turn_ended();
         return { kind: "result", result: message };
     }
     if (message.type === "system") {

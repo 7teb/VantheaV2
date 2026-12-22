@@ -71,7 +71,7 @@ test("message_peer validates type, about, summary and in_reply_to at the boundar
     },
   });
   const base = { to: "Lexer#3f2a91c0", type: "info", about: "src/a.ts", summary: "one line", text: "body" };
-  assert.deepEqual(message_peer_tool.profiles, ["explore", "worker"]);
+  assert.deepEqual(message_peer_tool.profiles, ["main", "explore", "worker"]);
   assert.throws(() => message_peer_tool.execute(ctx, { ...base, type: "note" }), (error) => error instanceof ToolArgumentError && /type must be info, question or answer/.test(error.message));
   assert.throws(() => message_peer_tool.execute(ctx, { ...base, about: undefined }), ToolArgumentError);
   assert.throws(() => message_peer_tool.execute(ctx, { ...base, about: "   " }), /about must not be blank/);

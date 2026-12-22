@@ -8,7 +8,7 @@ import { assistant_message, chat_dirs_in, make_root, user_message } from "./fixt
 
 let main: any;
 let root = "";
-const model = "deepseek/deepseek-v4.1-flash-1017";
+const model = "deepseek/deepseek-v4.1-flash-1214";
 const truncated: unknown[] = [];
 const stubs: Record<string, string> = {
   electron: 'export const app={getAppPath:()=>process.cwd(),getPath:()=>process.cwd()};export const ipcMain={handle(){},on(){}};export const Menu={};export const BrowserWindow=class{};export const shell={};export const nativeImage={};',

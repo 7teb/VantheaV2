@@ -53,7 +53,7 @@ const context = (mode: PermissionMode, decision: ApprovalDecision | null, signal
     },
     side_model: async () => "",
     review: stub,
-    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   };
   return { ctx, requests, progress, stub };
 };

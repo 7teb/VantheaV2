@@ -40,6 +40,7 @@ const settings = (): Settings => ({
   language: "en",
   model: "m",
   effort: "high",
+  major: false,
   mode: "ask",
   projects: [{ path: "D:\\a", name: "", pinned: false, folder_id: "" }],
   personality: "pragmatic",

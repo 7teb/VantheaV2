@@ -1,20 +1,18 @@
-import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Tool as ListedTool } from "@modelcontextprotocol/sdk/types.js";
 import package_json from "../../package.json" with { type: "json" };
-import type { McpTier } from "../../shared/approval.ts";
 import type { McpServerConfig } from "../../shared/settings.ts";
 import { kill_tree_sync } from "../shell/process.ts";
 import { clear_server_grants } from "./grants.ts";
-import { classify_risk } from "./risk.ts";
+import { is_shell_tool } from "./shell-tool.ts";
 import { build_spec_name, format_result, type McpResultText } from "./specs.ts";
 import { TreeTransport } from "./transport.ts";
 
 export type ServerState = "starting" | "ready" | "error";
 
-export type McpToolInfo = { name: string; spec_name: string; description: string; input_schema: unknown; heuristic: McpTier; descriptor: ListedTool };
+export type McpToolInfo = { name: string; spec_name: string; description: string; input_schema: unknown; shell: boolean; descriptor: ListedTool };
 
 export type ServerRuntime = { state: ServerState; error: string; tools: McpToolInfo[]; stderr_tail: string };
 
@@ -64,17 +62,7 @@ const serialize = <T>(work: () => Promise<T>): Promise<T> => {
 
 const error_text = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
-type Binding = { config: McpServerConfig; id: string };
-
-const desired = new Map<string, Binding>();
-
-export const server_config_id = (name: string): string => {
-  const binding = desired.get(name);
-  if (!binding) {
-    throw new Error(`MCP server ${name} is no longer configured.`);
-  }
-  return binding.id;
-};
+const desired = new Map<string, McpServerConfig>();
 
 const same_launch = (left: McpServerConfig, right: McpServerConfig) => {
   if (left.command !== right.command || left.cwd !== right.cwd) {
@@ -95,11 +83,11 @@ export const observe_servers = (configs: Record<string, McpServerConfig | undefi
       continue;
     }
     const previous = desired.get(name);
-    const same = previous && same_launch(previous.config, config);
-    if (same && previous.config.enabled === config.enabled) {
+    const same = previous && same_launch(previous, config);
+    if (same && previous.enabled === config.enabled) {
       continue;
     }
-    desired.set(name, { config: structuredClone(config), id: same ? previous.id : randomUUID() });
+    desired.set(name, structuredClone(config));
     if (previous && !same) {
       clear_server_grants(name);
     }
@@ -142,7 +130,7 @@ const build_tool_infos = (server: string, tools: ListedTool[], previous: McpTool
       descriptor: tool,
       description,
       input_schema: tool.inputSchema,
-      heuristic: classify_risk({ name: tool.name, description, input_schema: tool.inputSchema }),
+      shell: is_shell_tool({ name: tool.name, description, input_schema: tool.inputSchema }),
     };
   });
 };
@@ -165,7 +153,7 @@ const is_current = (entry: Entry) => {
   if (shut_down || entries.get(entry.name) !== entry) {
     return false;
   }
-  return desired.get(entry.name)?.config === entry.config;
+  return desired.get(entry.name) === entry.config;
 };
 
 const on_closed = (entry: Entry) => {
@@ -216,7 +204,7 @@ const on_tools_changed = (entry: Entry) => {
 };
 
 const start_server = async (name: string, config: McpServerConfig) => {
-  if (shut_down || desired.get(name)?.config !== config) {
+  if (shut_down || desired.get(name) !== config) {
     return;
   }
   const entry: Entry = { name, config, list_revision: 0, listing: false, state: "starting", error: "", client: null, transport: null, tools: [], stderr: "" };
@@ -262,7 +250,7 @@ const stop_server = async (name: string) => {
 };
 
 const reconcile = async (name: string, config: McpServerConfig | undefined) => {
-  if (config !== desired.get(name)?.config) {
+  if (config !== desired.get(name)) {
     return;
   }
   const entry = entries.get(name);
@@ -282,18 +270,18 @@ export const sync_servers = (configs: Record<string, McpServerConfig | undefined
   const names = new Set([...entries.keys(), ...snapshot.keys()]);
   return serialize(async () => {
     for (const name of names) {
-      await reconcile(name, snapshot.get(name)?.config);
+      await reconcile(name, snapshot.get(name));
     }
   });
 };
 
 export const reconnect_server = (name: string) => {
-  const binding = desired.get(name);
-  const next = binding && { ...binding, config: { ...binding.config } };
+  const config = desired.get(name);
+  const next = config && { ...config };
   if (next) {
     desired.set(name, next);
   }
-  return serialize(() => reconcile(name, next?.config));
+  return serialize(() => reconcile(name, next));
 };
 
 export const kill_all_servers_sync = () => {

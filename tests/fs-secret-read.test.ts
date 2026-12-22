@@ -60,7 +60,7 @@ const context = (mode: PermissionMode, stub: ReviewStub, asked: Asked, answers: 
   side_model: async () => "",
   review: stub,
   message_main: null,
-  send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+  send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
 });
 
 const request_text = (stub: ReviewStub, index: number) => stub.calls[index]?.parts.map((part) => part.text).join("") ?? "";

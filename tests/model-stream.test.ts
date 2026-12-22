@@ -253,7 +253,7 @@ test("an exception from a callback propagates unchanged and is not retried", asy
 test("the request body follows the documented shape", () => {
   const body = round_body({
     model,
-    effort: "major",
+    effort: "xhigh",
     messages: [
       { role: "system", content: "sys" },
       { role: "user", content: [{ type: "text", text: "look" }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] },

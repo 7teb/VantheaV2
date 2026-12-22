@@ -75,7 +75,7 @@ const context = (chat_id: string, mode: PermissionMode, decision: ApprovalDecisi
     review: reviewer,
     message_main: null,
     send_peer: null,
-    context: () => ({ used: 0, limit: 1, compact_at: null }),
+    context: () => ({ used: 0, limit: 1, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   };
   return { ctx, asked, reviewer };
 };
@@ -87,7 +87,7 @@ test("ask mode shows a card and creates the task with the creating chat's model,
   const result = await save_scheduled_task_tool.execute(ctx, create_args);
   assert.equal(asked.length, 1);
   assert.equal(asked[0]?.action, "create");
-  assert.deepEqual(asked[0]?.task, { name: "Africa heat", prompt: create_args.prompt, interval: "1h", enabled: true, mode: "ask", model: "test/model", effort: "high", project_path: project });
+  assert.deepEqual(asked[0]?.task, { name: "Africa heat", prompt: create_args.prompt, interval: "1h", enabled: true, mode: "ask", model: "test/model", effort: "high", major: false, project_path: project });
   assert.equal(result.status, "done");
   const [task] = scheduled_tasks();
   assert.ok(task);

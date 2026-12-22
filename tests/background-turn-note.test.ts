@@ -6,7 +6,7 @@ import { build_api_messages } from "../electron/turn/history.ts";
 import { build_blocks } from "../src/features/chat/assistant-blocks.ts";
 
 const model: ModelEntry = {
-  id: "deepseek/deepseek-v4.1-flash-1017",
+  id: "deepseek/deepseek-v4.1-flash-1214",
   label: "DeepSeek V4.1 Flash",
   provider: "p",
   provider_order: [],

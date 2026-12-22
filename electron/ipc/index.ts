@@ -19,6 +19,7 @@ import { register_questions_ipc } from "./questions.ts";
 import { register_remote_ipc } from "./remote.ts";
 import { register_scheduled_ipc } from "./scheduled.ts";
 import { register_settings_ipc } from "./settings.ts";
+import { register_storage_ipc } from "./storage.ts";
 import { register_turn_ipc } from "./turn.ts";
 import { register_turn_diff_ipc } from "./turn-diff.ts";
 import { register_terminal_ipc } from "./terminal.ts";
@@ -28,6 +29,7 @@ import { register_worktrees_ipc } from "./worktrees.ts";
 export const register_ipc = () => {
   register_app_ipc();
   register_settings_ipc();
+  register_storage_ipc();
   register_models_ipc();
   register_chatgpt_ipc();
   register_claude_ipc();

@@ -3,6 +3,7 @@ import { refs } from "./state.ts";
 
 const step_image_ids = (step: ToolStep): string[] => [
   ...(step.images ?? []).map((image) => image.id),
+  ...(step.audio ?? []).map((audio) => audio.id),
   ...(step.view?.kind === "shown_images" ? step.view.images.map((image) => image.id) : []),
 ];
 

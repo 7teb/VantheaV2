@@ -74,7 +74,7 @@ const new_chat = async () => {
   return chat.id;
 };
 
-const deploy_call = (prompt: string) => calls(["deploy_agent", { name: "Node 22 run", description: "runs node 22", topic: "matrix", prompt, profile: "worker" }]);
+const deploy_call = (prompt: string) => calls(["deploy_agent", { name: "Node 22 run", description: "runs node 22", topic: "matrix", prompt, profile: "worker", fork_turns: "none" }]);
 
 const member_of = (lead_run: string) => {
   const end = events.find((event) => event.run_id === lead_run && event.type === "tool_end" && event.view?.kind === "agent");

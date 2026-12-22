@@ -55,7 +55,7 @@ const gemini: ModelEntry = { ...plan_model, id: "google/gemini-3-flash", provide
 
 const cerebras_oss: ModelEntry = { ...plan_model, id: "openai/gpt-oss-120b", provider_order: ["cerebras"], verbosity: undefined };
 
-const deepseek: ModelEntry = { ...plan_model, id: "deepseek/deepseek-v4.1-flash-1017", label: "DeepSeek V4.1 Flash", provider: "DeepSeek", provider_order: ["deepseek"], verbosity: undefined };
+const deepseek: ModelEntry = { ...plan_model, id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek V4.1 Flash", provider: "DeepSeek", provider_order: ["deepseek"], verbosity: undefined };
 
 const claude: ModelEntry = { ...plan_model, id: "anthropic/claude-opus-5.5", label: "Claude Opus 5.5", provider: "Anthropic", provider_order: ["anthropic"], verbosity: undefined };
 

@@ -80,7 +80,7 @@ test("a clean round posts the Responses body with the plan token and returns tex
 });
 
 test("the round body carries tools as one input item, tool_choice none only with tools, and never a forbidden key", async () => {
-  const with_tools = await plan_run([{ frames: answer_frames("ok") }], { tools: [read_spec], tool_choice: "none", max_tokens: 9000, effort: "major" });
+  const with_tools = await plan_run([{ frames: answer_frames("ok") }], { tools: [read_spec], tool_choice: "none", max_tokens: 9000, effort: "xhigh" });
   const body = with_tools.sent[0]?.body ?? {};
   assert.deepEqual(Object.keys(body), ["model", "input", "store", "stream", "reasoning", "text", "tool_choice"]);
   assert.equal(body.tool_choice, "none");

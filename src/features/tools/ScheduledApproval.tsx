@@ -37,7 +37,7 @@ const use_card_text = () => {
   const projects = use_store(settings_store, (state) => state?.projects ?? []);
   const model = (card: ScheduledCard) => {
     const label = catalog?.models.find((entry) => entry.id === card.model)?.label ?? card.model;
-    return card.effort ? `${label} · ${effort_label(t, card.effort)}` : label;
+    return [label, ...(card.effort ? [effort_label(t, card.effort)] : []), ...(card.major ? [t("composer.major")] : [])].join(" · ");
   };
   const project = (card: ScheduledCard) => (card.project_path ? project_path_label(projects, card.project_path) : t("sidebar.no_project"));
   return { model, project };
@@ -51,7 +51,7 @@ export const ScheduledPreview = ({ task, previous }: { task: ScheduledCard; prev
   const t = use_t();
   const text = use_card_text();
   const changed = <K extends keyof ScheduledCard>(key: K) => previous !== null && previous[key] !== task[key];
-  const model_changed = changed("model") || changed("effort");
+  const model_changed = changed("model") || changed("effort") || changed("major");
   return (
     <div className="scheduled-preview">
       <ApprovalFacts>

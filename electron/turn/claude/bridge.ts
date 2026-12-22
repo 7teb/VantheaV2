@@ -3,11 +3,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import package_json from "../../../package.json" with { type: "json" };
 import type { ModelEntry } from "../../../shared/models.ts";
+import { not_heard_note } from "../../model/audio-limits.ts";
 import { image_limit } from "../../model/image-limits.ts";
 import { error_text } from "../../storage/coerce.ts";
-import type { ContextReading, Tool } from "../../tools/types.ts";
-import { run_call, type CallResult } from "../call.ts";
-import type { CarrierImage } from "../carriers.ts";
+import type { Tool } from "../../tools/types.ts";
+import { run_call, type CallReadings, type CallResult } from "../call.ts";
+import type { CarrierItem } from "../carriers.ts";
 import { round_profile } from "../round.ts";
 import type { TurnSession } from "../session.ts";
 import type { CallEntry, CallRegistry } from "./calls.ts";
@@ -29,7 +30,7 @@ type BridgeDeps = {
   calls: CallRegistry;
   gate: Gate;
   closing: () => boolean;
-  context: () => ContextReading;
+  readings: CallReadings;
   after_call: (entry: CallEntry, plan: boolean) => Promise<void>;
   fail: (error: unknown) => void;
 };
@@ -53,9 +54,9 @@ const listed = (tool: Tool) => ({
 
 const image_count = (model: ModelEntry): number => Math.max(0, ...image_limit(model).edges.map((edge) => edge.min_images));
 
-const image_parts = (image: CarrierImage): ResultContent => {
+const carried_parts = (image: CarrierItem): ResultContent => {
   if (!("url" in image)) {
-    return [{ type: "text", text: `${image.label} ${image.note}` }];
+    return [{ type: "text", text: `${image.label} ${"audio" in image ? not_heard_note : image.note}` }];
   }
   const source = image_source(image.url);
   return source
@@ -67,7 +68,7 @@ const image_parts = (image: CarrierImage): ResultContent => {
 };
 
 const call_result = (outcome: Extract<CallResult, { aborted: false }>): CallToolResult => ({
-  content: [{ type: "text", text: outcome.result_text }, ...outcome.carried.flatMap(image_parts)],
+  content: [{ type: "text", text: outcome.result_text }, ...outcome.carried.flatMap(carried_parts)],
   isError: outcome.status === "failed" || outcome.status === "denied",
 });
 
@@ -86,7 +87,7 @@ export const create_bridge = (deps: BridgeDeps): Bridge => {
         return { aborted: true };
       }
       const call = { index: entry.index, id: entry.id, name, arguments: JSON.stringify(args), engine_id: entry.call_id, args, tool };
-      return await run_call(scoped, call, profile, image_count(session.model), deps.context);
+      return await run_call(scoped, call, profile, image_count(session.model), deps.readings);
     } finally {
       release();
     }

@@ -88,7 +88,7 @@ const effort_keys: Record<string, MessageKey> = {
   high: "composer.effort_high",
   xhigh: "composer.effort_xhigh",
   max: "composer.effort_max",
-  major: "composer.effort_major",
+  major: "composer.major",
 };
 
 export const effort_label = (t: Translate, effort: string) => {

@@ -5,22 +5,10 @@ export type GrantOption = { grant: GrantScope; label: MessageKey; vars: MessageV
 
 const once: GrantOption = { grant: "once", label: "approval.yes", vars: {} };
 
-const mcp_options = (request: Extract<ApprovalRequest, { kind: "mcp" }>): GrantOption[] => {
-  switch (request.tier) {
-    case "readonly":
-      return [once, { grant: "chat", label: "approval.allow_readonly", vars: { x: request.server } }];
-    case "state_change":
-      return [once, { grant: "chat", label: "approval.allow_chat", vars: {} }];
-    case "dangerous":
-      return [
-        once,
-        ...(request.scope ? [{ grant: "chat" as const, label: "approval.allow_scope" as const, vars: {} }] : []),
-        { grant: "session", label: "approval.trust_session", vars: { x: request.server } },
-      ];
-    case "shell_system":
-      return [once];
-  }
-};
+const mcp_options = (request: Extract<ApprovalRequest, { kind: "mcp" }>): GrantOption[] =>
+  request.shell
+    ? [once]
+    : [once, { grant: "chat", label: "approval.allow_chat", vars: {} }, { grant: "session", label: "approval.allow_server", vars: { x: request.server } }];
 
 const agent_questions: Record<AgentTextTool, MessageKey> = {
   message_peer: "approval.question_agent_message",

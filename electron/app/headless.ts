@@ -6,9 +6,11 @@ import { settle_chatgpt } from "../chatgpt/service.ts";
 import { register_ipc } from "../ipc/index.ts";
 import { set_key_source } from "../model/key.ts";
 import { error_text } from "../storage/coerce.ts";
+import { read_location } from "../storage/location.ts";
+import { path_within } from "../storage/paths.ts";
 import type { HeadlessConfig } from "./headless-args.ts";
 import { init_services, shutdown_services } from "./lifecycle.ts";
-import { set_guarded_roots, set_headless } from "./runtime.ts";
+import { guarded_roots, set_guarded_roots, set_headless } from "./runtime.ts";
 
 export type ApiServer = { url: string; close: () => Promise<void> };
 
@@ -82,6 +84,14 @@ export const run_headless = (config: HeadlessConfig, serve: (config: HeadlessCon
   process.on("SIGTERM", () => app.quit());
   const start = async () => {
     Menu.setApplicationMenu(null);
+    step = "desktop data folder";
+    const desktop = await read_location(config.app_dir);
+    if (desktop) {
+      if (path_within(desktop.path, config.data_dir) || path_within(config.data_dir, desktop.path)) {
+        throw new Error(`--vx-data-dir ${config.data_dir} must not be the desktop data folder ${desktop.path}, lie inside it or contain it`);
+      }
+      set_guarded_roots([...guarded_roots(), desktop.path]);
+    }
     step = "services";
     await init_services({ storage_root: path.join(config.data_dir, "data") });
     services_started = true;

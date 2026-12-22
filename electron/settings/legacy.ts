@@ -31,14 +31,11 @@ const legacy_mcp_servers = (value: unknown) =>
     }),
   );
 
-const legacy_mcp_tools = (value: unknown): Record<string, { risk: unknown; enabled: boolean }> => {
-  const out: Record<string, { risk: unknown; enabled: boolean }> = {};
+const legacy_mcp_tools = (value: unknown): Record<string, { enabled: boolean }> => {
+  const out: Record<string, { enabled: boolean }> = {};
   for (const [server, config] of Object.entries(as_record(value))) {
-    const raw = as_record(config);
-    const risks = as_record(raw.toolRisk);
-    const enabled = as_record(raw.toolEnabled);
-    for (const tool of new Set([...Object.keys(risks), ...Object.keys(enabled)])) {
-      out[`${server}/${tool}`] = { risk: risks[tool], enabled: enabled[tool] !== false };
+    for (const [tool, enabled] of Object.entries(as_record(as_record(config).toolEnabled))) {
+      out[`${server}/${tool}`] = { enabled: enabled !== false };
     }
   }
   return out;

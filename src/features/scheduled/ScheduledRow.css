@@ -169,6 +169,10 @@
     color: var(--text-secondary);
   }
 
+  .scheduled-meta-effort[data-major="true"] {
+    color: var(--accent);
+  }
+
   .scheduled-foot {
     grid-area: foot;
     display: flex;

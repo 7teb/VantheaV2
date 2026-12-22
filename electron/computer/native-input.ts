@@ -31,7 +31,7 @@ public static partial class VantheaXComputer
             foreach (var key in keys)
             {
                 token.ThrowIfCancellationRequested();
-                Focus();
+                Desktop();
                 pressed.Add(key);
                 Send(KeyInput(key, false));
             }
@@ -45,7 +45,7 @@ public static partial class VantheaXComputer
         foreach (var unit in text)
         {
             token.ThrowIfCancellationRequested();
-            Focus();
+            Desktop();
             var down = new Input { Type = 1, Payload = new Payload { Keyboard = new Keyboard { Scan = unit, Flags = 4 } } };
             var up = down;
             up.Payload.Keyboard.Flags |= 2;
@@ -69,7 +69,7 @@ public static partial class VantheaXComputer
             foreach (var key in keys)
             {
                 token.ThrowIfCancellationRequested();
-                Focus();
+                Desktop();
                 pressed.Add(key);
                 Send(KeyInput(key, false));
             }
@@ -122,7 +122,7 @@ public static partial class VantheaXComputer
             case "key": Press(Keys(args, "keys"), token); break;
             case "scroll":
                 CheckKeys();
-                Focus();
+                Desktop();
                 Move(Number(args, "x"), Number(args, "y"));
                 if (Number(args, "dy") != 0) Send(MouseInput(0, 0, 0x0800, unchecked((uint)Number(args, "dy"))));
                 if (Number(args, "dx") != 0) Send(MouseInput(0, 0, 0x1000, unchecked((uint)Number(args, "dx"))));

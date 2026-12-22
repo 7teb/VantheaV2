@@ -41,6 +41,7 @@ test("a run ends completed, reports its last text and survives a reload from dis
   );
   assert.match(String(context[1]?.content), /Agents in this chat at \d\d:\d\d\. The main agent leads the work/);
 
+  save_index_sync();
   await init_agent_store(path.join(root, "agents"));
   const agent = get_agent(started.agent.agent_id);
   const run = agent?.runs.find((entry) => entry.run_id === started.run.run_id);
@@ -221,7 +222,7 @@ test("a long final report is saved whole and completion plus status expose only 
     chat_id: "chat-runner",
     turn_id: "parent-msg",
     call_id: "status",
-    message_main: () => false, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    message_main: () => false, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
     project_root: project,
     user_request: "read status",
     mode: "ask",

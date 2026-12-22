@@ -7,9 +7,9 @@ import type { ToolView, ToolViewKind } from "../shared/tool-view.ts";
 import { question_key_action, type QuestionKeySource } from "../src/components/question-keys.ts";
 import { grant_options } from "../src/features/tools/approval-options.ts";
 import { live_draft } from "../src/features/tools/live-draft.ts";
-import { has_body, opens_by_itself } from "../src/features/tools/tool-body.ts";
+import { has_body } from "../src/features/tools/tool-body.ts";
 import { kind_meta, tool_label, tool_meta } from "../src/features/tools/tool-meta.ts";
-import { format_duration, group_phrases, joined_phrases, step_detail, todo_count } from "../src/features/tools/tool-summary.ts";
+import { format_duration, group_phrases, joined_phrases, step_detail } from "../src/features/tools/tool-summary.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
 
 const t: Translate = (key, vars) => translate("en", key, vars);
@@ -152,19 +152,9 @@ test("approval grants match what each request kind supports", () => {
   assert.deepEqual(grants({ kind: "command", command: "git push", cwd: ".", background: false, review: null, grant_prefix: "git push" }), ["once", "prefix"]);
   assert.deepEqual(grants({ kind: "command", command: "x", cwd: ".", background: false, review: null, grant_prefix: null }), ["once"]);
   assert.deepEqual(grants({ kind: "write", path: "a", created: false, added: 1, removed: 0, diff: [] }), ["once"]);
-  const mcp = (tier: "readonly" | "state_change" | "dangerous" | "shell_system", scope: string | null = null): ApprovalRequest => ({
-    kind: "mcp",
-    server: "ida",
-    tool: "patch",
-    tier,
-    args_preview: "",
-    scope,
-  });
-  assert.deepEqual(grants(mcp("readonly")), ["once", "chat"]);
-  assert.deepEqual(grants(mcp("state_change")), ["once", "chat"]);
-  assert.deepEqual(grants(mcp("dangerous")), ["once", "session"]);
-  assert.deepEqual(grants(mcp("dangerous", "0x1000")), ["once", "chat", "session"]);
-  assert.deepEqual(grants(mcp("shell_system")), ["once"]);
+  const mcp = (shell: boolean): ApprovalRequest => ({ kind: "mcp", server: "ida", tool: "patch", shell, args_preview: "" });
+  assert.deepEqual(grants(mcp(false)), ["once", "chat", "session"]);
+  assert.deepEqual(grants(mcp(true)), ["once"]);
   assert.deepEqual(grants({ kind: "memory", action: "remember", text: "x" }), ["once"]);
 });
 
@@ -173,10 +163,9 @@ test("no card offers the full window, also when the automatic review was unavail
   const down = { id: "r", source: "unavailable", reason: "", rule_source: "none", rule: "", failure: "timeout" } as const;
   assert.deepEqual(grants({ kind: "command", command: "npm i", cwd: ".", background: false, review: down, grant_prefix: null }), ["once"]);
   assert.deepEqual(grants({ kind: "command", command: "npm i", cwd: ".", background: false, review: { id: "r", source: "model", reason: "risky", rule_source: "none", rule: "" }, grant_prefix: "npm i" }), ["once", "prefix"]);
-  const mcp = (tier: "state_change" | "dangerous" | "shell_system"): ApprovalRequest => ({ kind: "mcp", server: "ida", tool: "patch", tier, args_preview: "", scope: null, review: down });
-  assert.deepEqual(grants(mcp("state_change")), ["once", "chat"]);
-  assert.deepEqual(grants(mcp("dangerous")), ["once", "session"]);
-  assert.deepEqual(grants(mcp("shell_system")), ["once"]);
+  const mcp = (shell: boolean): ApprovalRequest => ({ kind: "mcp", server: "ida", tool: "patch", shell, args_preview: "", review: down });
+  assert.deepEqual(grants(mcp(false)), ["once", "chat", "session"]);
+  assert.deepEqual(grants(mcp(true)), ["once"]);
 });
 
 type KeyState = {
@@ -339,14 +328,10 @@ test("ask_user rows say that questions were asked without quoting them and work 
   assert.equal(joined_phrases(group_phrases(t, [step("ask_user", two), step("ask_user", view)])), "Asked questions");
 });
 
-test("a done todo update row opens to its list without opening by itself and counts the done items", () => {
-  assert.equal(has_body(t, step("update_todos", views.todos)), true);
+test("a done todo update row does not open, a failed one opens to its error", () => {
+  assert.equal(has_body(t, step("update_todos", views.todos)), false);
   assert.equal(has_body(t, step("update_todos", null, "running")), false);
   assert.equal(has_body(t, { ...step("update_todos", null, "failed"), error: "todos must be a list" }), true);
-  assert.equal(opens_by_itself(step("update_todos", views.todos), true), false);
-  assert.equal(todo_count(step("update_todos", views.todos)), "1/2");
-  assert.equal(todo_count(step("update_todos", { kind: "todos", todos: [] })), "");
-  assert.equal(todo_count(step("read_file", views.read)), "");
 });
 
 test("a page read row names only the pages that were read when some of them failed", () => {

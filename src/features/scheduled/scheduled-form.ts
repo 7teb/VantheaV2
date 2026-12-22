@@ -1,5 +1,5 @@
 import type { PermissionMode } from "../../../shared/chat.ts";
-import { fallback_model, model_listing, type ModelCatalog, type ModelChoice } from "../../../shared/models.ts";
+import { fallback_model, has_major, model_listing, resolve_effort, type ModelCatalog, type ModelChoice } from "../../../shared/models.ts";
 import type { ScheduledInput, ScheduledTaskView, ScheduleInterval } from "../../../shared/scheduled.ts";
 import type { ProjectEntry, Settings } from "../../../shared/settings.ts";
 import { normalize_path } from "../sidebar/sidebar-model.ts";
@@ -27,8 +27,7 @@ const default_choice = ({ settings, catalog }: FormDefaults): ModelChoice => {
   if (!entry) {
     return { model: settings.model, effort: settings.effort, pro: false };
   }
-  const effort = entry.efforts.includes(settings.effort) ? settings.effort : entry.default_effort;
-  return { model: entry.id, effort, pro: false };
+  return { model: entry.id, effort: resolve_effort(entry, settings.effort), pro: false };
 };
 
 export const initial_form = (task: ScheduledTaskView | null, defaults: FormDefaults): ScheduledForm => {
@@ -47,7 +46,7 @@ export const initial_form = (task: ScheduledTaskView | null, defaults: FormDefau
 };
 
 export const with_choice_change = (current: ModelChoice, next: ModelChoice): ModelChoice =>
-  next.model === current.model ? next : { model: next.model, effort: next.effort, pro: false };
+  next.model === current.model ? next : { model: next.model, effort: next.effort, ...(has_major(next) ? { major: true } : {}), pro: false };
 
 export const form_ready = (form: ScheduledForm): boolean => form.name.trim() !== "" && form.prompt.trim() !== "";
 

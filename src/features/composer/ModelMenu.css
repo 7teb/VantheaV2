@@ -141,7 +141,7 @@
     transition: color var(--duration-fast) var(--ease-out);
   }
 
-  .model-menu-current-effort[data-effort="major"] {
+  .model-menu-current-effort[data-major="true"] {
     color: var(--accent);
   }
 

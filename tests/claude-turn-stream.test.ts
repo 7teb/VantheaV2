@@ -3,16 +3,20 @@ import { test } from "node:test";
 import { set_claude_runtime } from "../electron/claude/runtime.ts";
 import { run_claude_turn } from "../electron/turn/claude/drive.ts";
 import {
-  assistant,
-  block_stop,
   claude_harness,
-  delta,
   ends,
   fake_runtime,
-  init,
-  json_delta,
   make_tool,
   open_steps,
+  transcript,
+  until,
+} from "./claude-turn-kit.ts";
+import {
+  assistant,
+  block_stop,
+  delta,
+  init,
+  json_delta,
   raw_tool_block,
   result,
   start,
@@ -26,9 +30,7 @@ import {
   tool_block,
   tool_result,
   tool_use,
-  transcript,
-  until,
-} from "./claude-turn-kit.ts";
+} from "./claude-frames.ts";
 
 const begin = (tools = [make_tool("read", async () => ({ status: "done", text: "file text", view: null }))]) => {
   const fake = fake_runtime();

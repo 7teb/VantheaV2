@@ -36,7 +36,7 @@ scripts.set("tt lead park", block_until_abort);
 
 const ask_once: Script = async (messages) => (messages.some((message) => message.role === "tool") ? completed({ content: "asked" }) : calls(["asks_user", {}]));
 
-const member_args = (prompt: string, over: Record<string, unknown> = {}) => ({ name: "Node 22", description: "runs the matrix on node 22", topic: "matrix", prompt, profile: "worker", ...over });
+const member_args = (prompt: string, over: Record<string, unknown> = {}) => ({ name: "Node 22", description: "runs the matrix on node 22", topic: "matrix", prompt, profile: "worker", fork_turns: "none", ...over });
 
 test("a lead can never deploy a lead: not through its tool, not through the runner, not under a worker", async () => {
   const chat_id = "tt-no-lead";

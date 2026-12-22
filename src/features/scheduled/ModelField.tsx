@@ -33,7 +33,7 @@ export const ModelField = ({ choice, label, on_change }: ModelFieldProps) => {
       >
         <span className="select-value scheduled-model-value">
           <span className="scheduled-model-name">{shown?.model?.label ?? choice.model}</span>
-          {efforts && shown && <span className="scheduled-model-effort">{effort_label(t, shown.effort)}</span>}
+          {efforts && shown && <span className="scheduled-model-effort" data-major={shown.major}>{effort_label(t, shown.effort)}</span>}
         </span>
         <ChevronDownIcon className="select-chevron" />
       </button>

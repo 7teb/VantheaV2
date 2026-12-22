@@ -20,7 +20,7 @@ const entry = (extra: Partial<ModelEntry> = {}): ModelEntry => ({
   label: "GPT 6.1 Sol Flex",
   provider: "OpenAI",
   provider_order: ["openai/flex", "openai"],
-  efforts: ["low", "high", "major"],
+  efforts: ["low", "high"],
   default_effort: "high",
   vision: true,
   context_length: 1050000,

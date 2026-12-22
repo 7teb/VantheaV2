@@ -76,14 +76,6 @@ export const step_detail = (t: Translate, step: ToolStep, live: LiveStatus = unk
   }
 };
 
-export const todo_count = (step: ToolStep): string => {
-  const view = step.view;
-  if (view?.kind !== "todos" || view.todos.length === 0) {
-    return "";
-  }
-  return `${view.todos.filter((todo) => todo.status === "done").length}/${view.todos.length}`;
-};
-
 const counted_categories = new Set<ToolCategory>(["reads", "listings", "edits", "agent_checks", "agent_stops", "task_checks", "task_stops"]);
 
 const step_target = (step: ToolStep): string => {

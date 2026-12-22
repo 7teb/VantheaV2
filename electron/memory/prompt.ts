@@ -18,7 +18,7 @@ export const memory_prompt_section = async (project_path: string, tool_names: Se
   const lines = memories.map((entry) => `- (${memory_handle(entry.id)}) [${entry.scope}/${entry.kind}] ${entry.text}`);
   const intro = preamble;
   const hidden = memory_count(project_path) - memories.length;
-  const lister = tool_names.has("list_memories") ? " list_memories lists every memory." : "";
+  const lister = tool_names.has("list_memories") ? " list_memories lists them too." : "";
   const more = hidden > 0 ? `\n\n(${hidden} more saved memories are not shown here.${lister})` : "";
   return { title: "memories", body: `REMEMBERED CONTEXT (${intro}):\n\n${lines.join("\n")}${more}` };
 };

@@ -10,27 +10,29 @@ import { largest_native, native_rules, native_size } from "../shared/image-nativ
 
 const catalog = parse_catalog(await read_catalog_source(fileURLToPath(new URL("../config/models", import.meta.url))));
 
-test("every Claude model in the catalog is 4.7 or later and gets the high-resolution tier", () => {
+test("Claude models from 4.7 on get the high-resolution tier and the older ones in the catalog the standard tier", () => {
   const claude = catalog.models.filter((model) => model.id.startsWith("anthropic/"));
-  assert.ok(claude.length > 0);
+  assert.ok(claude.some((model) => model.id === "anthropic/claude-opus-4.6"));
   for (const model of claude) {
     const version = /claude-[a-z]+-(\d+)(?:\.(\d+))?/.exec(model.id);
     assert.ok(version, model.id);
     const major = Number(version[1]);
     const minor = Number(version[2] ?? 0);
-    assert.ok(major > 4 || (major === 4 && minor >= 7), model.id);
-    assert.deepEqual(native_rules(model), [{ max_edge: 2576, patch: 28, max_patches: 4784 }], model.id);
+    const high_resolution = major > 4 || (major === 4 && minor >= 7);
+    const expected = high_resolution ? { max_edge: 2576, patch: 28, max_patches: 4784 } : { max_edge: 1568, patch: 28, max_patches: 1568 };
+    assert.deepEqual(native_rules(model), [expected], model.id);
   }
+  assert.deepEqual(fit_image(1920, 1080, [native_size("anthropic/claude-opus-4.6")]), { width: 1456, height: 819 });
 });
 
 test("documented families get their native size and the rest keep the default", () => {
   assert.deepEqual(native_size("qwen/qwen3.8-max"), { max_edge: 7680, patch: 32, max_patches: 2560 });
-  assert.deepEqual(native_size("deepseek/deepseek-v4.1-flash-1017"), { max_edge: 4096, patch: 1, max_patches: 1_690_000 });
+  assert.deepEqual(native_size("deepseek/deepseek-v4.1-flash-1214"), { max_edge: 4096, patch: 1, max_patches: 1_690_000 });
   for (const id of ["openai/gpt-6.1-sol", "google/gemini-3.8-flash", "moonshotai/kimi-k3", "xiaomi/mimo-v2.6-pro", "z-ai/glm-5.3-flash"]) {
     assert.deepEqual(native_size(id), default_native, id);
   }
   assert.deepEqual(fit_image(4000, 3000, [native_size("qwen/qwen3.8-max")]), { width: 1856, height: 1392 });
-  assert.deepEqual(fit_image(4000, 3000, [native_size("deepseek/deepseek-v4.1-flash-1017")]), { width: 1500, height: 1125 });
+  assert.deepEqual(fit_image(4000, 3000, [native_size("deepseek/deepseek-v4.1-flash-1214")]), { width: 1500, height: 1125 });
 });
 
 test("a model with a fallback route fits images for both models", () => {

@@ -58,7 +58,7 @@ export const model: ModelEntry = {
   label: "Model",
   provider: "Vendor",
   provider_order: ["vendor"],
-  efforts: ["low", "high", "xhigh", "major"],
+  efforts: ["low", "high", "xhigh"],
   default_effort: "high",
   vision: false,
   context_length: 100000,

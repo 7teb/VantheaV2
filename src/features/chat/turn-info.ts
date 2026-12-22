@@ -9,6 +9,7 @@ export const turn_info = (t: Translate, message: AssistantMessage, started_at: s
   const context = message.context;
   return [
     ...(message.effort ? [effort_label(t, message.effort)] : []),
+    ...(message.major ? [t("composer.major")] : []),
     ...(span !== null && span >= 0 ? [format_duration(span)] : []),
     ...(context ? [t("chat.info_context", { used: compact_tokens(context.used), limit: compact_tokens(context.limit) })] : []),
   ].join(" · ");

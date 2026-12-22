@@ -55,10 +55,10 @@ const main_ctx = (chat_id: string, review: ReviewStub): ToolContext => ({
   side_model: async () => "",
   review,
   message_main: null,
-  send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+  send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
 });
 
-const deploy_args = (prompt: string, extra: Record<string, unknown>) => ({ name: "Reader", description: "reads the parser", topic: "parser", prompt, profile: "worker", ...extra });
+const deploy_args = (prompt: string, extra: Record<string, unknown>) => ({ name: "Reader", description: "reads the parser", topic: "parser", prompt, profile: "worker", fork_turns: "none", ...extra });
 
 const with_turn = async (chat_id: string, work: () => Promise<void>) => {
   register_active(chat_id, `turn-${chat_id}`, () => undefined, model, "");

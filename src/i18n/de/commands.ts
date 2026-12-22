@@ -8,6 +8,7 @@ export const commands: Record<keyof typeof en, string> = {
   "commands.no_project": "Kein Projekt",
   "commands.plan": "Planmodus",
   "commands.pro": "Pro",
+  "commands.major_hint": "Startet Sub-Agents und Workflows von selbst",
   "commands.fast": "Fast",
   "commands.ultrafast": "Ultrafast",
   "commands.flex": "Flex",

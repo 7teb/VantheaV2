@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, brotliCompressSync, brotliDecompress, constants as zlib_constants } from "node:zlib";
-import type { AssistantMessage, Chat, ChatMeta, ChatSummary, Message, MessageUsage, RoundReasoning, Step, StepImage, ToolStep } from "../../shared/chat.ts";
+import type { AssistantMessage, Chat, ChatMeta, ChatSummary, Message, MessageUsage, RoundReasoning, Step, StepAudio, StepImage, ToolStep } from "../../shared/chat.ts";
 import { coerce_hook_runs } from "../../shared/hook-notes.ts";
 import { flex_base, speed_tiers, type ModelChoice } from "../../shared/models.ts";
 import type { ClaudeSessionRef } from "../claude/runtime.ts";
@@ -41,7 +41,7 @@ export const parse_choice = (value: unknown): ModelChoice | null => {
   const flex_model = flex_base(stored);
   const model = flex_model ?? stored;
   const tier = flex_model ? "flex" : speed_tiers.find((entry) => entry === raw.tier);
-  return model ? { model, effort: as_string(raw.effort).slice(0, 40), pro: as_boolean(raw.pro, false), ...(tier ? { tier } : {}) } : null;
+  return model ? { model, effort: as_string(raw.effort).slice(0, 40), ...(raw.major === true ? { major: true } : {}), pro: as_boolean(raw.pro, false), ...(tier ? { tier } : {}) } : null;
 };
 
 export const parse_meta = (value: unknown, fallback_time: string): ChatMeta | null => {
@@ -91,6 +91,19 @@ const parse_step_images = (step: ToolStep): ToolStep => {
   return valid.length ? { ...rest, images: valid } : rest;
 };
 
+const parse_step_audio = (step: ToolStep): ToolStep => {
+  if (!("audio" in step)) {
+    return step;
+  }
+  const { audio, ...rest } = step;
+  const valid = as_array(audio).flatMap((entry): StepAudio[] => {
+    const raw = as_record(entry);
+    const seconds = typeof raw.seconds === "number" && Number.isFinite(raw.seconds) && raw.seconds > 0 ? raw.seconds : null;
+    return is_media_id(raw.id) && typeof raw.label === "string" ? [{ id: raw.id, label: raw.label, seconds }] : [];
+  });
+  return valid.length ? { ...rest, audio: valid } : rest;
+};
+
 const parse_step_hooks = (step: ToolStep): ToolStep => {
   if (!("hooks" in step)) {
     return step;
@@ -108,7 +121,7 @@ const parse_step = (step: Step, chat_id: string): Step => {
     return step;
   }
   const call_id = as_string(step.call_id);
-  const imaged = parse_step_hooks(parse_step_images(step));
+  const imaged = parse_step_hooks(parse_step_audio(parse_step_images(step)));
   const viewed = is_record(imaged.view) && imaged.view.kind === "questions" ? { ...imaged, view: coerce_questions_view(imaged.view, chat_id, call_id) } : imaged;
   if (!("reviews" in viewed)) {
     return viewed;

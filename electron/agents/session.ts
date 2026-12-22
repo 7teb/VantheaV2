@@ -6,10 +6,12 @@ import { turn_hooks } from "../hooks/turn-hooks.ts";
 import { wait_for_decision } from "../permissions/approvals.ts";
 import { chat_decisions, merge_decisions, mirror_decision } from "../permissions/decisions.ts";
 import { agent_review } from "../permissions/review-records.ts";
-import type { Tool } from "../tools/types.ts";
+import type { Tool, ToolProfile } from "../tools/types.ts";
+import { removed_tool_text } from "../turn/call.ts";
 import { reject_feedback, run_options } from "../turn/run-options.ts";
 import type { TurnNote, TurnSession } from "../turn/session.ts";
 import { delegation_chain } from "./delegation.ts";
+import { inherited_tools, type InheritedPrefix } from "./fork.ts";
 import { agent_approval_key, keep_report, reachable_live, type LiveRun } from "./live.ts";
 import { send_peer } from "./peers.ts";
 import { inbox_note, peer_note, peer_status_note, reminder_note, roster_note, type Parent } from "./prompt.ts";
@@ -120,9 +122,27 @@ const lead_idle = async (agent: AgentRecord, live: LiveRun): Promise<boolean> =>
 const agent_facts = (live: LiveRun, project_root: string): string =>
   [harness_facts(live.transcript.steps, [], project_root), roster_facts(live.chat_id, live.agent_id)].filter(Boolean).join("\n\n");
 
-export const agent_session = (deps: AgentDeps, agent: AgentRecord, run: RunRecord, live: LiveRun, request: RunContext, model: ModelEntry, stored: StoredContext): TurnSession => {
+export const agent_session = (
+  deps: AgentDeps,
+  agent: AgentRecord,
+  run: RunRecord,
+  live: LiveRun,
+  request: RunContext,
+  model: ModelEntry,
+  stored: StoredContext,
+  prefix: InheritedPrefix | null,
+): TurnSession => {
   const { stream, resolve_tools, side_model, review_call, reasoning_status } = deps;
   const lead = lead_of(agent);
+  let inherited = prefix?.specs ?? null;
+  const own_tools = (profile: ToolProfile): Tool[] => {
+    const offered = allowed_tools(resolve_tools(profile, request.settings, model), agent);
+    return request.workflow ? workflow_agent_tools(offered, request.workflow) : offered;
+  };
+  const refusal = (name: string): string =>
+    agent.without_tools.includes(name)
+      ? removed_tool_text(name, parent_phrase(agent))
+      : `${name} is not a tool of your ${agent.profile} profile, so the call did not run. Continue without it; if the task cannot be done without it, report that as a blocker.`;
   return {
     chat_id: agent.chat_id,
     message_id: request.parent_message_id,
@@ -146,10 +166,7 @@ export const agent_session = (deps: AgentDeps, agent: AgentRecord, run: RunRecor
     finished: (reason) => {
       live.finish_reason = reason;
     },
-    resolve_tools: (profile) => {
-      const offered = allowed_tools(resolve_tools(profile, request.settings, model), agent);
-      return request.workflow ? workflow_agent_tools(offered, request.workflow) : offered;
-    },
+    resolve_tools: (profile) => (inherited ? inherited_tools(inherited, own_tools(profile), refusal) : own_tools(profile)),
     without_tools: { names: agent.without_tools, removed_by: parent_phrase(agent) },
     side_model,
     wait_decision: (call_id, request, on_hold, call_signal) =>
@@ -198,7 +215,18 @@ export const agent_session = (deps: AgentDeps, agent: AgentRecord, run: RunRecor
     },
     message_main: (text) => message_main(agent, run, live, text),
     send_peer: (peer_request) => send_peer({ agent, live }, peer_request),
-    compaction: { audience: "agent", facts: async () => agent_facts(live, request.project_root) },
+    compaction: {
+      audience: "agent",
+      facts: async () => agent_facts(live, request.project_root),
+      ...(prefix
+        ? {
+            compacted: (api_messages) => {
+              inherited = null;
+              api_messages[0] = { role: "system", content: prefix.system };
+            },
+          }
+        : {}),
+    },
     stored_context: stored,
     reasoning_status,
     hooks: turn_hooks({

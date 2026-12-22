@@ -1,6 +1,5 @@
 import type { ModelEntry } from "../../shared/models.ts";
 import type { ModelPrice } from "../../shared/tool-view.ts";
-import { major_effort } from "./catalog.ts";
 import { ModelError } from "./errors.ts";
 import { as_number, as_record, as_string } from "./json.ts";
 import { attempt_failure, create_watchdog, send, transport_with, with_retries, type Transport } from "./transport.ts";
@@ -105,6 +104,8 @@ const read_endpoints = async (model_id: string, signal: AbortSignal, overrides: 
 
 const usd = (value: number | null) => (value === null ? "n/a" : String(value));
 
+export const audio_mark = (model: ModelPrice): string => (model.audio ? " | listens to audio" : "");
+
 export const price_line = (model: ModelPrice): string => {
   const via = model.endpoint ? ` via ${model.endpoint}` : " (cheapest endpoint, no pinned provider matched)";
   const long = model.long_context ? `; above ${model.long_context.min_prompt_tokens} prompt tokens input ${usd(model.long_context.input)}, output ${usd(model.long_context.output)}` : "";
@@ -112,7 +113,7 @@ export const price_line = (model: ModelPrice): string => {
     ? `price unavailable: ${model.error}`
     : `input ${usd(model.input)}, output ${usd(model.output)}${model.cache_read === null ? "" : `, cache read ${usd(model.cache_read)}`}${long}`;
   const efforts = model.efforts.length ? model.efforts.join(", ") : "none";
-  return `${model.id} | ${model.label} | ${model.provider}${model.error ? "" : via} | ${price} | context ${model.context_length} | efforts ${efforts}${model.note ? ` | ${model.note}` : ""}`;
+  return `${model.id} | ${model.label} | ${model.provider}${model.error ? "" : via} | ${price} | context ${model.context_length} | efforts ${efforts}${audio_mark(model)}${model.note ? ` | ${model.note}` : ""}`;
 };
 
 export const model_price = async (model: ModelEntry, signal: AbortSignal, overrides: Partial<Transport> = {}): Promise<ModelPrice> => {
@@ -126,7 +127,8 @@ export const model_price = async (model: ModelEntry, signal: AbortSignal, overri
     cache_read: null,
     long_context: null,
     context_length: model.context_length,
-    efforts: model.efforts.filter((effort) => effort !== major_effort),
+    efforts: model.efforts,
+    ...(model.audio ? { audio: true as const } : {}),
     note: model.note ?? "",
     error: "",
   };

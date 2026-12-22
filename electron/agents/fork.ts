@@ -1,0 +1,49 @@
+import type { ApiMessage } from "../model/types.ts";
+import type { SentRequest, Tool, ToolSpec } from "../tools/types.ts";
+
+export type Fork = { system: string; specs: ToolSpec[]; messages: ApiMessage[] };
+
+export type InheritedPrefix = { specs: ToolSpec[]; system: string };
+
+export const open_call_text = "[no result: this call was still running when the conversation was copied for a new sub-agent]";
+
+const copied_note =
+  "[Internal app event, not a user message. You are a newly started sub-agent. Everything above this note is the conversation of the agent that deployed you, copied so that you know what it knows. Its role, its tasks and its conversation with the user are not yours. The tool calls above already ran and are a record of what happened, not work waiting for you. A call shown without a result was still running when the copy was made. Your own task is the message after this note.]";
+
+export const fork_of = (request: SentRequest): Fork => {
+  const [first] = request.messages;
+  return {
+    system: first?.role === "system" ? first.content : "",
+    specs: [...request.tools],
+    messages: structuredClone(request.messages.slice(1)),
+  };
+};
+
+export const fork_note = (inherited: { role: string; tools: string[] } | null): string =>
+  inherited
+    ? [
+        copied_note,
+        inherited.role,
+        `Your tool list is the one of the agent that deployed you. Only these tools of it work for you: ${inherited.tools.join(", ")}. A call to any other tool fails.`,
+      ].join("\n\n")
+    : copied_note;
+
+const refused = (spec: ToolSpec, refusal: (name: string) => string): Tool => ({
+  spec,
+  profiles: [],
+  concurrent: true,
+  available: () => true,
+  execute: async () => ({ status: "failed", text: refusal(spec.name), view: null }),
+});
+
+export const inherited_tools = (specs: ToolSpec[], own: Tool[], refusal: (name: string) => string): Tool[] => {
+  const by_name = new Map(own.map((tool) => [tool.spec.name, tool]));
+  const listed = new Set(specs.map((spec) => spec.name));
+  return [
+    ...specs.map((spec) => {
+      const tool = by_name.get(spec.name);
+      return tool ? { ...tool, spec } : refused(spec, refusal);
+    }),
+    ...own.filter((tool) => !listed.has(tool.spec.name)),
+  ];
+};

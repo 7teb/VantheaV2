@@ -126,7 +126,7 @@ before(async () => {
     forget_run_options: (id) => {
       state.pins.delete(id);
     },
-    settings: () => ({ model: "vendor/b", effort: "high" }),
+    settings: () => ({ model: "vendor/b", effort: "high", major: false }),
     model_catalog: async () => catalog,
     version: "9.9.9",
     headless: true,

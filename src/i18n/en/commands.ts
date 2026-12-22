@@ -6,6 +6,7 @@ export const commands = {
   "commands.no_project": "No project",
   "commands.plan": "Plan mode",
   "commands.pro": "Pro",
+  "commands.major_hint": "Starts sub-agents and workflows on its own",
   "commands.fast": "Fast",
   "commands.ultrafast": "Ultrafast",
   "commands.flex": "Flex",

@@ -248,7 +248,7 @@
     color: var(--text-tertiary);
   }
 
-  .composer-chip-hint[data-effort="major"] {
+  .composer-chip-hint[data-major="true"] {
     color: var(--accent);
   }
 

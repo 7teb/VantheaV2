@@ -54,5 +54,5 @@ export const composer = {
   "composer.effort_high": "High",
   "composer.effort_xhigh": "Extra high",
   "composer.effort_max": "Max",
-  "composer.effort_major": "Major",
+  "composer.major": "Major",
 };

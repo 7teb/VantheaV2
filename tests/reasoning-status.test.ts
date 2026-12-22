@@ -45,7 +45,7 @@ const harness = (options: { task?: string; call?: ReasoningStatusCall | null } =
   const session = {
     chat_id: "chat-1",
     settings: { language: "de" },
-    model: { efforts: ["low", "high", "major"] },
+    model: { efforts: ["low", "high"] },
     effort: "high",
     delegated_task: options.task,
     signal: controller.signal,

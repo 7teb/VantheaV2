@@ -27,7 +27,7 @@ const tool = (id: string): ToolStep => ({
 const assistant = (id: string, steps: AssistantMessage["steps"]): AssistantMessage => ({
   id,
   role: "assistant",
-  model: "deepseek/deepseek-v4.1-flash-1017",
+  model: "deepseek/deepseek-v4.1-flash-1214",
   effort: "high",
   mode: "auto",
   plan: false,

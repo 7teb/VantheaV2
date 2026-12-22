@@ -68,7 +68,7 @@ const gate = async (
     },
     side_model: async () => "",
     review: stub,
-    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   };
   const outcome = await gate_command(ctx, command, root, false);
   return { outcome, requests, stub };

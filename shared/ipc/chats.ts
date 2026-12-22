@@ -10,6 +10,7 @@ export type SendRequest = {
   attachment_ids: string[];
   model: string;
   effort: string;
+  major?: boolean;
   pro: boolean;
   tier?: SpeedTier;
   mode: PermissionMode;

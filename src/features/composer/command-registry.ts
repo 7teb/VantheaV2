@@ -17,6 +17,7 @@ import {
   PinIcon,
   PinOffIcon,
   RulerIcon,
+  WorkflowIcon,
   WormIcon,
   ZapIcon,
 } from "../../components/icons.tsx";
@@ -27,7 +28,7 @@ import { visualize_chip } from "../../state/chat-drafts.ts";
 import { set_chat_archived, set_chat_pinned } from "../../state/chats.ts";
 import { compact_now, set_draft_text, toggle_draft_chip, toggle_plan } from "../../state/composer.ts";
 import { open_panel } from "../../state/composer-panel.ts";
-import { toggle_pro, toggle_tier } from "../../state/model-choice.ts";
+import { toggle_major, toggle_pro, toggle_tier } from "../../state/model-choice.ts";
 import { set_auto_compact, set_context_limit } from "../../state/settings.ts";
 import { open_settings } from "../../state/ui.ts";
 import { command_row, type CommandContext, type ComposerCommand } from "./command-menu.ts";
@@ -170,6 +171,16 @@ export const composer_commands: ComposerCommand[] = [
     shortcut: "toggle_plan",
     toggled: ({ plan }) => plan,
     run: ({ draft_key }) => toggle_plan(draft_key),
+  },
+  {
+    id: "major",
+    needs: "model",
+    icon: () => WorkflowIcon,
+    label: ({ t }) => t("composer.major"),
+    keywords: ["agents", "effort", "workflow", "Aufwand"],
+    hint: ({ t }) => t("commands.major_hint"),
+    toggled: ({ major }) => major,
+    run: ({ chat_id }) => toggle_major(chat_id),
   },
   {
     id: "pro",

@@ -110,7 +110,7 @@ export const add_mcp_server_tool = define_tool<AddArgs>({
         return result("denied", name, `The user declined adding MCP server ${name}.${feedback}`);
       }
     }
-    await upsert_server(name, config, { reset_trust: true });
+    await upsert_server(name, config, { reset_tools: true });
     const status = mcp_status().find((entry) => entry.name === name);
     if (status?.state !== "ready") {
       const stderr = status?.stderr_tail ? `\nServer stderr:\n${status.stderr_tail.slice(-1500)}` : "";

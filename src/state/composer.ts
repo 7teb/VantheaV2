@@ -162,6 +162,7 @@ const send_now = async (chat_id: string, message: OutgoingMessage, restore = tru
       attachment_ids: message.attachments.map((attachment) => attachment.id),
       model: choice.model,
       effort: choice.effort,
+      ...(choice.major ? { major: true } : {}),
       pro: choice.pro,
       ...(choice.tier ? { tier: choice.tier } : {}),
       mode: settings.mode,

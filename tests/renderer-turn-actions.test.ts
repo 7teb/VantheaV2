@@ -36,9 +36,9 @@ test("only the newest answer to a message the user wrote can be regenerated", ()
 });
 
 test("the info tooltip names effort, the time of the whole turn and the context, never the model", () => {
-  const message = { ...turn("a3", "done", [], at(40_000), at(174_000)), model: "deepseek/deepseek-v4.1-flash", effort: "major", context: { used: 48_200, limit: 1_000_000 } };
-  assert.equal(client.turn_info(en, message, at(0)), "Major · 2m 54s · 48k of 1.0M tokens");
-  assert.equal(client.turn_info(de, message, at(0)), "Major · 2m 54s · 48k von 1.0M Tokens");
+  const message = { ...turn("a3", "done", [], at(40_000), at(174_000)), model: "deepseek/deepseek-v4.1-flash", effort: "medium", major: true, context: { used: 48_200, limit: 1_000_000 } };
+  assert.equal(client.turn_info(en, message, at(0)), "Medium · Major · 2m 54s · 48k of 1.0M tokens");
+  assert.equal(client.turn_info(de, message, at(0)), "Mittel · Major · 2m 54s · 48k von 1.0M Tokens");
   const unknown = { ...turn("a4", "done", [], at(0), at(9_000)), model: "vendor/gone", effort: "", context: null };
   assert.equal(client.turn_info(en, unknown, at(0)), "9s");
   assert.equal(client.turn_info(en, { ...unknown, ended_at: null }, at(0)), "");

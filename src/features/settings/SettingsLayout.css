@@ -43,6 +43,7 @@
   margin-top: 2px;
   color: var(--text-tertiary);
   font-size: var(--font-size-caption);
+  overflow-wrap: anywhere;
 }
 
 .settings-row-control {

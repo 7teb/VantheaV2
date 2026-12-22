@@ -23,7 +23,6 @@ public static partial class VantheaXComputer
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
-    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint map);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
@@ -63,12 +62,6 @@ public static partial class VantheaXComputer
         Desktop();
         if (Protected(WindowFromPoint(new Point { X = x, Y = y })))
             throw new InvalidOperationException("Input into VantheaX or its computer-use indicator is blocked");
-    }
-
-    static void Focus()
-    {
-        Desktop();
-        if (Protected(GetForegroundWindow())) throw new InvalidOperationException("Keyboard input is blocked while VantheaX is in the foreground");
     }
 
     static object Displays()

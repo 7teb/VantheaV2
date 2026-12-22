@@ -175,14 +175,17 @@ export const resolve_pending = async (id: string, action: "keep" | "discard"): P
   await persist();
 };
 
-export const confirmed_memories = (): MemoryEntry[] => confirmed();
-
 export const memory_records = (): MemoryRecord[] =>
   confirmed().map((entry) => ({ id: entry.id, text: entry.text, project_path: entry.project_path, created_at: entry.created_at }));
 
-export const find_confirmed = (wanted: string): MemoryEntry | null => {
+export const scoped_memories = (project_path: string): MemoryEntry[] => {
+  const project = path_key(project_path);
+  return confirmed().filter((entry) => entry.scope === "global" || (project !== "" && entry.project_path === project));
+};
+
+export const find_memory = (wanted: string, project_path: string): MemoryEntry | null => {
   const value = clean_text(wanted, memory_text_chars).toLowerCase();
-  const list = confirmed();
+  const list = scoped_memories(project_path);
   return (
     list.find((entry) => entry.id.toLowerCase() === value) ??
     list.find((entry) => memory_handle(entry.id).toLowerCase() === value) ??
@@ -216,13 +219,11 @@ export const reset_memories = async () => {
   await persist();
 };
 
-const in_scope = (project: string): MemoryEntry[] => confirmed().filter((entry) => entry.scope === "global" || (project !== "" && entry.project_path === project));
-
-export const memory_count = (project_path: string): number => in_scope(path_key(project_path)).length;
+export const memory_count = (project_path: string): number => scoped_memories(project_path).length;
 
 export const retrieve_memories = (project_path: string, limit: number): MemoryEntry[] => {
   const project = path_key(project_path);
-  return in_scope(project)
+  return scoped_memories(project_path)
     .map((entry) => ({ entry, score: memory_rank(entry, project) }))
     .sort((a, b) => b.score - a.score || b.entry.updated_at.localeCompare(a.entry.updated_at))
     .slice(0, limit)

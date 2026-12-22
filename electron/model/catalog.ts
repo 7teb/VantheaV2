@@ -1,8 +1,6 @@
-import { find_model, flex_base, verbosity_levels, type ImageModelEntry, type ModelCatalog, type ModelEntry, type ProVariant, type ReviewModels, type ReviewPlan, type SideModelEntry, speed_tiers, type SpeedRoute, type SpeedTier, type SideModelRole, type Verbosity } from "../../shared/models.ts";
+import { find_model, flex_base, resolve_effort, verbosity_levels, type ImageModelEntry, type ModelCatalog, type ModelEntry, type ProVariant, type ReviewModels, type ReviewPlan, type SideModelEntry, speed_tiers, type SpeedRoute, type SpeedTier, type SideModelRole, type Verbosity } from "../../shared/models.ts";
 import type { AccountModel } from "../../shared/chatgpt.ts";
 import { compact_percent_range, min_context_limit, type ModelContext } from "../../shared/settings.ts";
-
-export const major_effort = "major";
 
 const effort_rank = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
@@ -116,10 +114,11 @@ const parse_model = (value: unknown, index: number): ModelEntry => {
     label: as_text(raw.label, `${named}.label`),
     provider: as_text(raw.provider, `${named}.provider`),
     provider_order: as_texts(raw.provider_order, `${named}.provider_order`),
-    efforts: efforts.length ? [...efforts, major_effort] : efforts,
+    efforts,
     default_effort,
     ...(major === null ? {} : { major }),
     vision: as_flag(raw.vision, `${named}.vision`),
+    ...(raw.audio === undefined ? {} : { audio: as_flag(raw.audio, `${named}.audio`) }),
     context_length,
     max_output: as_count(raw.max_output, `${named}.max_output`),
     reasoning_passback: raw.reasoning_passback === undefined ? false : as_flag(raw.reasoning_passback, `${named}.reasoning_passback`),
@@ -246,16 +245,6 @@ export const side_window = (catalog: ModelCatalog, role: SideModelRole): SideMod
   return { id, context_length: known.context_length, max_output: known.max_output };
 };
 
-export const resolve_effort = (model: ModelEntry, effort: string): string => (model.efforts.includes(effort) ? effort : model.default_effort);
-
-export const api_effort = (model: ModelEntry, effort: string): string => {
-  const chosen = resolve_effort(model, effort);
-  if (chosen !== major_effort) {
-    return chosen;
-  }
-  return model.major ?? model.efforts.filter((item) => item !== major_effort).at(-1) ?? model.default_effort;
-};
-
 export const routes_to_openai = (model: Pick<ModelEntry, "provider_order">): boolean =>
   model.provider_order.some((route) => route === "openai" || route.startsWith("openai/"));
 
@@ -307,7 +296,7 @@ export const parse_plan_side = (value: unknown, catalog: ModelCatalog): PlanSide
 };
 
 export const reasoning_fields = (model: ModelEntry, effort: string): Record<string, string> => ({
-  effort: api_effort(model, effort),
+  effort: resolve_effort(model, effort),
   ...(routes_to_openai(model) ? { summary: "detailed" } : {}),
 });
 

@@ -61,7 +61,7 @@ const listed_label: Label = (t, step) => {
   return root && root !== "." ? t("tool_label.listed_in", { x: root }) : t("tool_label.listed");
 };
 
-const viewed_image = (step: ToolStep) => base_name(view_of(step, "text")?.text || step_path(step));
+const viewed_file = (step: ToolStep) => base_name(view_of(step, "text")?.text || step_path(step));
 
 const shown_name = (step: ToolStep) => {
   const paths: unknown[] = view_of(step, "shown_images")?.images.map((image) => image.path) ?? (Array.isArray(step.args.paths) ? step.args.paths : []);
@@ -187,7 +187,8 @@ const named: Record<string, ToolMeta> = {
   present_images: entry("image", "other", fixed("tool_label.presenting_images"), fixed("tool_label.presented_images")),
   show_images: entry("image", "images", with_x("tool_label.showing_images", shown_name), with_x("tool_label.showed_images", shown_name)),
   analyze_image: entry("image", "other", fixed("tool_label.analyze_image"), fixed("tool_label.analyzed_image")),
-  view_image: entry("image", "reads", with_x("tool_label.viewing_image", file_name), with_x("tool_label.viewed_image", viewed_image)),
+  view_image: entry("image", "reads", with_x("tool_label.viewing_image", file_name), with_x("tool_label.viewed_image", viewed_file)),
+  listen_audio: entry("audio", "reads", with_x("tool_label.listening_audio", file_name), with_x("tool_label.listened_audio", viewed_file)),
   [visual_tool_name]: entry("visual", "visuals", titled("tool_label.visualizing", "tool_label.visualizing_named"), titled("tool_label.visualized", "tool_label.visualized_named")),
   deploy_agent: entry("agent", "agents", deploy_label("tool_label.deploying_agent", "tool_label.deploying_lead"), deploy_label("tool_label.deployed_agent", "tool_label.deployed_lead")),
   continue_agent: entry("agent", "agent_runs", with_x("tool_label.continuing_agent", agent_name), with_x("tool_label.continued_agent", agent_name)),

@@ -83,6 +83,8 @@ export const tool_label = {
   "tool_label.analyzed_image": "Analyzed image",
   "tool_label.viewing_image": "Viewing image {x}",
   "tool_label.viewed_image": "Viewed image {x}",
+  "tool_label.listening_audio": "Listening to {x}",
+  "tool_label.listened_audio": "Listened to {x}",
   "tool_label.reading_attachment": "Reading attachment {x}",
   "tool_label.read_attachment": "Read attachment {x}",
   "tool_label.starting_background": "Starting background task",

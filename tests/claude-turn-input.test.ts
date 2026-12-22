@@ -12,17 +12,20 @@ import {
   claude_harness,
   ends,
   fake_runtime,
-  init,
   make_tool,
-  rate_limit,
-  result,
   settle,
-  start,
   test_hooks,
-  text_response,
-  tool_response,
   until,
 } from "./claude-turn-kit.ts";
+import {
+  init,
+  lifecycle,
+  rate_limit,
+  result,
+  start,
+  text_response,
+  tool_response,
+} from "./claude-frames.ts";
 
 const begin = (tools: Tool[] = [], over: Partial<TurnSession> = {}, input: Partial<ClaudeTurnInput> = {}) => {
   const fake = fake_runtime();
@@ -112,6 +115,7 @@ test("a steer queued during a tool call goes out after the handler with priority
   const steer = await query.next_push();
   assert.equal(steer.priority, "next");
   assert.equal(steer.client_composed, true);
+  assert.equal(steer.isSynthetic, undefined);
   assert.deepEqual(block_texts(steer.message.content), [`${steer_prefix}\n\nuse the other file`]);
   assert.deepEqual(h.events.find((event) => event.type === "steer"), { type: "steer", round: 1, text: "use the other file", pushed_at: 7, steer_id: "steer-1" });
   query.send(...text_response("m2", "first answer"), result());
@@ -122,6 +126,34 @@ test("a steer queued during a tool call goes out after the handler with priority
   assert.equal(ends(h.events)[0].type === "end" && ends(h.events)[0].status, "done");
   const order = h.api_messages.slice(2).map((message) => message.role);
   assert.deepEqual(order, ["assistant", "tool", "user", "assistant", "assistant"]);
+});
+
+test("what the user did not write goes out marked as such, apart from a user message of the same moment", { timeout: 5000 }, async () => {
+  const steers: SteerMessage[] = [];
+  let notes: TurnNote[] = [];
+  const read = make_tool("read", async () => {
+    steers.push({ id: "steer-3", text: "use the other file", at: 7, attachments: [] });
+    notes = [note("peer message"), { kind: "steer", text: "stop the search", content: "FROM MAIN stop the search" }];
+    return { status: "done", text: "content", view: null };
+  });
+  const { fake, h, done } = begin([read], { steers: steer_source(steers), take_notes: () => notes.splice(0) });
+  const query = await fake.opened();
+  assert.equal((await query.next_push()).isSynthetic, undefined);
+  query.send(init(), ...tool_response("m1", [{ id: "tu-1", name: "read", input: {} }]));
+  await query.call("read", {}, "tu-1");
+  const steer = await query.next_push();
+  const notice = await query.next_push();
+  assert.equal(steer.isSynthetic, undefined);
+  assert.deepEqual(block_texts(steer.message.content), [`${steer_prefix}\n\nuse the other file`]);
+  assert.equal(notice.isSynthetic, true);
+  assert.equal(notice.priority, "next");
+  assert.deepEqual(block_texts(notice.message.content), ["NOTE peer message", "FROM MAIN stop the search"]);
+  query.send(...text_response("m2", "folded in"), result({ user_message_uuids: [steer.uuid] }));
+  await settle();
+  assert.equal(ends(h.events).length, 0);
+  query.send(...text_response("m3", "notes read"), result({ user_message_uuids: [notice.uuid] }));
+  await done;
+  assert.equal(ends(h.events).length, 1);
 });
 
 test("an acknowledgement carried only by the result releases the held turn", async () => {
@@ -251,46 +283,49 @@ test("extra usage on the subscription ends the turn with the plan limit error in
   }
 });
 
-test("a long turn folds at most 64 messages, the cap Claude Code reports back, so its result still ends the turn", { timeout: 10000 }, async () => {
+test("a long turn keeps folding notes and steers past the 64 messages Claude Code lists, and its result ends the turn once every one has started", { timeout: 10000 }, async () => {
+  const steers: SteerMessage[] = [];
   let note_count = 0;
   const tick = make_tool("tick", async () => ({ status: "done", text: "tick", view: null }));
-  const { fake, h, done } = begin([tick], { take_notes: () => [note(`roster ${++note_count}`)] });
+  const { fake, h, done } = begin([tick], { take_notes: () => [note(`roster ${++note_count}`)], steers: steer_source(steers) });
   const query = await fake.opened();
-  const first = await query.next_push();
+  await query.next_push();
+  let started = 0;
+  const start_folded = () => {
+    const fresh = query.pushed.slice(started);
+    started = query.pushed.length;
+    return fresh.map((message) => lifecycle(String(message.uuid), "started"));
+  };
   for (let round = 1; round <= 70; round += 1) {
-    query.send(...(round === 1 ? [init()] : []), ...tool_response(`m${round}`, [{ id: `tu-${round}`, name: "tick", input: {} }]));
+    if (round === 68) {
+      steers.push({ id: "steer-late", text: "also check the doors", at: 1, attachments: [] });
+    }
+    query.send(...(round === 1 ? [init()] : []), ...start_folded(), ...tool_response(`m${round}`, [{ id: `tu-${round}`, name: "tick", input: {} }]));
     await query.call("tick", {}, `tu-${round}`);
   }
-  const folded = query.pushed.slice(1);
-  assert.equal(folded.length, 63);
-  const reported = [first, ...folded].map((message) => String(message.uuid)).slice(0, 64);
-  query.send(...text_response("m-final", "all ticks done"), result({ user_message_uuids: reported }));
+  assert.ok(query.pushed.length > 70, `only ${query.pushed.length} messages went into the turn`);
+  assert.ok(query.pushed.slice(64).some((message) => block_texts(message.message.content).some((text) => text.includes("also check the doors"))));
+  const listed = query.pushed.map((message) => String(message.uuid)).slice(0, 64);
+  query.send(...start_folded(), ...text_response("m-final", "ticks done"), result({ user_message_uuids: listed }));
   await done;
   assert.equal(ends(h.events)[0].type === "end" && ends(h.events)[0].status, "done");
 });
 
-test("a steer that arrives after the fold cap is held and sent as the next turn once Claude Code answers", { timeout: 10000 }, async () => {
+test("a message Claude Code has only queued when a result arrives holds the turn open until it has started and been answered", { timeout: 10000 }, async () => {
   const steers: SteerMessage[] = [];
   const tick = make_tool("tick", async () => ({ status: "done", text: "tick", view: null }));
-  const { fake, h, done } = begin([tick], { take_notes: () => [note("roster")], steers: steer_source(steers) });
+  const { fake, h, done } = begin([tick], { steers: steer_source(steers) });
   const query = await fake.opened();
-  const first = await query.next_push();
-  for (let round = 1; round <= 66; round += 1) {
-    if (round === 65) {
-      steers.push({ id: "steer-late", text: "also check the doors", at: 1, attachments: [] });
-    }
-    query.send(...(round === 1 ? [init()] : []), ...tool_response(`m${round}`, [{ id: `tu-${round}`, name: "tick", input: {} }]));
-    await query.call("tick", {}, `tu-${round}`);
-  }
-  const reported = query.pushed.map((message) => String(message.uuid)).slice(0, 64);
-  assert.equal(reported[0], String(first.uuid));
-  assert.equal(query.pushed.length, 64);
-  assert.equal(query.pushed.some((message) => block_texts(message.message.content).some((text) => text.includes("also check the doors"))), false);
-  query.send(...text_response("m-final", "ticks done"), result({ user_message_uuids: reported }));
-  await until(() => query.pushed.length > 64, "the held steer");
-  const held = query.pushed[64];
-  assert.ok(block_texts(held.message.content).some((text) => text.includes("also check the doors")));
-  query.send(...text_response("m-steer", "doors checked"), result({ user_message_uuids: [String(held.uuid)] }));
+  await query.next_push();
+  steers.push({ id: "steer-1", text: "also check the doors", at: 1, attachments: [] });
+  query.send(init(), ...tool_response("m1", [{ id: "tu-1", name: "tick", input: {} }]));
+  await query.call("tick", {}, "tu-1");
+  await until(() => query.pushed.length === 2, "the folded steer");
+  const steer = String(query.pushed[1].uuid);
+  query.send(lifecycle(steer, "queued"), ...text_response("m2", "ticks done"), result());
+  await settle();
+  assert.deepEqual(ends(h.events), []);
+  query.send(lifecycle(steer, "started"), ...text_response("m3", "doors checked"), result());
   await done;
   assert.equal(ends(h.events)[0].type === "end" && ends(h.events)[0].status, "done");
 });

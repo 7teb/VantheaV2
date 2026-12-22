@@ -48,7 +48,7 @@ const context = (chat_id: string): ToolContext => ({
   },
   side_model: async () => "",
   review: review_stub(),
-  message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+  message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
 });
 
 test("read_attachment finds a text file attached to a steer inside an assistant message", async () => {

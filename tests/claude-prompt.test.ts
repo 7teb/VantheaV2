@@ -53,7 +53,7 @@ test("build_system_prompt applies the variant only when claude_plan is set", asy
       chat_id: "claude-prompt-chat",
       tools: [],
       user_attachments: true,
-      effort: "high",
+      major: false,
       deferred_mcp: [],
       role: null,
     };

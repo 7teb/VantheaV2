@@ -1,16 +1,13 @@
-import type { McpTier } from "../approval.ts";
 import type { McpServerConfig } from "../settings.ts";
 import { emit, invoke } from "./channel.ts";
 
-export type McpToolStatus = { name: string; description: string; tier: McpTier; enabled: boolean; overridden: boolean };
+export type McpToolStatus = { name: string; description: string; enabled: boolean };
 
 export type McpServerStatus = {
   name: string;
-  config_id: string;
   config: McpServerConfig;
   state: "stopped" | "starting" | "ready" | "error";
   error: string;
-  trusted: boolean;
   tools: McpToolStatus[];
   stderr_tail: string;
 };
@@ -26,8 +23,7 @@ export const extensions_channels = {
   "mcp:upsert": invoke<[name: string, config: McpServerConfig], McpServerStatus[]>(),
   "mcp:remove": invoke<[name: string], McpServerStatus[]>(),
   "mcp:reconnect": invoke<[name: string], McpServerStatus[]>(),
-  "mcp:set_tool": invoke<[server: string, tool: string, patch: { risk?: McpTier | null; enabled?: boolean }], McpServerStatus[]>(),
-  "mcp:set_trust": invoke<[server: string, config_id: string, trusted: boolean], McpServerStatus[]>(),
+  "mcp:set_tool": invoke<[server: string, tool: string, enabled: boolean], McpServerStatus[]>(),
   "mcp:detect_folder": invoke<[], { name: string; config: McpServerConfig } | null>(),
   "mcp:changed": emit<McpServerStatus[]>(),
   "skills:list": invoke<[], SkillEntry[]>(),

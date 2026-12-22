@@ -49,7 +49,7 @@ const main_ctx = (chat_id: string, mode: PermissionMode, stub: ReviewStub, decis
     side_model: async () => "",
     review: stub,
     message_main: null,
-    send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   };
   return { ctx, asked };
 };
@@ -106,6 +106,7 @@ const deploy_args = (prompt: string, extra: Record<string, unknown> = {}) => ({
   scope: [path.join(project, "docs", "parser.md"), "./src/parser/", "../outside/notes.md"],
   prompt,
   profile: "worker",
+  fork_turns: "none",
   ...extra,
 });
 

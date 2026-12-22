@@ -326,7 +326,7 @@ test("the MCP command gate returns the whole decision", async () => {
     approve: async () => ({ approved: true, grant: "once", feedback: "" }),
     side_model: async () => "",
     review: review_stub(answers),
-    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   });
   assert.equal((await mcp_command_gate("whoami.exe /all", context("full"), [])).action, "run");
   assert.equal((await mcp_command_gate("whoami.exe /all", context("ask"), [])).action, "ask");

@@ -1,4 +1,3 @@
-import type { McpTier } from "../../shared/approval.ts";
 import type { McpServerStatus, MemoryRecord, MemoryReviewItem, SkillEntry } from "../../shared/ipc/extensions.ts";
 import type { McpServerConfig } from "../../shared/settings.ts";
 import { api } from "../api/bridge.ts";
@@ -43,12 +42,8 @@ export const reconnect_mcp_server = async (name: string) => {
   mcp_store.set(ready(await api.invoke("mcp:reconnect", name)));
 };
 
-export const set_mcp_tool = async (server: string, tool: string, patch: { risk?: McpTier | null; enabled?: boolean }) => {
-  mcp_store.set(ready(await api.invoke("mcp:set_tool", server, tool, patch)));
-};
-
-export const set_mcp_trust = async (server: McpServerStatus, trusted: boolean) => {
-  mcp_store.set(ready(await api.invoke("mcp:set_trust", server.name, server.config_id, trusted)));
+export const set_mcp_tool = async (server: string, tool: string, enabled: boolean) => {
+  mcp_store.set(ready(await api.invoke("mcp:set_tool", server, tool, enabled)));
 };
 
 export const detect_mcp_folder = () => api.invoke("mcp:detect_folder");

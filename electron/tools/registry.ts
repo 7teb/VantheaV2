@@ -3,6 +3,7 @@ import type { Settings } from "../../shared/settings.ts";
 import { is_headless } from "../app/runtime.ts";
 import { agent_tools } from "./agents/index.ts";
 import { read_attachment_tool } from "./attachments/index.ts";
+import { listen_audio_tool } from "./audio/listen.ts";
 import { browser_tools } from "./browser/index.ts";
 import { computer_tools } from "./computer/index.ts";
 import { check_page_tool } from "./check/index.ts";
@@ -30,6 +31,7 @@ const groups: Tool[][] = [
   meta_tools,
   [list_models_tool],
   vision_tools,
+  [listen_audio_tool],
   browser_tools,
   computer_tools,
   [add_mcp_server_tool],
@@ -53,7 +55,7 @@ const all_tools = () => (is_headless() ? groups.filter((group) => !headless_hidd
 const offered_to = (tool: Tool, profile: ToolProfile): boolean => tool.profiles.includes(profile) || (profile === "lead" && tool.profiles.includes("worker"));
 
 export const tools_for = (profile: ToolProfile, settings: Settings, model: ModelEntry, dynamic: Tool[] = []): Tool[] =>
-  [...all_tools(), ...dynamic].filter((tool) => offered_to(tool, profile) && tool.available(settings, model));
+  [...all_tools(), ...dynamic].filter((tool) => offered_to(tool, profile) && tool.available(settings, model)).map((tool) => (tool.spec_for ? { ...tool, spec: tool.spec_for(model) } : tool));
 
 export const find_tool = (name: string, dynamic: Tool[] = []): Tool | null =>
   [...all_tools(), ...dynamic].find((tool) => tool.spec.name === name) ?? null;
