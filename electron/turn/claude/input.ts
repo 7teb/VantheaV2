@@ -6,18 +6,16 @@ import type { TurnSession } from "../session.ts";
 import { message_blocks, type UserBlock } from "./content.ts";
 import type { Rounds } from "./rounds.ts";
 
+type Sender = "opening" | "user" | "app";
+
 export type InputChannel = {
   prompt: AsyncIterable<SDKUserMessage>;
-  send: (blocks: UserBlock[], first: boolean) => void;
+  send: (blocks: UserBlock[], sender: Sender) => void;
   command: (text: string) => void;
   acknowledge: (uuids: readonly string[]) => void;
   pending: () => boolean;
-  room: () => number;
-  turn_ended: () => void;
   end: () => void;
 };
-
-export const turn_message_limit = 64;
 
 export type Feeder = {
   push: (messages: ApiMessage[]) => void;
@@ -31,13 +29,11 @@ export const create_input_channel = (): InputChannel => {
   const pending = new Set<string>();
   let waiting: ((result: IteratorResult<SDKUserMessage>) => void) | null = null;
   let ended = false;
-  let turn_messages = 0;
 
   const deliver = (message: SDKUserMessage) => {
     if (ended) {
       return;
     }
-    turn_messages += 1;
     const resolve = waiting;
     if (resolve) {
       waiting = null;
@@ -75,9 +71,9 @@ export const create_input_channel = (): InputChannel => {
 
   return {
     prompt: { [Symbol.asyncIterator]: () => iterator },
-    send: (blocks, first) => {
+    send: (blocks, sender) => {
       const uuid = randomUUID();
-      if (!first) {
+      if (sender !== "opening") {
         pending.add(uuid);
       }
       deliver({
@@ -86,7 +82,8 @@ export const create_input_channel = (): InputChannel => {
         parent_tool_use_id: null,
         uuid,
         client_composed: true,
-        ...(first ? {} : { priority: "next" as const }),
+        ...(sender === "opening" ? {} : { priority: "next" as const }),
+        ...(sender === "app" ? { isSynthetic: true } : {}),
       });
     },
     command: (text) => deliver({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, uuid: randomUUID() }),
@@ -96,12 +93,24 @@ export const create_input_channel = (): InputChannel => {
       }
     },
     pending: () => pending.size > 0,
-    room: () => turn_message_limit - turn_messages,
-    turn_ended: () => {
-      turn_messages = pending.size;
-    },
     end,
   };
+};
+
+const sender_of = (message: ApiMessage): Sender => (message.role === "user" && message.steer ? "user" : "app");
+
+const by_sender = (messages: ApiMessage[]): { sender: Sender; blocks: UserBlock[] }[] => {
+  const groups: { sender: Sender; blocks: UserBlock[] }[] = [];
+  for (const message of messages) {
+    const sender = sender_of(message);
+    const last = groups.at(-1);
+    if (last?.sender === sender) {
+      last.blocks.push(...message_blocks(message));
+    } else {
+      groups.push({ sender, blocks: message_blocks(message) });
+    }
+  }
+  return groups;
 };
 
 export const create_feeder = (session: TurnSession, channel: InputChannel, rounds: Rounds, closing: () => boolean): Feeder => {
@@ -128,13 +137,15 @@ export const create_feeder = (session: TurnSession, channel: InputChannel, round
     if (!messages.length) {
       return;
     }
-    channel.send(messages.flatMap(message_blocks), false);
+    for (const { sender, blocks } of by_sender(messages)) {
+      channel.send(blocks, sender);
+    }
     rounds.hold(messages);
   };
 
   const feed = (collect: (scratch: ApiMessage[]) => Promise<unknown>) =>
     serial(async () => {
-      if (closing() || channel.room() <= 0) {
+      if (closing()) {
         return false;
       }
       const scratch: ApiMessage[] = [];

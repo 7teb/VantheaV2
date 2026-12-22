@@ -1,4 +1,5 @@
 import type { ToolSpec } from "../../tools/types.ts";
+import { not_heard_note } from "../audio-limits.ts";
 import { as_record, as_string, type JsonRecord } from "../json.ts";
 import { sent_messages, type ApiAssistantMessage, type ApiContentPart, type ApiMessage } from "../types.ts";
 
@@ -30,14 +31,17 @@ export const without_plan_items = (messages: ApiMessage[]): ApiMessage[] => {
   });
 };
 
-const user_content = (content: string | ApiContentPart[]): string | InputItem[] => {
-  if (typeof content === "string") {
-    return content;
+const user_part = (part: ApiContentPart): InputItem => {
+  if (part.type === "text") {
+    return { type: "input_text", text: part.text };
   }
-  return content.map((part) =>
-    part.type === "text" ? { type: "input_text", text: part.text } : { type: "input_image", image_url: part.image_url.url, detail: part.image_url.detail ?? "auto" },
-  );
+  if (part.type === "input_audio") {
+    return { type: "input_text", text: not_heard_note };
+  }
+  return { type: "input_image", image_url: part.image_url.url, detail: part.image_url.detail ?? "auto" };
 };
+
+const user_content = (content: string | ApiContentPart[]): string | InputItem[] => (typeof content === "string" ? content : content.map(user_part));
 
 const tools_item = (tools: ToolSpec[]): InputItem => ({
   type: "additional_tools",

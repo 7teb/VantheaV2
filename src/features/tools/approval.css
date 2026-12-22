@@ -27,20 +27,6 @@
     color: var(--text-tertiary);
   }
 
-  .approval-risk {
-    padding: 1px 7px;
-    border-radius: var(--radius-full);
-    background: var(--fill-active);
-    font-size: var(--font-size-caption);
-    color: var(--text-secondary);
-  }
-
-  .approval-risk[data-tier="dangerous"],
-  .approval-risk[data-tier="shell_system"] {
-    background: var(--fill-danger);
-    color: var(--text-danger);
-  }
-
   .approval-skill {
     display: flex;
     flex-direction: column;

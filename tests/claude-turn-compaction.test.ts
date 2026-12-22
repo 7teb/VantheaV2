@@ -4,7 +4,8 @@ import type { HookInput } from "@anthropic-ai/claude-agent-sdk";
 import { set_claude_runtime } from "../electron/claude/runtime.ts";
 import type { CompactionRecord, TurnSession } from "../electron/turn/session.ts";
 import { run_claude_turn, type ClaudeTurnInput } from "../electron/turn/claude/drive.ts";
-import { claude_harness, ends, error_result, fake_runtime, init, open_steps, result, settle, system, text_response, transcript, until, type FakeQuery } from "./claude-turn-kit.ts";
+import { claude_harness, ends, fake_runtime, open_steps, settle, transcript, until, type FakeQuery } from "./claude-turn-kit.ts";
+import { error_result, init, result, system, text_response } from "./claude-frames.ts";
 
 const stored = { session_id: "sess-1", cwd: "C:/project", through_message_id: "prev-turn" };
 

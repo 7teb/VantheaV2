@@ -23,7 +23,7 @@ const context = (mode: PermissionMode, chat_id: string, stub: ReviewStub = revie
   approve: async (): Promise<ApprovalDecision> => ({ approved: true, grant: "once", feedback: "" }),
   side_model: async () => "",
   review: stub,
-  message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+  message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
 });
 
 test("ask mode keeps the card and calls no review", async () => {

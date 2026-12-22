@@ -5,6 +5,7 @@ import { claude_runtime, type ClaudeQuery, type ClaudeRuntime, type ClaudeSessio
 import type { ApiMessage } from "../../model/types.ts";
 import { error_text } from "../../storage/coerce.ts";
 import { deliver_input, push_notes } from "../loop.ts";
+import { round_profile } from "../round.ts";
 import type { TurnSession } from "../session.ts";
 import { create_bridge } from "./bridge.ts";
 import { create_call_registry } from "./calls.ts";
@@ -168,7 +169,10 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
     calls,
     gate: create_gate(),
     closing: end.closing,
-    context: () => ({ used: rounds.used(), limit: session.model.context_length, compact_at: compact_window(session.model) }),
+    readings: {
+      context: () => ({ used: rounds.used(), limit: session.model.context_length, compact_at: compact_window(session.model) }),
+      request: () => ({ messages: input.api_messages, tools: session.resolve_tools(round_profile(session)).map((tool) => tool.spec) }),
+    },
     after_call: async (entry, presented) => {
       await (presented ? plan(entry.round) : feeder.poll(entry.round + 1));
     },
@@ -224,7 +228,7 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
     if (input.compact_only) {
       channel.command(compact_command);
     } else {
-      channel.send(await first_blocks(session, input, shared, resume), true);
+      channel.send(await first_blocks(session, input, shared, resume), "opening");
     }
     const outcome = await consume(attempt, query, () => hold);
     return outcome === "ended" && attempt.stale ? "stale" : outcome;

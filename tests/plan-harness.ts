@@ -43,7 +43,7 @@ export const plan_model: ModelEntry = {
   label: "GPT-6.2 Sol",
   provider: "OpenAI",
   provider_order: ["openai"],
-  efforts: ["low", "medium", "high", "xhigh", "major"],
+  efforts: ["low", "medium", "high", "xhigh"],
   default_effort: "medium",
   vision: true,
   context_length: 400000,

@@ -4,7 +4,6 @@ import type { CompactionStep } from "../shared/chat.ts";
 import { compaction_request } from "../electron/context/compact-text.ts";
 import { trimmed_stub } from "../electron/context/trim.ts";
 import { removed_output_stub } from "../electron/context/window.ts";
-import { major_effort } from "../electron/model/catalog.ts";
 import { ModelError } from "../electron/model/errors.ts";
 import { set_key_source } from "../electron/model/key.ts";
 import { round_body, stream_round } from "../electron/model/stream.ts";
@@ -182,7 +181,7 @@ test("a provider outage keeps the full compaction schedule", async () => {
 });
 
 test("the note is written with the effort of the rounds, so its request repeats their prefix", async () => {
-  const graded = { ...small, efforts: ["low", "medium", "high", "xhigh", major_effort], default_effort: "medium" };
+  const graded = { ...small, efforts: ["low", "medium", "high", "xhigh"], default_effort: "medium" };
   const efforts = async (selected: string) => {
     const { calls, stream } = recording((request, call) => {
       if (is_note_call(request)) {
@@ -198,7 +197,6 @@ test("the note is written with the effort of the rounds, so its request repeats 
   };
   assert.deepEqual(await efforts("low"), ["round:low", "note:low", "round:low"]);
   assert.deepEqual(await efforts("xhigh"), ["round:xhigh", "note:xhigh", "round:xhigh"]);
-  assert.deepEqual(await efforts(major_effort), [`round:${major_effort}`, `note:${major_effort}`, `round:${major_effort}`]);
 });
 
 test("a model with one effort writes the note with it, a model without efforts sends no reasoning field", async () => {
@@ -215,7 +213,7 @@ test("a model with one effort writes the note with it, a model without efforts s
     await run_turn_loop(h.session, h.messages);
     return (calls.find((call) => is_note_call(call.request)) as Recorded).request;
   };
-  assert.equal((await note_request(["medium", major_effort], "medium")).effort, "medium");
+  assert.equal((await note_request(["medium"], "medium")).effort, "medium");
   const bare = await note_request([], "");
   assert.equal(bare.effort, "");
   assert.equal("reasoning" in round_body(bare), false);

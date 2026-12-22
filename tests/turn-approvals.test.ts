@@ -10,7 +10,7 @@ const command: ApprovalRequest = { kind: "command", command: "npm run build", cw
 
 const reviewer_down: ApprovalRequest = { ...command, review: { id: "r", source: "unavailable", reason: "", rule_source: "none", rule: "", failure: "timeout" } };
 
-const mcp_shell: ApprovalRequest = { kind: "mcp", server: "ce", tool: "run", tier: "shell_system", args_preview: "{}", scope: null };
+const mcp_shell: ApprovalRequest = { kind: "mcp", server: "ce", tool: "run", shell: true, args_preview: "{}" };
 
 const memory: ApprovalRequest = { kind: "memory", action: "remember", text: "x" };
 
@@ -70,8 +70,7 @@ test("opening the full window from the mode picker approves every covered wait o
     assert.equal(typeof full_window_until("chat-e"), "number");
     assert.equal(resolve_decision("agent:run-1", "c0_1", { approved: false, grant: "once", feedback: "" }), true);
     assert.equal((await asks_anyway).approved, false);
-    assert.equal(resolve_decision("agent:run-1", "c0_2", { approved: false, grant: "once", feedback: "" }), true);
-    assert.equal((await shell_tool).approved, false);
+    assert.deepEqual(await shell_tool, { approved: true, grant: "full_window", feedback: "" });
     assert.equal(resolve_decision("chat-e", "call-2", { approved: false, grant: "once", feedback: "" }), true);
     assert.equal((await plan_card).approved, false);
     assert.equal(resolve_decision("chat-f", "call-1", { ...approve }), true);

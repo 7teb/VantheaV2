@@ -1,5 +1,21 @@
 [
   {
+    "id": "openai/gpt-6.3-astra",
+    "label": "GPT 6.3 Astra",
+    "tiers": { "fast": ["openai/fast"] },
+    "provider": "OpenAI",
+    "verbosity": "low",
+    "provider_order": ["openai"],
+    "efforts": ["low", "medium", "high", "xhigh", "max"],
+    "default_effort": "high",
+    "vision": true,
+    "audio": true,
+    "context_length": 1050000,
+    "default_context": { "limit": 272000, "compact_percent": 80 },
+    "max_output": 128000,
+    "reasoning_passback": true
+  },
+  {
     "id": "openai/gpt-6.2-sol",
     "label": "GPT 6.2 Sol",
     "pro": { "id": "openai/gpt-6.2-sol-pro", "label": "GPT 6.2 Sol Pro" },

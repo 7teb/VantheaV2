@@ -37,7 +37,7 @@ export type ApiContext = {
   run_options: (chat_id: string) => RunOptions | null;
   set_run_options: (chat_id: string, options: RunOptions) => void;
   forget_run_options: (chat_id: string) => void;
-  settings: () => { model: string; effort: string };
+  settings: () => { model: string; effort: string; major: boolean };
   model_catalog: () => Promise<ModelCatalog>;
   version: string;
   headless: boolean;

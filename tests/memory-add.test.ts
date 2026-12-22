@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { channel_kind } from "../shared/ipc/index.ts";
-import { add_memory, confirmed_memories, init_memory, memory_records } from "../electron/memory/store.ts";
+import { add_memory, init_memory, memory_records } from "../electron/memory/store.ts";
 import { memory_text_chars } from "../electron/memory/text.ts";
 
 let root = "";
@@ -45,14 +45,14 @@ test("a memory added by the user is saved confirmed and global, survives a reloa
 test("an empty or whitespace memory is rejected and nothing is written", async () => {
   await fresh();
   await assert.rejects(add_memory("   \n "), /memory text is empty/);
-  assert.equal(confirmed_memories().length, 0);
+  assert.equal(memory_records().length, 0);
 });
 
 test("a memory over the one-memory limit is rejected with its length and the limit", async () => {
   await fresh();
   const text = "a".repeat(memory_text_chars + 1);
   await assert.rejects(add_memory(text), new RegExp(`${memory_text_chars + 1} characters, over the ${memory_text_chars}-character limit`));
-  assert.equal(confirmed_memories().length, 0);
+  assert.equal(memory_records().length, 0);
   const longest = await add_memory("b".repeat(memory_text_chars));
   assert.equal(longest.text.length, memory_text_chars);
 });

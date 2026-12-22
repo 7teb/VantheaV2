@@ -104,8 +104,8 @@ test("strictMcpConfig is left out while the managed MCP file exists", () => {
   assert.equal(claude_options(options_input({ managed_mcp: false })).strictMcpConfig, true);
 });
 
-test("the effort narrows to Claude Code's levels, major maps to max and anything else is claude_model", () => {
-  const session = (effort: string) => ({ ...claude_harness([]).session, effort, model: { ...claude_model, efforts: [...claude_model.efforts, "major"] } });
+test("the effort narrows to Claude Code's levels, a stored major maps to max and anything else is claude_model", () => {
+  const session = (effort: string) => ({ ...claude_harness([]).session, effort, model: { ...claude_model, efforts: [...claude_model.efforts] } });
   assert.equal(claude_effort(session("low")), "low");
   assert.equal(claude_effort(session("xhigh")), "xhigh");
   assert.equal(claude_effort(session("major")), "max");

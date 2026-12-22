@@ -1,4 +1,3 @@
-import type { McpTier } from "../../shared/approval.ts";
 import type { PermissionMode } from "../../shared/chat.ts";
 import { compact_fraction } from "../../shared/chat.ts";
 import { empty_hooks } from "../../shared/hooks.ts";
@@ -13,7 +12,6 @@ const modes: readonly PermissionMode[] = ["ask", "auto", "full"];
 const personalities: readonly Personality[] = ["pragmatic", "friendly", "cynical"];
 const search_topics = ["general", "news"] as const;
 const image_qualities = ["auto", "low", "medium", "high"] as const;
-const mcp_tiers: readonly McpTier[] = ["readonly", "state_change", "dangerous", "shell_system"];
 
 const struct_keys = new Set<keyof Settings>(["memory", "web_search", "image_gen", "skills", "review"]);
 
@@ -31,6 +29,7 @@ export const default_settings = (): Settings => ({
   language: "en",
   model: default_model_id,
   effort: "high",
+  major: false,
   mode: "auto",
   projects: [],
   personality: "pragmatic",
@@ -124,13 +123,7 @@ const mcp_servers = (value: unknown, fallback: Record<string, McpServerConfig>):
   return out;
 };
 
-const mcp_tool = (value: unknown): McpToolOverride => {
-  const raw = as_record(value);
-  return {
-    risk: mcp_tiers.find((tier) => tier === raw.risk) ?? null,
-    enabled: as_boolean(raw.enabled, true),
-  };
-};
+const mcp_tool = (value: unknown): McpToolOverride => ({ enabled: as_boolean(as_record(value).enabled, true) });
 
 const mcp_tools = (value: unknown, fallback: Record<string, McpToolOverride>): Record<string, McpToolOverride> => {
   if (!is_record(value)) {
@@ -180,6 +173,7 @@ export const normalize_settings = (value: unknown, base: Settings): Settings => 
     language: pick(raw.language, languages, base.language),
     model: flex_base(model) ?? model,
     effort: effort(raw.effort, base.effort),
+    major: as_boolean(raw.major, base.major),
     mode: pick(raw.mode, modes, base.mode),
     projects: projects(raw.projects, base.projects),
     personality: pick(raw.personality, personalities, base.personality),

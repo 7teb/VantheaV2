@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 
-const version = "2.1.330";
+const version = "2.1.354";
 const protocol_version = "2025-11-25";
 const argv = process.argv.slice(2);
 const log_file = process.env.VX_FAKE_CLAUDE_LOG ?? "";

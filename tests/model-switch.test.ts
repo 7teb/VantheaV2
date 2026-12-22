@@ -20,7 +20,7 @@ const entry = (id: string, label: string): ModelEntry => ({
 });
 
 const gemini = entry("google/gemini-3.8-flash", "Gemini 3.8 Flash");
-const deepseek = entry("deepseek/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash");
+const deepseek = entry("deepseek/deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash");
 const catalog = { models: [gemini, deepseek] } as unknown as ModelCatalog;
 
 const user = (id: string): UserMessage => ({ id, role: "user", text: "next", attachments: [], origin: "user", created_at: "2026-11-01T10:00:00.000Z" });
@@ -47,10 +47,10 @@ test("a turn on another model than the last answer starts with a note naming bot
   const note = model_switch_note([user("u1"), assistant("a1", gemini.id), user("u2")], deepseek, catalog);
   assert.ok(note && note.kind === "notice");
   assert.equal(note.notice, "model_switch");
-  assert.equal(note.text, "Gemini 3.8 Flash (google/gemini-3.8-flash)\nDeepSeek V4.1 Flash (deepseek/deepseek-v4.1-flash-1017)");
+  assert.equal(note.text, "Gemini 3.8 Flash (google/gemini-3.8-flash)\nDeepSeek V4.1 Flash (deepseek/deepseek-v4.1-flash-1214)");
   assert.equal(note.content, model_switch_content(note.text));
   assert.match(note.content, /were written by Gemini 3\.8 Flash \(google\/gemini-3\.8-flash\)\./);
-  assert.match(note.content, /written by you, DeepSeek V4\.1 Flash \(deepseek\/deepseek-v4\.1-flash-1017\)\./);
+  assert.match(note.content, /written by you, DeepSeek V4\.1 Flash \(deepseek\/deepseek-v4\.1-flash-1214\)\./);
   const unknown = model_switch_note([user("u1"), assistant("a1", "vendor/gone"), user("u2")], deepseek, catalog);
   assert.equal(unknown?.text.split("\n")[0], "vendor/gone");
 });
@@ -62,7 +62,7 @@ test("the same model, a first turn or an answer without a model id adds no note"
 });
 
 test("the note is replayed at the place the turn saw it and never shows in the chat", async () => {
-  const text = "Gemini 3.8 Flash (google/gemini-3.8-flash)\nDeepSeek V4.1 Flash (deepseek/deepseek-v4.1-flash-1017)";
+  const text = "Gemini 3.8 Flash (google/gemini-3.8-flash)\nDeepSeek V4.1 Flash (deepseek/deepseek-v4.1-flash-1214)";
   const notice: Step = { id: "notice:1", round: 0, kind: "notice", notice: "model_switch", text };
   const answer: Step = { id: "text:2", round: 0, kind: "text", text: "Continuing." };
   const messages: Message[] = [user("u1"), assistant("a1", gemini.id), user("u2"), assistant("a2", deepseek.id, [notice, answer])];

@@ -1,8 +1,7 @@
 import { flex_id, with_tier, type ModelCatalog, type ModelEntry } from "../../../shared/models.ts";
 import type { ModelPrice } from "../../../shared/tool-view.ts";
 import { billing_catalog } from "../../billing/catalog.ts";
-import { major_effort } from "../../model/catalog.ts";
-import { model_price, price_line } from "../../model/pricing.ts";
+import { audio_mark, model_price, price_line } from "../../model/pricing.ts";
 import { guarded } from "../fs/common.ts";
 import { define_tool } from "../types.ts";
 
@@ -21,7 +20,8 @@ const included_row = (model: ModelEntry, marker: Pick<ModelPrice, "plan" | "clau
   cache_read: null,
   long_context: null,
   context_length: model.context_length,
-  efforts: model.efforts.filter((effort) => effort !== major_effort),
+  efforts: model.efforts,
+  ...(model.audio ? { audio: true as const } : {}),
   note: model.note ?? "",
   error: "",
   ...marker,
@@ -29,7 +29,7 @@ const included_row = (model: ModelEntry, marker: Pick<ModelPrice, "plan" | "clau
 
 const included_line = (model: ModelPrice, plan: string): string => {
   const efforts = model.efforts.length ? model.efforts.join(", ") : "none";
-  return `${model.id} | ${model.label} | ${model.provider} | included in ${plan}, no per-token price | context ${model.context_length} | efforts ${efforts}${model.note ? ` | ${model.note}` : ""}`;
+  return `${model.id} | ${model.label} | ${model.provider} | included in ${plan}, no per-token price | context ${model.context_length} | efforts ${efforts}${audio_mark(model)}${model.note ? ` | ${model.note}` : ""}`;
 };
 
 const chatgpt_plan = "the ChatGPT plan";
@@ -54,7 +54,7 @@ export const list_models_tool = define_tool<Record<string, never>>({
   spec: {
     name: "list_models",
     description:
-      "List the models available in this app: the exact model id (what deploy_agent's model takes), name, provider endpoint, current OpenRouter price in USD per 1M input and output tokens, context window and reasoning efforts. When the app bills through a ChatGPT plan, the OpenAI models the plan serves are marked as included in the plan without a price, and every other model runs through OpenRouter at the listed price. When the app bills Claude models through a Claude plan, those models are marked as included in the Claude plan without a price.",
+      "List the models available in this app: the exact model id (what deploy_agent's model takes), name, provider endpoint, current OpenRouter price in USD per 1M input and output tokens, context window, reasoning efforts and whether it can listen to audio (listen_audio). When the app bills through a ChatGPT plan, the OpenAI models the plan serves are marked as included in the plan without a price, and every other model runs through OpenRouter at the listed price. When the app bills Claude models through a Claude plan, those models are marked as included in the Claude plan without a price.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
   },
   profiles: ["main", "plan", "explore", "worker"],

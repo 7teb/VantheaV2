@@ -6,12 +6,13 @@ import { no_stored_context, type StoredContext } from "../context/calibration.ts
 import { max_running_agents, user_config_file } from "../settings/user-config.ts";
 import type { ApiMessage } from "../model/types.ts";
 import type { ReviewModelCall, SideModelCall, Tool, ToolProfile } from "../tools/types.ts";
-import { without_images } from "../turn/carriers.ts";
+import { without_media } from "../turn/carriers.ts";
 import type { ClaudeTurnInput } from "../turn/claude/drive.ts";
 import type { ReasoningStatusCall, StreamFn, TurnSession } from "../turn/session.ts";
 import { flush_journals_sync } from "./journal.ts";
 import { app_closed_end, create_live, final_report, last_text, live_run, live_runs, reachable_live, stored_agent_context, type LiveRun, type StopReason } from "./live.ts";
 import { deliver_to, forget_chat_peers, on_peer_ended, return_undelivered } from "./peers.ts";
+import type { Fork } from "./fork.ts";
 import { sync_open_questions } from "./questions.ts";
 import { current_run, is_running, public_run, public_summary, type AgentRecord } from "./records.ts";
 import { deliver_report, drop_agent_notes, hold_report, wake_idle } from "./reports.ts";
@@ -57,6 +58,7 @@ export type RunContext = {
   settings: Settings;
   prompt: string;
   workflow?: WorkflowAgentLink;
+  fork?: Fork;
 };
 
 export type DeployRequest = RunContext & Pick<AgentRecord, "name" | "description" | "topic" | "scope" | "profile" | "without_tools" | "effort" | "lead_id"> & { model: ModelEntry; model_id?: string };
@@ -228,7 +230,8 @@ export const continue_agent = async (agent: AgentRecord, request: RunContext): P
   try {
     const model = await find_agent_model(agent.model);
     const saved = await load_context(agent);
-    const context = model.vision ? saved : without_images(saved);
+    const seen = model.vision ? saved : without_media(saved, "image_url");
+    const context = model.audio ? seen : without_media(seen, "input_audio");
     const stored = await stored_agent_context(agent);
     ensure_idle(agent);
     ensure_capacity(agent.chat_id);

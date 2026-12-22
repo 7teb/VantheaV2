@@ -50,31 +50,31 @@ test("billing defaults to API pricing and a settings file without the keys loads
 });
 
 test("switching billing swaps the default model with the remembered one of the other mode", () => {
-  const api = { ...default_settings(), model: "deepseek/deepseek-v4.1-flash-1017" };
+  const api = { ...default_settings(), model: "deepseek/deepseek-v4.1-flash-1214" };
   const plan = merge_settings(api, { billing: "chatgpt" });
   assert.equal(plan.billing, "chatgpt");
-  assert.equal(plan.model, "deepseek/deepseek-v4.1-flash-1017");
-  assert.equal(plan.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(plan.model, "deepseek/deepseek-v4.1-flash-1214");
+  assert.equal(plan.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1214");
   const picked = merge_settings(plan, { model: "openai/gpt-6-luna" });
   assert.equal(picked.model, "openai/gpt-6-luna");
-  assert.equal(picked.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(picked.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1214");
   const back = merge_settings(picked, { billing: "api" });
   assert.equal(back.billing, "api");
-  assert.equal(back.model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(back.model, "deepseek/deepseek-v4.1-flash-1214");
   assert.equal(back.inactive_billing_model, "openai/gpt-6-luna");
   const again = merge_settings(back, { billing: "chatgpt" });
   assert.equal(again.model, "openai/gpt-6-luna");
-  assert.equal(again.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(again.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1214");
   assert.deepEqual(merge_settings(again, { billing: "chatgpt" }), again);
   assert.deepEqual(merge_settings(again, { billing: "plus" }), again);
 });
 
 test("a patch that carries a model together with billing keeps the patch's model", () => {
-  const api = { ...default_settings(), model: "deepseek/deepseek-v4.1-flash-1017", inactive_billing_model: "openai/gpt-6.1-sol" };
+  const api = { ...default_settings(), model: "deepseek/deepseek-v4.1-flash-1214", inactive_billing_model: "openai/gpt-6.1-sol" };
   const next = merge_settings(api, { billing: "chatgpt", model: "openai/gpt-6-luna" });
   assert.equal(next.billing, "chatgpt");
   assert.equal(next.model, "openai/gpt-6-luna");
-  assert.equal(next.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(next.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1214");
 });
 
 test("claude_billing defaults to API pricing, falls back on an invalid value and a file without the key loads as API pricing", async () => {
@@ -84,27 +84,27 @@ test("claude_billing defaults to API pricing, falls back on an invalid value and
   assert.equal(normalize_settings({ claude_billing: "max" }, default_settings()).claude_billing, "api");
   assert.equal(normalize_settings({ claude_billing: 1 }, { ...default_settings(), claude_billing: "claude" }).claude_billing, "claude");
   const files = await files_in("without-claude-key");
-  await fs.writeFile(files.settings, JSON.stringify({ model: "openai/gpt-6-luna", billing: "chatgpt", inactive_billing_model: "deepseek/deepseek-v4.1-flash-1017" }));
+  await fs.writeFile(files.settings, JSON.stringify({ model: "openai/gpt-6-luna", billing: "chatgpt", inactive_billing_model: "deepseek/deepseek-v4.1-flash-1214" }));
   await init_settings({ files, codec, on_change: () => undefined });
   assert.equal(get_settings().claude_billing, "api");
   assert.equal(get_settings().billing, "chatgpt");
   assert.equal(get_settings().model, "openai/gpt-6-luna");
-  assert.equal(get_settings().inactive_billing_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(get_settings().inactive_billing_model, "deepseek/deepseek-v4.1-flash-1214");
   await update_settings({ claude_billing: "claude" });
   const stored = JSON.parse(await fs.readFile(files.settings, "utf8"));
   assert.equal(stored.claude_billing, "claude");
   assert.equal(stored.billing, "chatgpt");
   assert.equal(stored.model, "openai/gpt-6-luna");
-  assert.equal(stored.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(stored.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1214");
 });
 
 test("switching claude_billing leaves the model and the remembered model of the other GPT mode alone", () => {
-  const current = { ...default_settings(), billing: "chatgpt" as const, model: "openai/gpt-6-luna", inactive_billing_model: "deepseek/deepseek-v4.1-flash-1017" };
+  const current = { ...default_settings(), billing: "chatgpt" as const, model: "openai/gpt-6-luna", inactive_billing_model: "deepseek/deepseek-v4.1-flash-1214" };
   const on = merge_settings(current, { claude_billing: "claude" });
   assert.equal(on.claude_billing, "claude");
   assert.equal(on.billing, "chatgpt");
   assert.equal(on.model, "openai/gpt-6-luna");
-  assert.equal(on.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1017");
+  assert.equal(on.inactive_billing_model, "deepseek/deepseek-v4.1-flash-1214");
   assert.deepEqual(merge_settings(on, { claude_billing: "plus" }), on);
   assert.deepEqual(merge_settings(on, { claude_billing: "api" }), current);
   const api = { ...default_settings(), model: "anthropic/claude-opus-5.5", inactive_billing_model: "openai/gpt-6-luna" };
@@ -123,7 +123,7 @@ const entry = (id: string): ModelEntry => ({
   label: id,
   provider: "OpenAI",
   provider_order: ["openai"],
-  efforts: ["low", "high", "major"],
+  efforts: ["low", "high"],
   default_effort: "high",
   vision: true,
   context_length: 1000,

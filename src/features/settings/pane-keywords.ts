@@ -22,7 +22,7 @@ export const pane_search: Record<PaneId, PaneSearch> = {
   },
   privacy: {
     label: "settings.tab_privacy",
-    keywords: ["privacy.archive_chats", "privacy.delete_chats", "privacy.remove_projects"],
+    keywords: ["privacy.data_folder", "privacy.archive_chats", "privacy.delete_chats", "privacy.remove_projects"],
   },
   web_search: {
     label: "settings.tab_web_search",
@@ -34,7 +34,7 @@ export const pane_search: Record<PaneId, PaneSearch> = {
   },
   mcp: {
     label: "settings.tab_mcp",
-    keywords: ["mcp.add", "mcp.tools", "mcp.reconnect", "mcp.trust_dangerous", "mcp.log", "mcp.choose_plugin", "mcp.tier_dangerous"],
+    keywords: ["mcp.add", "mcp.tools", "mcp.reconnect", "mcp.skip_review", "mcp.log", "mcp.choose_plugin"],
   },
   hooks: {
     label: "hooks.tab",

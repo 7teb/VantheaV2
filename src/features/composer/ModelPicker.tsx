@@ -24,7 +24,7 @@ export const ModelPicker = ({ chat_id }: { chat_id: string | null }) => {
     return <Skeleton width={128} height="var(--size-control)" radius={9} />;
   }
 
-  const { model, effort } = choice_view(models.catalog, choice);
+  const { model, effort, major } = choice_view(models.catalog, choice);
 
   const toggle = () => {
     if (!open) {
@@ -47,7 +47,7 @@ export const ModelPicker = ({ chat_id }: { chat_id: string | null }) => {
       >
         <span className="composer-chip-label composer-chip-model">{model?.label ?? t("composer.model_fallback")}</span>
         {model && model.efforts.length > 0 && (
-          <span className="composer-chip-hint" data-effort={effort}>
+          <span className="composer-chip-hint" data-major={major}>
             {effort_label(t, effort)}
           </span>
         )}

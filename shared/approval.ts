@@ -4,8 +4,6 @@ import type { ScheduledAction, ScheduledCard } from "./scheduled.ts";
 import type { ShellKind } from "./shell.ts";
 import type { DiffLine } from "./tool-view.ts";
 
-export type McpTier = "readonly" | "state_change" | "dangerous" | "shell_system";
-
 type ApprovalAsk =
   | {
       kind: "command";
@@ -21,7 +19,7 @@ type ApprovalAsk =
       rechecked?: boolean;
     }
   | { kind: "write"; path: string; created: boolean; added: number; removed: number; diff: DiffLine[]; instruction_file?: boolean; review?: ReviewNote }
-  | { kind: "mcp"; server: string; tool: string; tier: McpTier; args_preview: string; scope: string | null; reason?: string; review?: ReviewNote; rechecked?: boolean }
+  | { kind: "mcp"; server: string; tool: string; shell: boolean; args_preview: string; reason?: string; review?: ReviewNote; rechecked?: boolean }
   | { kind: "mcp_server"; name: string; command: string; args: string[]; cwd: string; env: Record<string, string>; replaces: boolean; review?: ReviewNote }
   | { kind: "skill_install"; name: string; description: string; files: string[]; source: string; replaces: string | null; content: string; review?: ReviewNote }
   | { kind: "memory"; action: "remember" | "forget"; text: string; review?: ReviewNote }
@@ -55,7 +53,7 @@ export const skips_unanswered = (request: ApprovalRequest): boolean =>
   request.kind !== "write" && request.kind !== "computer_use" && Boolean(request.review);
 
 export const full_mode_covers = (request: ApprovalRequest): boolean =>
-  (request.kind === "command" && !request.plan) || request.kind === "write" || (request.kind === "mcp" && (request.tier === "readonly" || request.tier === "state_change"));
+  (request.kind === "command" && !request.plan) || request.kind === "write" || request.kind === "mcp";
 
 export type HumanDecision = {
   id: string;

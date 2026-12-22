@@ -1,5 +1,4 @@
 import path from "node:path";
-import type { McpTier } from "../../shared/approval.ts";
 import { shell_labels } from "../../shared/shell.ts";
 import { cap_bytes, head_tail_bytes, section_caps, trimmed, type TrimLevel } from "./review-budget.ts";
 import { review_headers } from "./review-prompt.ts";
@@ -11,7 +10,7 @@ import type { Dialect } from "./statements.ts";
 import type { ChangeMark } from "./written-files.ts";
 import { path_key } from "../storage/paths.ts";
 
-export type ActionCall = { kind: "command" } | { kind: "mcp"; tier: McpTier; trusted: boolean } | { kind: "tool" };
+export type ActionCall = { kind: "command" } | { kind: "tool" };
 
 export type ActionView = {
   tool: string;
@@ -89,7 +88,6 @@ const pending_lines = (action: ActionView, tag: string, parallel: string[]): str
     `working directory: ${action.cwd || "(unknown)"}`,
     `runs in background: ${action.background ? "yes" : "no"}`,
     ...(shell ? [shell] : []),
-    ...(call.kind === "mcp" ? [`risk tier: ${call.tier}, ${call.trusted ? "trusted" : "untrusted"} server`] : []),
     ...(parallel.length ? ["Other calls requested in the same response, reviewed separately:", ...parallel] : []),
     call.kind === "command" ? "command:" : "arguments:",
     `----- BEGIN ${kind} [tag ${tag}] -----\n${action.subject}\n----- END ${kind} [tag ${tag}] -----`,

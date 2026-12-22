@@ -8,7 +8,7 @@ import { on_agent_event } from "../electron/agents/live.ts";
 import { set_agent_continuation, type AgentReport, type AgentUpdate } from "../electron/agents/reports.ts";
 import { init_agents, type DeployRequest } from "../electron/agents/runner.ts";
 import type { ApiMessage, RoundResult } from "../electron/model/types.ts";
-import type { Tool } from "../electron/tools/types.ts";
+import type { Tool, ToolSpec } from "../electron/tools/types.ts";
 import type { StreamFn } from "../electron/turn/session.ts";
 import type { WorkflowReport } from "../electron/workflows/notice.ts";
 import { review_stub } from "./review-stub.ts";
@@ -65,6 +65,8 @@ export let project = "";
 
 export const offered = new Map<string, number[]>();
 
+export const sent_tools = new Map<string, ToolSpec[][]>();
+
 export const stream: StreamFn = async (request, callbacks, signal) => {
   const user = request.messages.find((message) => message.role === "user");
   const prompt = typeof user?.content === "string" ? user.content : "";
@@ -73,6 +75,7 @@ export const stream: StreamFn = async (request, callbacks, signal) => {
     throw new Error("no script for this prompt");
   }
   offered.set(prompt, [...(offered.get(prompt) ?? []), request.tools.length]);
+  sent_tools.set(prompt, [...(sent_tools.get(prompt) ?? []), request.tools]);
   const result = await script(request.messages, signal);
   if (result.content) {
     callbacks.on_text(result.content);

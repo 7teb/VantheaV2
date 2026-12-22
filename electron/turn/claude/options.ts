@@ -1,9 +1,8 @@
 import type { CanUseTool, EffortLevel, HookCallback, Options } from "@anthropic-ai/claude-agent-sdk";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { ModelEntry } from "../../../shared/models.ts";
+import { resolve_effort, type ModelEntry } from "../../../shared/models.ts";
 import type { ClaudeSessionRef } from "../../claude/runtime.ts";
 import { compact_threshold } from "../../context/compact.ts";
-import { api_effort } from "../../model/catalog.ts";
 import { ModelError } from "../../model/errors.ts";
 import type { TurnSession } from "../session.ts";
 import { server_name } from "./names.ts";
@@ -22,7 +21,7 @@ export const claude_effort_level = (effort: string, model: Pick<ModelEntry, "lab
   return level;
 };
 
-export const claude_effort = (session: TurnSession): EffortLevel => claude_effort_level(api_effort(session.model, session.effort), session.model);
+export const claude_effort = (session: TurnSession): EffortLevel => claude_effort_level(resolve_effort(session.model, session.effort), session.model);
 
 export const compact_window = (model: ModelEntry): number => Math.max(min_compact_window, Math.floor(model.context_length * compact_threshold(model)));
 

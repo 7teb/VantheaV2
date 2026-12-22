@@ -50,6 +50,7 @@ const context = (patch: Partial<CommandContext> = {}): CommandContext => ({
   usage_percent: 40,
   model,
   model_context: undefined,
+  major: false,
   pro: false,
   pro_locked: false,
   tier: null,

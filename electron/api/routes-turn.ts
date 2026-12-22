@@ -33,6 +33,7 @@ const send_request = (chat_id: string, text: string, ids: string[], plan: boolea
   attachment_ids: ids,
   model: options.choice.model,
   effort: options.choice.effort,
+  ...(options.choice.major ? { major: true } : {}),
   pro: options.choice.pro,
   ...(options.choice.tier ? { tier: options.choice.tier } : {}),
   mode: options.mode,

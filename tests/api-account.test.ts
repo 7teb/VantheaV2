@@ -136,7 +136,7 @@ before(async () => {
     run_options: () => null,
     set_run_options: () => {},
     forget_run_options: () => {},
-    settings: () => ({ model: "openai/gpt-6-luna", effort: "high" }),
+    settings: () => ({ model: "openai/gpt-6-luna", effort: "high", major: false }),
     model_catalog: async () => ({
       models,
       side: { title: "s", vision: "s", reasoning_status: "s", transcription: "s", git_text: "s" },

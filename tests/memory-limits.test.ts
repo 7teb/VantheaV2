@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { new_memory_id, normalize_entry } from "../electron/memory/records.ts";
-import { confirm_memory, find_confirmed, init_memory, memory_records } from "../electron/memory/store.ts";
+import { confirm_memory, find_memory, init_memory, memory_records } from "../electron/memory/store.ts";
 import { memory_text_chars } from "../electron/memory/text.ts";
 import { memory_tools } from "../electron/tools/memory/index.ts";
 import type { ToolContext } from "../electron/tools/types.ts";
@@ -69,7 +69,7 @@ test("a long memory survives a save, a reload and an exact-text forget lookup", 
     updated_at: now,
   });
   assert.equal(saved.text, full);
-  assert.equal(find_confirmed(full)?.id, saved.id);
+  assert.equal(find_memory(full, "")?.id, saved.id);
   await init_memory(files);
   assert.equal(memory_records()[0]?.text, full);
 });

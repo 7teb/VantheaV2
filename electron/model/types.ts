@@ -1,11 +1,14 @@
 import type { ModelEntry } from "../../shared/models.ts";
+import type { AudioFormat } from "../media/audio.ts";
 import type { JsonSchema, ToolSpec } from "../tools/types.ts";
 
 export type ApiTextPart = { type: "text"; text: string; prompt_cache_breakpoint?: { mode: "explicit" } };
 
 export type ApiImagePart = { type: "image_url"; image_url: { url: string; detail?: "auto" | "low" | "high" } };
 
-export type ApiContentPart = ApiTextPart | ApiImagePart;
+export type ApiAudioPart = { type: "input_audio"; input_audio: { data: string; format: AudioFormat }; seconds: number | null; tokens: number };
+
+export type ApiContentPart = ApiTextPart | ApiImagePart | ApiAudioPart;
 
 export type ApiToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 
@@ -81,6 +84,11 @@ const wire_message = (message: ApiMessage, keep_details: boolean, keep_text: boo
     ...(text ? { reasoning: text } : {}),
   };
 };
+
+export const without_audio_facts = (message: ApiMessage): ApiMessage =>
+  message.role === "user" && Array.isArray(message.content) && message.content.some((part) => part.type === "input_audio")
+    ? { ...message, content: message.content.map((part) => (part.type === "input_audio" ? ({ type: part.type, input_audio: part.input_audio } as ApiAudioPart) : part)) }
+    : message;
 
 const empty_assistant = (message: ApiMessage) => message.role === "assistant" && !message.content && !message.tool_calls?.length;
 

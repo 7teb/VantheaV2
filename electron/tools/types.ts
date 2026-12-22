@@ -5,6 +5,8 @@ import type { PeerType } from "../../shared/peer-notes.ts";
 import type { ModelEntry, SideModelRole } from "../../shared/models.ts";
 import type { ReviewActor, ReviewRecord, ReviewStep, ReviewUsage } from "../../shared/review.ts";
 import type { Settings } from "../../shared/settings.ts";
+import type { AudioFormat } from "../media/audio.ts";
+import type { ApiMessage } from "../model/types.ts";
 import type { ToolFailure } from "../../shared/tool-failure.ts";
 import type { ToolView } from "../../shared/tool-view.ts";
 
@@ -48,6 +50,8 @@ export type PeerSend = (request: PeerRequest) => Promise<ToolResult>;
 
 export type ContextReading = { used: number; limit: number; compact_at: number | null };
 
+export type SentRequest = { messages: ApiMessage[]; tools: ToolSpec[] };
+
 export type ToolContext = {
   chat_id: string;
   turn_id: string;
@@ -70,17 +74,21 @@ export type ToolContext = {
   message_main: ((text: string) => boolean) | null;
   send_peer: PeerSend | null;
   context: () => ContextReading;
+  request: () => SentRequest;
 };
 
 export type ToolImage = { bytes: Buffer; mime: string; label: string };
 
-export type ToolResult = { status: "done" | "failed" | "denied"; text: string; view: ToolView | null; failure?: ToolFailure; images?: ToolImage[] };
+export type ToolAudio = { bytes: Buffer; format: AudioFormat; seconds: number | null; label: string };
+
+export type ToolResult = { status: "done" | "failed" | "denied"; text: string; view: ToolView | null; failure?: ToolFailure; images?: ToolImage[]; audio?: ToolAudio };
 
 export type ToolDefinition<A> = {
   spec: ToolSpec;
   profiles: ToolProfile[];
   concurrent?: boolean;
   available?: (settings: Settings, model: ModelEntry) => boolean;
+  spec_for?: (model: ModelEntry) => ToolSpec;
   parse: (raw: Record<string, unknown>) => A;
   run: (ctx: ToolContext, args: A) => Promise<ToolResult>;
 };
@@ -90,6 +98,7 @@ export type Tool = {
   profiles: ToolProfile[];
   concurrent?: boolean;
   available: (settings: Settings, model: ModelEntry) => boolean;
+  spec_for?: (model: ModelEntry) => ToolSpec;
   execute: (ctx: ToolContext, raw: Record<string, unknown>) => Promise<ToolResult>;
 };
 
@@ -111,5 +120,6 @@ export const define_tool = <A>(definition: ToolDefinition<A>): Tool => ({
   profiles: definition.profiles,
   concurrent: definition.concurrent ?? false,
   available: definition.available ?? (() => true),
+  ...(definition.spec_for ? { spec_for: definition.spec_for } : {}),
   execute: (ctx, raw) => definition.run(ctx, definition.parse(raw)),
 });

@@ -6,6 +6,7 @@ import { attachment_limits, type AttachmentUpload } from "../../shared/ipc/media
 import { error_code, error_text } from "../storage/coerce.ts";
 import { write_file_atomic } from "../storage/json-file.ts";
 import { bytes_encoding, decode_text } from "../storage/text-codec.ts";
+import type { AudioFormat } from "./audio.ts";
 
 export type MediaBucket = "attachment" | "image";
 
@@ -223,6 +224,12 @@ export const save_tool_images = async (images: { bytes: Buffer; mime: string }[]
     }
     throw error;
   }
+};
+
+export const save_tool_audio = async (bytes: Buffer, format: AudioFormat): Promise<string> => {
+  const id = new_media_id("att", format);
+  await write_media("attachment", id, bytes);
+  return id;
 };
 
 const source_location = async (upload: AttachmentUpload): Promise<{ source_path?: string }> => {

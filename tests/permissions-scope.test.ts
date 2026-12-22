@@ -25,7 +25,7 @@ let contexts = 0;
 const make_context = (root: string, stub: ReviewStub, mode: ToolContext["mode"] = "auto", extra: Partial<ToolContext> = {}): ToolContext => ({
   chat_id: `ctx-scope-${(contexts += 1)}`, turn_id: "turn", call_id: "call", project_root: root, user_request: "retry now",
   mode, profile: "main", model: tool_model, image_fit: [], settings: { custom_instructions: "" } as ToolContext["settings"], signal: signal(), progress: () => undefined,
-  approve: async () => ({ approved: true, grant: "once", feedback: "" }), side_model: async () => "", review: stub, message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), ...extra,
+  approve: async () => ({ approved: true, grant: "once", feedback: "" }), side_model: async () => "", review: stub, message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }), ...extra,
 });
 const request_text = (stub: ReviewStub, index = 0) => stub.calls[index]?.parts.map((part) => part.text).join("") ?? "";
 const temp = (name: string) => fs.mkdtemp(path.join(os.tmpdir(), name));

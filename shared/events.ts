@@ -10,6 +10,7 @@ import type {
   CompactionStatus,
   ContextUsage,
   NoticeKind,
+  StepAudio,
   StepImage,
   ToolProgress,
   TurnError,
@@ -44,6 +45,7 @@ export type StreamEventBody =
       failure?: ToolFailure;
       result_text: string;
       images?: StepImage[];
+      audio?: StepAudio[];
       hooks?: HookRun[];
     }
   | { type: "steer"; round: number; text: string; pushed_at?: number; steer_id?: string; attachments?: Attachment[]; assistant_reference?: AssistantReference }

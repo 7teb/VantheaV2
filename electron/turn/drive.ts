@@ -13,8 +13,7 @@ import { harness_facts } from "../context/facts.ts";
 import type { HookIdentity } from "../hooks/input.ts";
 import { prompt_hooks, turn_hooks } from "../hooks/turn-hooks.ts";
 import { server_of_tool } from "../mcp/servers.ts";
-import { save_tool_images } from "../media/files.ts";
-import { major_effort } from "../model/catalog.ts";
+import { save_tool_audio, save_tool_images } from "../media/files.ts";
 import { model_catalog } from "../model/catalog-file.ts";
 import { stream_model } from "../model/provider.ts";
 import type { ApiMessage } from "../model/types.ts";
@@ -53,6 +52,7 @@ export type TurnPlan = {
   message_id: string;
   model: ModelEntry;
   effort: string;
+  major: boolean;
   mode: SendRequest["mode"];
   plan: boolean;
   compact_only: boolean;
@@ -184,7 +184,7 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
       chat_id: plan.chat_id,
       tools: offered,
       user_attachments: true,
-      effort: plan.effort,
+      major: plan.major,
       deferred_mcp: all_tools.filter(is_mcp_tool).map((tool) => tool.spec.name),
       role: null,
       claude_plan: claude,
@@ -234,8 +234,9 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
         opening_notes = [];
         return notes;
       },
-      idle: () => wait_for_input(plan.chat_id, plan.effort === major_effort ? major_wait_ms : 0, signal),
+      idle: () => wait_for_input(plan.chat_id, plan.major ? major_wait_ms : 0, signal),
       store_images: save_tool_images,
+      store_audio: save_tool_audio,
       compaction: chat_compaction(plan),
       stored_context: stored_context(history, plan.model.id),
       reasoning_status: reasoning_status_call,

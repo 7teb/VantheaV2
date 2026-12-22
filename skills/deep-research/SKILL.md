@@ -62,6 +62,7 @@ Make every deploy_agent call of this step in one response, so they run in parall
 - `scope`: `["research_notes/<title>/<topic>.md"]`
 - `model`: leave it out, so the researcher runs on your own model. Set another model only when the user named one for this. Every researcher multiplies the cost, and searching and taking notes needs no stronger model than yours.
 - `effort`: `medium`.
+- `fork_turns`: `none`. A researcher needs nothing of this chat, and another effort than yours is only possible without the copy of it.
 - `prompt`: exactly this shape, filled in completely, because the researcher knows nothing else about the chat:
 
 ```

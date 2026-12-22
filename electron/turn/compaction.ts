@@ -32,6 +32,8 @@ const note_room_fill = 0.9;
 
 const ignore = () => undefined;
 
+const round_specs = (session: TurnSession): ToolSpec[] => session.resolve_tools(round_profile(session)).map((tool) => tool.spec);
+
 const turn_scope = (session: TurnSession) => `turn ${session.call_scope ?? session.message_id} in chat ${session.chat_id}`;
 
 export const compaction_turn_error = (error: CompactionError): TurnError => ({ kind: error.kind === "empty_note" ? "internal" : error.kind, message: error.message });
@@ -173,7 +175,7 @@ export const compact_context = async (
   calibration: ContextCalibration | null,
 ): Promise<CompactOutcome> => {
   try {
-    const tools = session.resolve_tools(round_profile(session)).map((tool) => tool.spec);
+    const tools = round_specs(session);
     const written = await note_with_retries(session, round, source, note_request(session, api_messages, tools, calibration), tools, calibration);
     if (written.status === "stopped") {
       return written;
@@ -186,8 +188,9 @@ export const compact_context = async (
     const compacted = compacted_messages({ note: written.note, facts, audience: session.compaction.audience, history: api_messages.slice(1), model: session.model });
     await session.compaction.save?.({ note: written.note, facts, through_round: round - 1 });
     api_messages.splice(1, api_messages.length - 1, ...compacted);
+    session.compaction.compacted?.(api_messages);
     session.emit({ type: "compaction", round, status: "done", source });
-    return { status: "done", tokens: measure_request(api_messages, tools, session.model, calibration) };
+    return { status: "done", tokens: measure_request(api_messages, round_specs(session), session.model, calibration) };
   } catch (error) {
     if (session.signal.aborted) {
       return { status: "stopped" };

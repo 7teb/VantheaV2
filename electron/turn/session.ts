@@ -7,7 +7,8 @@ import type { StoredContext } from "../context/calibration.ts";
 import type { CompactAudience } from "../context/compact-text.ts";
 import type { TurnHooks } from "../hooks/turn-hooks.ts";
 import type { Transport } from "../model/transport.ts";
-import type { RoundCallbacks, RoundRequest, RoundResult } from "../model/types.ts";
+import type { AudioFormat } from "../media/audio.ts";
+import type { ApiMessage, RoundCallbacks, RoundRequest, RoundResult } from "../model/types.ts";
 import type { ActorReview, PeerSend, SideModelCall, Tool, ToolImage, ToolProfile } from "../tools/types.ts";
 
 export type Emitter = (body: StreamEventBody) => void;
@@ -30,6 +31,7 @@ export type CompactionHooks = {
   audience: CompactAudience;
   facts: () => Promise<string>;
   save?: (record: CompactionRecord) => Promise<void>;
+  compacted?: (api_messages: ApiMessage[]) => void;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 };
 
@@ -72,6 +74,7 @@ export type TurnSession = {
   message_main?: (text: string) => boolean;
   send_peer?: PeerSend;
   store_images?: (images: ToolImage[]) => Promise<string[]>;
+  store_audio?: (bytes: Buffer, format: AudioFormat) => Promise<string>;
   compaction: CompactionHooks;
   stored_context?: StoredContext;
   reasoning_status?: ReasoningStatusCall;

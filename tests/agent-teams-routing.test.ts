@@ -19,7 +19,7 @@ tools.push(message_main_agent_tool, message_lead_tool, deploy_member_tool, allow
 
 scripts.set("tr park", block_until_abort);
 
-const deploy_call = (prompt: string, name = "M1") => calls(["deploy_agent", { name, description: "part of the team task", topic: "matrix", prompt, profile: "worker" }]);
+const deploy_call = (prompt: string, name = "M1") => calls(["deploy_agent", { name, description: "part of the team task", topic: "matrix", prompt, profile: "worker", fork_turns: "none" }]);
 
 const member_id_of = (lead_run: string) => {
   const end = events.find((event) => event.run_id === lead_run && event.type === "tool_end" && event.view?.kind === "agent");

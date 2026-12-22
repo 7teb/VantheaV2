@@ -17,6 +17,7 @@ import { questions_channels } from "./questions.ts";
 import { remote_channels } from "./remote.ts";
 import { scheduled_channels } from "./scheduled.ts";
 import { settings_channels } from "./settings.ts";
+import { storage_channels } from "./storage.ts";
 import { turn_diff_channels } from "./turn-diff.ts";
 import { work_channels } from "./work.ts";
 import { workflows_channels } from "./workflows.ts";
@@ -25,6 +26,7 @@ import { worktrees_channels } from "./worktrees.ts";
 export const channels = {
   ...app_channels,
   ...settings_channels,
+  ...storage_channels,
   ...chatgpt_channels,
   ...claude_channels,
   ...chats_channels,

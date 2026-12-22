@@ -14,6 +14,7 @@ export type ToolIconName =
   | "plan"
   | "web"
   | "image"
+  | "audio"
   | "agent"
   | "agent_message"
   | "workflow"

@@ -5,7 +5,7 @@ import { passed_prompts } from "../../shared/hook-notes.ts";
 import type { StreamEventBody } from "../../shared/events.ts";
 import type { CompactResult, SendRequest, TurnStarted } from "../../shared/ipc/chats.ts";
 import type { CommandOrigin, UserOrigin } from "../../shared/chat.ts";
-import { catalog_choice, chat_choice, with_choice, type ModelChoice, type ModelEntry } from "../../shared/models.ts";
+import { catalog_choice, chat_choice, has_major, resolve_effort, same_choice, settings_choice, with_choice, type ModelChoice, type ModelEntry } from "../../shared/models.ts";
 import { wake_idle } from "../agents/reports.ts";
 import { billing_catalog } from "../billing/catalog.ts";
 import { claude_plan_serves } from "../billing/claude.ts";
@@ -14,7 +14,6 @@ import { replace_tail } from "../chats/edit.ts";
 import { append_message, flush_chat, get_chat, set_streaming, unarchive_chat, update_message, update_meta } from "../chats/store.ts";
 import { chat_root } from "../chats/workspace.ts";
 import { emit } from "../ipc/handle.ts";
-import { resolve_effort } from "../model/catalog.ts";
 import { model_catalog } from "../model/catalog-file.ts";
 import { cancel_chat } from "../permissions/approvals.ts";
 import { context_model } from "../settings/model-context.ts";
@@ -102,9 +101,6 @@ const turn_model = async (stored: ModelChoice): Promise<ModelEntry> => {
   return with_choice(context_model(listed), choice, catalog);
 };
 
-const same_choice = (stored: ModelChoice | undefined, choice: ModelChoice) =>
-  stored?.model === choice.model && stored.effort === choice.effort && stored.pro === choice.pro && stored.tier === choice.tier;
-
 const chat_request = async (chat_id: string): Promise<{ choice: ModelChoice; mode: SendRequest["mode"] }> => {
   const pinned = run_options(chat_id);
   if (pinned) {
@@ -112,8 +108,7 @@ const chat_request = async (chat_id: string): Promise<{ choice: ModelChoice; mod
   }
   const settings = get_settings();
   const chat = await get_chat(chat_id);
-  const fallback = { model: settings.model, effort: settings.effort, pro: false };
-  return { choice: chat_choice(chat?.choice, chat?.messages, await model_catalog(), fallback), mode: settings.mode };
+  return { choice: chat_choice(chat?.choice, chat?.messages, await model_catalog(), settings_choice(settings)), mode: settings.mode };
 };
 
 const watched = (emitter: Emitter, watch: BeginInput["watch"]): Emitter =>
@@ -171,11 +166,13 @@ const launch = async (input: BeginInput, prepared?: PreparedTurn): Promise<Launc
     user_request = last_request(chat.messages);
   }
   const message_id = randomUUID();
+  const major = has_major(input.choice);
   const placeholder: AssistantMessage = {
     id: message_id,
     role: "assistant",
     model: model.id,
     effort,
+    ...(major ? { major } : {}),
     mode: input.mode,
     plan: input.plan,
     created_at: iso(),
@@ -204,6 +201,7 @@ const launch = async (input: BeginInput, prepared?: PreparedTurn): Promise<Launc
     message_id,
     model,
     effort,
+    major,
     mode: input.mode,
     plan: input.plan,
     compact_only: input.trigger.kind === "compact",
@@ -225,7 +223,7 @@ const begin = async (input: BeginInput): Promise<TurnStarted> => (await with_res
 export const start_turn = (request: SendRequest, attachments: Attachment[], origin: UserOrigin): Promise<TurnStarted> =>
   begin({
     chat_id: request.chat_id,
-    choice: { model: request.model, effort: request.effort, pro: request.pro, ...(request.tier ? { tier: request.tier } : {}) },
+    choice: { model: request.model, effort: request.effort, ...(request.major ? { major: true } : {}), pro: request.pro, ...(request.tier ? { tier: request.tier } : {}) },
     mode: request.mode,
     plan: request.plan,
     origin,

@@ -1,19 +1,21 @@
 import { report_event_context } from "../../shared/agent-notes.ts";
-import { has_work, instruction_origin, manual_compaction_only, type AssistantMessage, type ChatSummary, type Message, type ReasoningStep, type RoundReasoning, type Step, type StepImage, type TextStep, type ToolStep, type UserMessage } from "../../shared/chat.ts";
+import { has_work, instruction_origin, manual_compaction_only, type AssistantMessage, type ChatSummary, type Message, type ReasoningStep, type RoundReasoning, type StepAudio, type Step, type StepImage, type TextStep, type ToolStep, type UserMessage } from "../../shared/chat.ts";
 import { native_rules } from "../../shared/image-native.ts";
 import { holds_peer_alert, parse_peer_alerts } from "../../shared/peer-notes.ts";
 import type { ModelEntry } from "../../shared/models.ts";
 import { alert_note_content, digest_note_content, report_note_content, update_note_content } from "../agents/reports.ts";
 import { compacted_messages, window_meter } from "../context/compact.ts";
 import { hook_notice_content } from "../hooks/text.ts";
+import { not_heard_note } from "../model/audio-limits.ts";
 import { is_plan_output } from "../model/plan/input.ts";
 import type { ApiAssistantMessage, ApiMessage } from "../model/types.ts";
 import { stopped_text } from "../permissions/verdict-text.ts";
 import { media_mime } from "../media/files.ts";
+import { read_stored_audio, type StoredAudio } from "../media/audio.ts";
 import { fitted_image_url } from "../media/fitted-image.ts";
 import { carried_todos_content } from "./carried-todos.ts";
 import { model_switch_content } from "./model-switch.ts";
-import { carrier, not_shown_note, unreadable_note, type CarrierImage } from "./carriers.ts";
+import { audio_part, carrier, not_shown_note, unreadable_audio_note, unreadable_note, type CarrierImage, type CarrierItem } from "./carriers.ts";
 import { api_call_id } from "./round.ts";
 import { continuation_text, counted_image, steer_message, user_content, type ImageReader } from "./user-input.ts";
 import { workflow_note_content } from "../workflows/notice.ts";
@@ -69,6 +71,10 @@ const event_text = (message: UserMessage, agent_tools: boolean): string => {
   return message.origin === "workflow" ? workflow_note_content(message.text) : message.text;
 };
 
+type AudioReader = (id: string) => Promise<StoredAudio>;
+
+const counted_audio: AudioReader = async () => ({ data: "", format: "wav" });
+
 const build_user = async (message: UserMessage, instruction: boolean, model: ModelEntry, read_image: ImageReader, agent_tools: boolean): Promise<ApiMessage> => ({
   role: "user",
   ...(instruction ? { instruction: true as const } : {}),
@@ -102,6 +108,18 @@ const replay_image = async (image: StepImage, model: ModelEntry, read_image: Ima
   }
 };
 
+const replay_audio = async (audio: StepAudio, model: ModelEntry, read_audio: AudioReader): Promise<CarrierItem> => {
+  if (!model.audio) {
+    return { label: audio.label, note: not_heard_note };
+  }
+  try {
+    return { label: audio.label, audio: audio_part(model, await read_audio(audio.id), audio.seconds) };
+  } catch (error) {
+    console.error(`[turn] reading tool audio ${audio.id} failed:`, error);
+    return { label: audio.label, note: unreadable_audio_note };
+  }
+};
+
 const round_reasoning = (details: unknown[], steps: Step[]): Pick<ApiAssistantMessage, "reasoning_details" | "reasoning"> => {
   if (details.length) {
     return { reasoning_details: details };
@@ -116,7 +134,7 @@ const round_reasoning = (details: unknown[], steps: Step[]): Pick<ApiAssistantMe
 const plan_output = (message: AssistantMessage, details: unknown[], model: ModelEntry): Pick<ApiAssistantMessage, "reasoning_details"> =>
   message.model === model.id && is_plan_output(details) ? { reasoning_details: details } : {};
 
-type ReplayInput = { with_reasoning: boolean; model: ModelEntry; read_image: ImageReader; agent_tools: boolean; round_details: (round: number) => unknown[] };
+type ReplayInput = { with_reasoning: boolean; model: ModelEntry; read_image: ImageReader; read_audio: AudioReader; agent_tools: boolean; round_details: (round: number) => unknown[] };
 
 const indexed_details = (message: AssistantMessage) => {
   let index: Map<number, RoundReasoning> | null = null;
@@ -191,7 +209,7 @@ const lead_messages = async (steps: Step[], { model, read_image, agent_tools }: 
 };
 
 const replay_round = async (message: AssistantMessage, round: number, steps: Step[], input: ReplayInput): Promise<ApiMessage[]> => {
-  const { with_reasoning, model, read_image } = input;
+  const { with_reasoning, model, read_image, read_audio } = input;
   const out = await lead_messages(steps, input, false);
   const content = steps
     .filter((step): step is TextStep => step.kind === "text")
@@ -216,13 +234,17 @@ const replay_round = async (message: AssistantMessage, round: number, steps: Ste
   for (const step of tools) {
     out.push({ role: "tool", tool_call_id: api_call_id(message.id, step.call_id), content: tool_result(step) });
   }
-  const shots = tools.flatMap((step) => step.images ?? []);
-  if (shots.length) {
-    const images: CarrierImage[] = [];
-    for (const image of shots) {
-      images.push(await replay_image(image, model, read_image));
+  const carried: CarrierItem[] = [];
+  for (const step of tools) {
+    for (const image of step.images ?? []) {
+      carried.push(await replay_image(image, model, read_image));
     }
-    out.push(carrier(images));
+    for (const audio of step.audio ?? []) {
+      carried.push(await replay_audio(audio, model, read_audio));
+    }
+  }
+  if (carried.length) {
+    out.push(carrier(carried));
   }
   if (steps.some((step) => step.kind === "notice" && step.notice === "output_limit")) {
     out.push({ role: "user", content: continuation_text });
@@ -243,16 +265,16 @@ const replay_assistant = async (message: AssistantMessage, input: ReplayInput, f
   return { rounds, tail: note ? [{ role: "user", content: note }] : [] };
 };
 
-type ReplayContext = { input: HistoryInput; read_image: ImageReader; newest_scheduled: string | undefined };
+type ReplayContext = { input: HistoryInput; read_image: ImageReader; read_audio: AudioReader; newest_scheduled: string | undefined };
 
-const replay_message = async (message: Message, { input, read_image, newest_scheduled }: ReplayContext, from_round: number): Promise<MessageReplay> => {
+const replay_message = async (message: Message, { input, read_image, read_audio, newest_scheduled }: ReplayContext, from_round: number): Promise<MessageReplay> => {
   if (message.role === "user") {
     const instruction = instruction_origin(message.origin) || message.id === newest_scheduled;
     const skipped = from_round === no_rounds && !instruction;
     return { rounds: [], tail: skipped ? [] : [await build_user(message, instruction, input.model, read_image, input.agent_tools)] };
   }
   const with_reasoning = input.model.reasoning_passback && message.model === input.model.id;
-  return replay_assistant(message, { with_reasoning, model: input.model, read_image, agent_tools: input.agent_tools, round_details: indexed_details(message) }, from_round);
+  return replay_assistant(message, { with_reasoning, model: input.model, read_image, read_audio, agent_tools: input.agent_tools, round_details: indexed_details(message) }, from_round);
 };
 
 type Cut = { index: number; round: number };
@@ -277,7 +299,7 @@ const replay_messages = async (messages: Message[], context: ReplayContext, cut:
 
 const window_cut = async (messages: Message[], context: ReplayContext): Promise<Cut> => {
   const take = window_meter(context.input.model);
-  const counting: ReplayContext = { ...context, read_image: counted_image };
+  const counting: ReplayContext = { ...context, read_image: counted_image, read_audio: counted_audio };
   let cut: Cut = { index: messages.length, round: all_rounds };
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const replayed = await replay_message(messages[index], counting, all_rounds);
@@ -299,12 +321,12 @@ const window_cut = async (messages: Message[], context: ReplayContext): Promise<
   return cut;
 };
 
-export const build_api_messages = async (input: HistoryInput, read_image: ImageReader = fitted_image_url): Promise<ApiMessage[]> => {
+export const build_api_messages = async (input: HistoryInput, read_image: ImageReader = fitted_image_url, read_audio: AudioReader = read_stored_audio): Promise<ApiMessage[]> => {
   const system: ApiMessage = { role: "system", content: input.system };
   const summary = input.summary;
   const region = summary ? split_region(input.messages, summary) : null;
   const newest_scheduled = input.messages.findLast((message) => message.role === "user" && message.origin === "scheduled")?.id;
-  const context: ReplayContext = { input, read_image, newest_scheduled };
+  const context: ReplayContext = { input, read_image, read_audio, newest_scheduled };
   if (!summary || !region) {
     return [system, ...(await replay_messages(input.messages, context))];
   }

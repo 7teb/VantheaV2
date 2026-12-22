@@ -47,7 +47,7 @@ const call = async (name: string, args: Record<string, unknown>, options: CallOp
     review: review_stub([], options.actor ?? main_actor),
     message_main: null,
     send_peer: null,
-    context: () => ({ used: 0, limit: 0, compact_at: null }),
+    context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   };
   const result = await tool.execute(ctx, args);
   return { result, requests };

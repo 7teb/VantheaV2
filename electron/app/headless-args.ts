@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { error_text } from "../storage/coerce.ts";
-import { path_key } from "../storage/paths.ts";
+import { path_within } from "../storage/paths.ts";
 
 export type HeadlessConfig = { port: number; data_dir: string; app_dir: string; lease_stdin: boolean; token: string; openrouter_key: string };
 
@@ -10,11 +10,6 @@ type LaunchSwitches = { has(name: string): boolean; value(name: string): string 
 type RealPath = (target: string) => string;
 
 const min_token_length = 32;
-
-export const path_within = (root: string, target: string): boolean => {
-  const [base, key] = [path_key(root), path_key(target)];
-  return key === base || key.startsWith(`${base}/`);
-};
 
 const overlaps = (first: string, second: string): boolean => path_within(first, second) || path_within(second, first);
 

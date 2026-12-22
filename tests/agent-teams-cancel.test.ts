@@ -110,7 +110,7 @@ test("a member run the lead is still starting when the lead is cancelled does no
   const record = get_agent(lead.agent.agent_id);
   assert.ok(member && record);
   const continuing = continue_agent(member, run_context(chat_id, "tc park"));
-  const deploying = deploy_member_tool.execute(agent_context(lead, "lead"), { name: "Late", description: "one cell of the matrix", topic: "matrix", prompt: "tc park", profile: "worker" });
+  const deploying = deploy_member_tool.execute(agent_context(lead, "lead"), { name: "Late", description: "one cell of the matrix", topic: "matrix", prompt: "tc park", profile: "worker", fork_turns: "none" });
   assert.equal(cancel_agent(record), true);
   await assert.rejects(continuing, /is not running, so it cannot start a run of a team member/);
   const deployed = await deploying;

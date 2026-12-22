@@ -7,7 +7,7 @@ import { remove_agent_tree, settle_agent_tree } from "./agent-tree.ts";
 import { ledger_drop, ledger_entries, type LedgerEntry } from "./ledger.ts";
 import { id_folder, remove_worktree_folder } from "./remove.ts";
 
-const listed_dirs = async (dir: string): Promise<string[]> => {
+export const listed_dirs = async (dir: string): Promise<string[]> => {
   try {
     return (await fs.readdir(dir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name));
   } catch (error) {

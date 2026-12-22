@@ -1,4 +1,5 @@
 import type { ApprovalDecision, ApprovalRequest } from "../../../shared/approval.ts";
+import { has_major } from "../../../shared/models.ts";
 import type { ScheduledAction, ScheduledCard, ScheduledInput, ScheduledTask, ScheduledTaskView } from "../../../shared/scheduled.ts";
 import { tool_gate } from "../../permissions/tool-gate.ts";
 import { note_reason, unanswered_text } from "../../permissions/verdict-text.ts";
@@ -17,11 +18,12 @@ export const card_of = (input: ScheduledInput): ScheduledCard => ({
   mode: input.mode,
   model: input.choice.model,
   effort: input.choice.effort,
+  major: has_major(input.choice),
   project_path: input.project_path,
 });
 
 const model_text = (task: ScheduledTask): string => {
-  const extras = [task.choice.effort, ...(task.choice.pro ? ["Pro"] : []), ...(task.choice.tier ? [task.choice.tier] : [])].filter(Boolean);
+  const extras = [task.choice.effort, ...(task.choice.major ? ["Major"] : []), ...(task.choice.pro ? ["Pro"] : []), ...(task.choice.tier ? [task.choice.tier] : [])].filter(Boolean);
   return extras.length ? `${task.choice.model} (${extras.join(", ")})` : task.choice.model;
 };
 
@@ -65,7 +67,7 @@ const review_subject = ({ action, task, previous }: ScheduledRequest): string =>
     `name: ${task.name}`,
     `schedule: ${cadence_text[task.interval]}`,
     `permission mode of every run: ${task.mode}`,
-    `model: ${task.model}${task.effort ? ` (effort ${task.effort})` : ""}`,
+    `model: ${task.model}${task.effort ? ` (effort ${task.effort}${task.major ? ", Major" : ""})` : ""}`,
     `project: ${task.project_path || "no project"}`,
     `enabled: ${task.enabled ? "yes" : "no"}`,
     `prompt:\n${task.prompt}`,

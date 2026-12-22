@@ -42,7 +42,7 @@ const ModelMeta = ({ task }: { task: ScheduledTaskView }) => {
   return (
     <span className="scheduled-meta-item">
       <span className="scheduled-meta-model">{shown?.model?.label ?? task.choice.model}</span>
-      {shown?.model && shown.model.efforts.length > 0 && <span>{effort_label(t, shown.effort)}</span>}
+      {shown?.model && shown.model.efforts.length > 0 && <span className="scheduled-meta-effort" data-major={shown.major}>{effort_label(t, shown.effort)}</span>}
     </span>
   );
 };

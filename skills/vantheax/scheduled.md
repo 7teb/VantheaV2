@@ -16,7 +16,7 @@ A scheduled task ("Scheduled tasks" / "Geplante Aufgaben") is a prompt that Vant
 
 - Name ("Name") and Prompt ("Prompt"): both required; Create stays disabled until both are filled.
 - Schedule ("Zeitplan"): 1 h, 2 h, 24 h or 7 d (every hour, every 2 hours, every 24 hours, every 7 days). Nothing else is possible.
-- Model ("Modell"): the same menu as the model picker of the message box, models and their efforts. Default: the current default model and effort. Pro and Flex of an existing task stay while its model stays the same and are dropped when another model is picked.
+- Model ("Modell"): the same menu as the model picker of the message box, models and their efforts, plus a Major switch. Default: the current default model and effort with Major off. Pro and Flex of an existing task stay while its model stays the same and are dropped when another model is picked.
 - Project ("Projekt"): "No project" or one of the projects. Default: the project open in the window.
 - Command permission ("Befehlsfreigabe"): Ask, Auto or Full auto. Default: the global permission mode.
 
@@ -29,7 +29,7 @@ A scheduled task ("Scheduled tasks" / "Geplante Aufgaben") is a prompt that Vant
 - On app start a task whose run time has passed runs once, as soon as the configured MCP servers have started (so the run has their tools); missed runs are never repeated. The same happens after sleep or a clock change: VantheaX compares the clock with the stored time of the next run, and a run that fell due runs once.
 - When the task's chat still has a turn going (a previous run, or a message the user sent) when the next run is due, that run is skipped. Run now is unavailable while that chat has a turn going.
 - Turning a task on again or changing its schedule puts the next run on the schedule counted from the last run.
-- Every run is a new turn in the task's chat with the task's model, effort, Pro or Flex and permission mode, in the task's project. There is no extra round limit, timeout or output limit. Approvals inside a run follow the task's permission mode like any turn: Ask shows the card in the task chat, Auto and Full go through the automatic review.
+- Every run is a new turn in the task's chat with the task's model, effort, Major, Pro or Flex and permission mode, in the task's project. There is no extra round limit, timeout or output limit. Approvals inside a run follow the task's permission mode like any turn: Ask shows the card in the task chat, Auto and Full go through the automatic review.
 - An archived task chat stays archived through quiet runs; a run with new activity or a failure brings it back into the sidebar.
 
 ## What a run gets and what it answers
@@ -55,7 +55,7 @@ The run's message is the task prompt. Before it the model gets a hidden app note
 The main agent has list_scheduled_tasks, save_scheduled_task and delete_scheduled_task (not in plan mode and not for sub-agents).
 
 - list_scheduled_tasks lists every task with its id, name, schedule, on or off, model, mode, project, next run and last run.
-- save_scheduled_task creates a task (name, prompt and schedule `1h`, `2h`, `24h` or `7d`) or changes one by id (name, prompt, schedule, enabled). A task the model creates takes the model, effort, Pro or Flex, permission mode and project of the chat it is created in (no project for a chat without one). The model cannot change a task's model, permission mode or project; only the user can, in the dialog.
+- save_scheduled_task creates a task (name, prompt and schedule `1h`, `2h`, `24h` or `7d`) or changes one by id (name, prompt, schedule, enabled). A task the model creates takes the model, effort, Major, Pro or Flex, permission mode and project of the chat it is created in (no project for a chat without one). The model cannot change a task's model, permission mode or project; only the user can, in the dialog.
 - delete_scheduled_task deletes a task by id; its chat stays.
 - Every change goes through the permission mode: in Ask mode a card asks first ("May I create this scheduled task?" / "Darf ich diese geplante Aufgabe erstellen?") with the name, schedule, permission, model, project and prompt; in Auto and Full the automatic review decides and may still ask.
 

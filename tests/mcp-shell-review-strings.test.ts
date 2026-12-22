@@ -4,15 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { collect_arg_strings, shell_candidates } from "../electron/mcp/risk.ts";
-import { clear_mcp_chat, record_grant } from "../electron/mcp/grants.ts";
+import { collect_arg_strings, shell_candidates } from "../electron/mcp/shell-tool.ts";
 import { decide, set_command_gate, type McpCall } from "../electron/tools/mcp/decide.ts";
 import { sync_servers, server_runtime } from "../electron/mcp/client.ts";
 import type { ToolContext } from "../electron/tools/types.ts";
 
 const review = async (): Promise<never> => { throw new Error("unexpected review"); };
 const context = (chat_id = "mcp-chat", mode: ToolContext["mode"] = "full") => ({ chat_id, mode } as ToolContext);
-const call: McpCall = { server: "server", tool: "write_memory", tier: "dangerous", args: {}, scope: null, trusted: false, skip_review: false };
+const call: McpCall = { server: "server", tool: "run_command", shell: true, args: {}, skip_review: false };
 
 test("shell MCP review includes strings after the old 201 argument limit", async () => {
   const args = { command: "Write-Output benign", arguments: [...Array.from({ length: 500 }, (_, index) => `filler-${index}`), "Remove-Item C:/Windows -Recurse"] };
@@ -21,7 +20,7 @@ test("shell MCP review includes strings after the old 201 argument limit", async
     seen = command;
     return { action: command.includes("Remove-Item") ? "block" : "run", reason: "test", record: null, note: null, grant_prefix: null, plan: false, pins: [], source_hash: "", seen: new Set() };
   });
-  assert.equal((await decide({ ...call, tier: "shell_system", args }, context(), review)).kind, "block");
+  assert.equal((await decide({ ...call, args }, context(), review)).kind, "block");
   assert.ok(seen.includes("filler-499"));
 });
 
@@ -42,30 +41,6 @@ test("shell candidate traversal handles very deep JSON and shared or circular te
   assert.deepEqual(collect_arg_strings(cyclic), ["shared-command", "tail-command"]);
   const wide = Array.from({ length: 1000 }, (_, index) => `item-${index}`);
   assert.deepEqual(collect_arg_strings(wide), wide);
-});
-
-test("a full-mode dangerous session grant remains effective in its chat and server", async () => {
-  clear_mcp_chat("mcp-chat");
-  assert.equal((await decide(call, context(), review)).kind, "ask");
-  record_grant("mcp-chat", call, "session");
-  assert.equal((await decide(call, context(), review)).kind, "run");
-  assert.equal((await decide({ ...call, tool: "other_write" }, context(), review)).kind, "run");
-  assert.equal((await decide(call, context("different-chat"), review)).kind, "ask");
-  assert.equal((await decide({ ...call, server: "different-server" }, context(), review)).kind, "ask");
-  clear_mcp_chat("mcp-chat");
-  assert.equal((await decide(call, context(), review)).kind, "ask");
-});
-
-test("full-mode scoped grants cover their target and once approvals do not persist", async () => {
-  const scoped = { ...call, scope: "pid=4|address=0x100" };
-  clear_mcp_chat("scoped-chat");
-  record_grant("scoped-chat", scoped, "once");
-  assert.equal((await decide(scoped, context("scoped-chat"), review)).kind, "ask");
-  record_grant("scoped-chat", scoped, "chat");
-  assert.equal((await decide(scoped, context("scoped-chat"), review)).kind, "run");
-  assert.equal((await decide({ ...scoped, scope: "pid=4|address=0x200" }, context("scoped-chat"), review)).kind, "ask");
-  assert.equal((await decide({ ...scoped, tool: "different_write" }, context("scoped-chat"), review)).kind, "ask");
-  clear_mcp_chat("scoped-chat");
 });
 
 const alive = (pid: number) => {

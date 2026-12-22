@@ -10,7 +10,7 @@ const entry = (id: string, extra: Partial<ModelEntry> = {}): ModelEntry => ({
   label: id,
   provider: id.split("/")[0] ?? id,
   provider_order: ["openai"],
-  efforts: ["low", "medium", "high", "major"],
+  efforts: ["low", "medium", "high"],
   default_effort: "medium",
   vision: true,
   context_length: 1050000,
@@ -25,9 +25,9 @@ const luna = entry("openai/gpt-6-luna", { pro: { id: "openai/gpt-6-luna-pro", la
 
 const astra = entry("openai/gpt-6-astra", { vision: false });
 
-const oss = entry("openai/gpt-oss-120b", { provider_order: ["cerebras/fp16"], efforts: ["low", "medium", "major"], vision: false, context_length: 131072 });
+const oss = entry("openai/gpt-oss-120b", { provider_order: ["cerebras/fp16"], efforts: ["low", "medium"], vision: false, context_length: 131072 });
 
-const deepseek = entry("deepseek/deepseek-v4.1-flash-1017", { provider: "deepseek", provider_order: ["deepseek"], tiers: { fast: { provider_order: ["deepseek"] } } });
+const deepseek = entry("deepseek/deepseek-v4.1-flash-1214", { provider: "deepseek", provider_order: ["deepseek"], tiers: { fast: { provider_order: ["deepseek"] } } });
 
 const catalog: ModelEntry[] = [deepseek, sol, luna, astra, oss];
 
@@ -155,8 +155,8 @@ test("the vision side model falls back to the first offered model that takes ima
   assert.deepEqual(pick_plan_side("vision", plan_side, text_only, [listed("gpt-a")]), { model_id: "openai/gpt-a", effort: "low" });
 });
 
-test("the fallback effort is the lowest effort that is not major", () => {
-  const offered = [entry("openai/gpt-a", { efforts: ["minimal", "low", "major"], default_effort: "low" })];
+test("the fallback effort is the lowest effort", () => {
+  const offered = [entry("openai/gpt-a", { efforts: ["minimal", "low"], default_effort: "low" })];
   assert.equal(pick_plan_side("title", plan_side, offered, [listed("gpt-a")]).effort, "minimal");
   const plain = [entry("openai/gpt-b", { efforts: [], default_effort: "" })];
   assert.equal(pick_plan_side("title", plan_side, plain, [listed("gpt-b")]).effort, "");

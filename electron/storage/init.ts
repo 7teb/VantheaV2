@@ -9,10 +9,10 @@ import { sweep_tmp } from "./json-file.ts";
 import { ensure_storage_dirs, set_storage_root, storage_dirs } from "./paths.ts";
 import { safe_storage_codec } from "./secrets.ts";
 
-export const init_persistence = async (root: string) => {
+export const init_persistence = async (user_data: string, data_root?: string) => {
   let step = "storage directories";
   try {
-    const paths = set_storage_root(root);
+    const paths = set_storage_root(user_data, data_root);
     await ensure_storage_dirs(paths);
     step = "stale temp file sweep";
     const swept = await sweep_tmp(storage_dirs(paths));

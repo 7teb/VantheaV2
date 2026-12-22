@@ -141,7 +141,7 @@ export const context: ApiContext = {
   forget_run_options: (id) => {
     state.pins.delete(id);
   },
-  settings: () => ({ model: "vendor/a", effort: "low" }),
+  settings: () => ({ model: "vendor/a", effort: "low", major: false }),
   model_catalog: async () => ({ models: [], side: { title: "", vision: "", reasoning_status: "", transcription: "", git_text: "" }, review: { models: [], effort: "medium", plans: {} }, side_models: [], image_models: [] }),
   version: "1",
   headless: true,

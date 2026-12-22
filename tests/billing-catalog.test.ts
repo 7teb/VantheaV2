@@ -57,7 +57,17 @@ after(async () => {
 
 const ids = (models: readonly ModelEntry[]) => models.map((model) => model.id);
 
-const claude_ids = ["anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5", "anthropic/claude-fable-5.2"];
+const claude_ids = [
+  "anthropic/claude-haiku-5.5",
+  "anthropic/claude-sonnet-5.6",
+  "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-opus-5.6",
+  "anthropic/claude-opus-5.5",
+  "anthropic/claude-fable-5.2",
+  "anthropic/claude-opus-5",
+  "anthropic/claude-opus-4.7",
+  "anthropic/claude-opus-4.6",
+];
 
 const chatgpt_ids = (models: readonly ModelEntry[]) => models.filter((model) => plan_eligible(model)).map((model) => model.id);
 
@@ -71,7 +81,7 @@ test("ChatGPT billing keeps every catalog model in catalog order, marks every pl
     const shipped = await main.model_catalog();
     const plan = await main.billing_catalog();
     assert.deepEqual(ids(plan.models), ids(shipped.models));
-    for (const id of ["deepseek/deepseek-v4.1-flash-1017", "anthropic/claude-opus-5.5", "openai/gpt-oss-120b"]) {
+    for (const id of ["deepseek/deepseek-v4.1-flash-1214", "anthropic/claude-opus-5.5", "openai/gpt-oss-120b"]) {
       const entry = plan.models.find((model) => model.id === id);
       assert.ok(entry, id);
       assert.equal(entry, shipped.models.find((model) => model.id === id), id);

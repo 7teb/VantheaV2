@@ -17,7 +17,7 @@ const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf
 const system_temp = os.tmpdir();
 const temp_prefix = "vx-tmp-chatgpt-";
 const plan_model = "openai/gpt-6.2-sol";
-const openrouter_models = ["deepseek/deepseek-v4.1-flash-1017", "openai/gpt-6.1-sol"];
+const openrouter_models = ["deepseek/deepseek-v4.1-flash-1214", "openai/gpt-6.1-sol"];
 const forbidden_keys = ["max_output_tokens", "temperature", "instructions", "metadata", "user", "service_tier"];
 
 const temp = fs.mkdtempSync(path.join(system_temp, temp_prefix));

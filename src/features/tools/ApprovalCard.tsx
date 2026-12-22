@@ -32,7 +32,7 @@ export const ApprovalCard = memo(({ chat_id, request, run, actor = "" }: Approva
     void (run ? hold_agent_approval(run, request_id) : hold_approval(chat_id, request_id));
   };
   const has_head = actor !== "" || request.kind === "mcp";
-  const has_preview = request.kind !== "mcp" || Boolean(request.args_preview || request.scope);
+  const has_preview = request.kind !== "mcp" || Boolean(request.args_preview);
   return (
     <QuestionForm
       head={has_head ? <ApprovalHead request={request} actor={actor} /> : null}

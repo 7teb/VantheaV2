@@ -25,7 +25,7 @@ const side = { title: "s", vision: "s", reasoning_status: "s", transcription: "s
 
 const review = { models: [], effort: "medium", plans: {} };
 
-const deepseek = "deepseek/deepseek-v4.1-flash-1017";
+const deepseek = "deepseek/deepseek-v4.1-flash-1214";
 const sol = "openai/gpt-6.2-sol";
 const opus = "anthropic/claude-opus-5.5";
 
@@ -43,6 +43,7 @@ const view = (billing: BillingMode, claude_billing: ClaudeBillingMode): Settings
   language: "en",
   model: deepseek,
   effort: "high",
+  major: false,
   mode: "ask",
   projects: [],
   personality: "pragmatic",
@@ -358,7 +359,7 @@ test("the picker footer follows the model: ChatGPT plan, Claude plan or none", (
 
 test("the models body shows the Claude plan instead of prices for a Claude-plan row", () => {
   const price = (patch: Partial<ModelPrice>): ModelPrice => ({
-    id: "deepseek/deepseek-v4.1-flash-1017",
+    id: "deepseek/deepseek-v4.1-flash-1214",
     label: "DeepSeek",
     provider: "deepseek",
     endpoint: "",

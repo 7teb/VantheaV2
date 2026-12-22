@@ -75,6 +75,8 @@ export type ReasoningStep = {
 
 export type StepImage = { id: string; label: string };
 
+export type StepAudio = { id: string; label: string; seconds: number | null };
+
 export type ToolStep = {
   id: string;
   round: number;
@@ -94,6 +96,7 @@ export type ToolStep = {
   failure?: ToolFailure;
   result_text: string;
   images?: StepImage[];
+  audio?: StepAudio[];
   hooks?: HookRun[];
   started_at: number | null;
   ended_at: number | null;
@@ -193,6 +196,7 @@ export type AssistantMessage = {
   role: "assistant";
   model: string;
   effort: string;
+  major?: true;
   mode: PermissionMode;
   plan: boolean;
   created_at: string;

@@ -4,7 +4,6 @@ import "./EffortSlider.css";
 type EffortSliderProps = {
   index: number;
   count: number;
-  highlighted: boolean;
   label: string;
   value_text: string;
   on_change: (index: number) => void;
@@ -16,16 +15,6 @@ type Grab = Track & { offset: number };
 
 const track_inset = 13;
 
-const sparks = [
-  { x: 46, y: -5, delay: 0 },
-  { x: 78, y: 4, delay: 40 },
-  { x: 62, y: -1, delay: 90 },
-  { x: 104, y: -6, delay: 130 },
-  { x: 88, y: 6, delay: 170 },
-  { x: 124, y: 1, delay: 220 },
-  { x: 56, y: 7, delay: 260 },
-];
-
 const track_of = (node: HTMLElement): Track => {
   const rect = node.getBoundingClientRect();
   return { start: rect.left + track_inset, width: rect.width - 2 * track_inset };
@@ -33,7 +22,7 @@ const track_of = (node: HTMLElement): Track => {
 
 const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 
-export const EffortSlider = ({ index, count, highlighted, label, value_text, on_change }: EffortSliderProps) => {
+export const EffortSlider = ({ index, count, label, value_text, on_change }: EffortSliderProps) => {
   const input = useRef<HTMLInputElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   const grab = useRef<Grab | null>(null);
@@ -107,7 +96,6 @@ export const EffortSlider = ({ index, count, highlighted, label, value_text, on_
         className="effort-slider-root"
         data-pressed={pressed}
         data-dragging={drag !== null}
-        data-highlighted={highlighted}
         style={{ "--at": position } as CSSProperties}
         onPointerDown={on_pointer_down}
         onPointerMove={on_pointer_move}
@@ -120,17 +108,6 @@ export const EffortSlider = ({ index, count, highlighted, label, value_text, on_
           {Array.from({ length: count }, (_, stop) => (
             <span key={stop} className="effort-slider-tick" data-selected={stop <= index} style={{ "--stop": (stop / last) * 100 } as CSSProperties} />
           ))}
-          {highlighted && (
-            <span className="effort-slider-sparks" aria-hidden="true">
-              {sparks.map((spark, number) => (
-                <span
-                  key={number}
-                  className="effort-slider-spark"
-                  style={{ "--spark-x": spark.x, "--spark-y": spark.y, "--spark-delay": spark.delay } as CSSProperties}
-                />
-              ))}
-            </span>
-          )}
         </div>
         <span ref={thumb} className="effort-slider-thumb-at">
           <span className="effort-slider-thumb" />

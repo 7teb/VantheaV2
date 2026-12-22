@@ -72,8 +72,8 @@ export const start_api = async (config: HeadlessConfig): Promise<ApiServer> => {
     set_run_options,
     forget_run_options,
     settings: () => {
-      const { model, effort } = get_settings();
-      return { model, effort };
+      const { model, effort, major } = get_settings();
+      return { model, effort, major };
     },
     model_catalog,
     version: app.getVersion(),

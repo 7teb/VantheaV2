@@ -1,4 +1,5 @@
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { not_heard_note } from "../../model/audio-limits.ts";
 import type { ApiContentPart, ApiMessage } from "../../model/types.ts";
 
 export type UserBlock = Exclude<SDKUserMessage["message"]["content"], string>[number];
@@ -24,6 +25,9 @@ export const image_source = (url: string): ImageSource | null => {
 const part_block = (part: ApiContentPart): UserBlock => {
   if (part.type === "text") {
     return { type: "text", text: part.text };
+  }
+  if (part.type === "input_audio") {
+    return { type: "text", text: not_heard_note };
   }
   const source = image_source(part.image_url.url);
   return source ? { type: "image", source: { type: "base64", ...source } } : { type: "text", text: image_marker };

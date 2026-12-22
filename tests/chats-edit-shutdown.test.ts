@@ -59,7 +59,7 @@ const seed = async () => {
   const ids = [first.id, first.model.id, second.id, second.model.id];
   for (const id of ids) await fs.writeFile(path.join(media_dirs_in(root).attachments, id), "fixture");
   for (const message of [user_message("u1", "first", [first]), assistant_message("a1", "answer first"), user_message("u2", "second", [second]), assistant_message("a2", "answer second")]) await main.append_message(chat.id, message);
-  await main.update_meta(chat.id, { choice: { model: "deepseek/deepseek-v4.1-flash-1017", effort: "", pro: false }, archived: true });
+  await main.update_meta(chat.id, { choice: { model: "deepseek/deepseek-v4.1-flash-1214", effort: "", pro: false }, archived: true });
   await main.flush_chat(chat.id);
   deliveries = [];
   emitted.length = 0;

@@ -2,9 +2,8 @@ import path from "node:path";
 import type { GrantScope } from "../../../shared/approval.ts";
 import type { ToolView } from "../../../shared/tool-view.ts";
 import { call_tool, default_call_timeout_ms, ready_servers, type McpToolInfo } from "../../mcp/client.ts";
-import { is_trusted, record_grant } from "../../mcp/grants.ts";
-import { target_scope } from "../../mcp/risk.ts";
-import { current_tool_config, effective_tier, tool_enabled } from "../../mcp/servers.ts";
+import { record_grant } from "../../mcp/grants.ts";
+import { current_tool_config, tool_enabled } from "../../mcp/servers.ts";
 import { build_description, build_parameters, mcp_error_marker, type McpResultText } from "../../mcp/specs.ts";
 import { changed_pins, type PinChange } from "../../permissions/source-read.ts";
 import { approved_note, not_approved_text, scripts_changed_text } from "../../permissions/verdict-text.ts";
@@ -30,10 +29,7 @@ const stale = (server: string, tool: string): ToolResult => {
 
 const current = (call: McpCall, info: McpToolInfo) => {
   const config = current_tool_config(call.server, info);
-  if (!config) {
-    return false;
-  }
-  return effective_tier(call.server, info) === call.tier && is_trusted(call.server) === call.trusted && config.skip_review === call.skip_review;
+  return config !== null && config.skip_review === call.skip_review;
 };
 
 const invoke = async (ctx: ToolContext, call: McpCall, info: McpToolInfo, grant: GrantScope | null): Promise<ToolResult> => {
@@ -75,8 +71,7 @@ const run_mcp = async (ctx: ToolContext, server: string, info: McpToolInfo, args
   if (!config) {
     return stale(server, info.name);
   }
-  const tier = effective_tier(server, info);
-  const call: McpCall = { server, tool: info.name, tier, args, scope: tier === "dangerous" ? target_scope(args) : null, trusted: is_trusted(server), skip_review: config.skip_review };
+  const call: McpCall = { server, tool: info.name, shell: info.shell, args, skip_review: config.skip_review };
   const server_cwd = path.resolve(config.cwd || process.cwd());
   ctx.execution_cwd = typeof args.cwd === "string" ? path.resolve(server_cwd, args.cwd) : server_cwd;
   let changed: PinChange[] = [];
@@ -95,9 +90,8 @@ const run_mcp = async (ctx: ToolContext, server: string, info: McpToolInfo, args
         kind: "mcp",
         server,
         tool: info.name,
-        tier,
+        shell: info.shell,
         args_preview: JSON.stringify(args, null, 2),
-        scope: call.scope,
         ...(verdict.reason ? { reason: verdict.reason } : {}),
         ...(verdict.note ? { review: verdict.note } : {}),
         ...(changed.length ? { rechecked: true } : {}),

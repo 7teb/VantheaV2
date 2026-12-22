@@ -13,11 +13,11 @@ import { viewed_image } from "./work-steps.ts";
 
 const output_views = new Set<ToolViewKind>(["command", "text"]);
 
-const inline_tools = new Set(["datetime", "context_status", "list_agents"]);
+const inline_tools = new Set(["datetime", "context_status", "list_agents", "listen_audio"]);
 
 const notice_views = new Set<ToolViewKind>(["command", "background"]);
 
-const collapsed_views = new Set<ToolViewKind>(["todos", "read", "browser", "tool_load"]);
+const collapsed_views = new Set<ToolViewKind>(["read", "browser", "tool_load"]);
 
 const message_tools = new Set(["message_agent", "message_peer", "message_main_agent", "message_lead"]);
 
@@ -73,8 +73,6 @@ export const view_content = (t: Translate, step: ToolStep, view: ToolView): bool
       return view.tasks.length > 0;
     case "computer":
       return shows_shot(step, view);
-    case "todos":
-      return view.todos.length > 0;
     case "background":
     case "peer_message":
       return true;
@@ -85,6 +83,7 @@ export const view_content = (t: Translate, step: ToolStep, view: ToolView): bool
     case "tool_load":
       return Boolean(view.text);
     case "skill":
+    case "todos":
     case "questions":
     case "visual":
     case "generated_images":

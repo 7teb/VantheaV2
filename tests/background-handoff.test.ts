@@ -236,7 +236,7 @@ const context = (chat_id: string, profile: ToolProfile, mode: PermissionMode = "
     side_model: async () => "",
     review: review_stub(),
     message_main: null,
-    send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
   };
   return { ctx, progress };
 };

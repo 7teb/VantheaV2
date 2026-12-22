@@ -56,5 +56,5 @@ export const composer: Record<keyof typeof en, string> = {
   "composer.effort_high": "Hoch",
   "composer.effort_xhigh": "Sehr hoch",
   "composer.effort_max": "Max",
-  "composer.effort_major": "Major",
+  "composer.major": "Major",
 };

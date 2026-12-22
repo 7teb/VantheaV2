@@ -1,6 +1,6 @@
 import type { AccountModel } from "../../shared/chatgpt.ts";
 import { pro_variant, type ModelEntry, type SpeedTier } from "../../shared/models.ts";
-import { major_effort, plan_eligible, plan_served, plan_slug, type PlanSide, type PlanSideRole } from "../model/catalog.ts";
+import { plan_eligible, plan_served, plan_slug, type PlanSide, type PlanSideRole } from "../model/catalog.ts";
 
 export type PlanModels = { models: ModelEntry[]; plan_ids: string[]; plan_tiers: Record<string, SpeedTier[]>; pro_locked: string[]; side_pool: ModelEntry[] };
 
@@ -14,7 +14,8 @@ const pro_locked = (entry: ModelEntry, account: readonly AccountModel[] | null):
 
 const plan_entry = (entry: ModelEntry, account: readonly AccountModel[] | null): ModelEntry => {
   const context_window = account?.find((model) => model.slug === plan_slug(entry.id))?.context_window ?? null;
-  const sized = context_window === null ? entry : { ...entry, context_length: Math.min(entry.context_length, context_window) };
+  const { audio, ...silent } = entry;
+  const sized = context_window === null ? silent : { ...silent, context_length: Math.min(entry.context_length, context_window) };
   if (!pro_locked(entry, account)) {
     return sized;
   }
@@ -56,7 +57,7 @@ export const unlisted_slugs = (models: readonly ModelEntry[], account: readonly 
   return (account ?? []).map((model) => model.slug).filter((slug) => !known.has(slug));
 };
 
-const lowest_effort = (model: ModelEntry): string => model.efforts.find((effort) => effort !== major_effort) ?? "";
+const lowest_effort = (model: ModelEntry): string => model.efforts[0] ?? "";
 
 export const pick_plan_side = (role: PlanSideRole, plan_side: PlanSide, pool: readonly ModelEntry[], account: readonly AccountModel[] | null): SidePick => {
   const configured = plan_side[role];

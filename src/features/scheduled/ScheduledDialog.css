@@ -59,6 +59,10 @@
     color: var(--text-tertiary);
   }
 
+  .scheduled-model-effort[data-major="true"] {
+    color: var(--accent);
+  }
+
   .scheduled-mode .segment {
     display: inline-flex;
     align-items: center;

@@ -40,9 +40,9 @@ test("OpenAI, DeepSeek with its Relace fallback, Kimi and Qwen follow their docu
   for (const id of ["openai/gpt-6.1-sol", "openai/gpt-6.1-sol:floor", "openai/gpt-6-luna"]) {
     assert.deepEqual(values(limit_of(id)), [1500, 512_000_000, null, null], id);
   }
-  const deepseek = limit_of("deepseek/deepseek-v4.1-flash-1017");
+  const deepseek = limit_of("deepseek/deepseek-v4.1-flash-1214");
   assert.deepEqual(values(deepseek), [600, 8_388_608, 33_554_432, null]);
-  assert.deepEqual(values(image_limit({ ...model_of("deepseek/deepseek-v4.1-flash-1017"), provider_order: ["deepseek"] })), [600, 50_331_648, 33_554_432, null]);
+  assert.deepEqual(values(image_limit({ ...model_of("deepseek/deepseek-v4.1-flash-1214"), provider_order: ["deepseek"] })), [600, 50_331_648, 33_554_432, null]);
   assert.equal(max_edge(deepseek, 14), 8192);
   assert.equal(max_edge(deepseek, 15), 4096);
   assert.deepEqual(values(limit_of("moonshotai/kimi-k3.1-pro")), [null, 100_000_000, null, null]);

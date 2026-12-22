@@ -20,6 +20,7 @@ export type CommandContext = {
   usage_percent: number | null;
   model: ModelEntry | null;
   model_context: ModelContext | undefined;
+  major: boolean;
   pro: boolean;
   pro_locked: boolean;
   tier: SpeedTier | null;

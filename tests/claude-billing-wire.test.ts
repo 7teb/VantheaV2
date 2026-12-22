@@ -70,7 +70,17 @@ const next_event = <T>(name: string): Promise<T> =>
 
 const published = () => emitted.filter((entry) => entry.name === "models:changed").map((entry) => entry.payload as ModelCatalog);
 
-const claude_ids = ["anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-opus-5.5", "anthropic/claude-fable-5.2"];
+const claude_ids = [
+  "anthropic/claude-haiku-5.5",
+  "anthropic/claude-sonnet-5.6",
+  "anthropic/claude-sonnet-5.5",
+  "anthropic/claude-opus-5.6",
+  "anthropic/claude-opus-5.5",
+  "anthropic/claude-fable-5.2",
+  "anthropic/claude-opus-5",
+  "anthropic/claude-opus-4.7",
+  "anthropic/claude-opus-4.6",
+];
 
 before(async () => {
   const result = await build({

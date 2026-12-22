@@ -13,7 +13,7 @@ const main_context = await context({
   bundle: true,
   platform: "node",
   target: "node22",
-  external: ["electron", "node-pty", "@modelcontextprotocol/sdk", "@vscode/ripgrep", "@anthropic-ai/claude-agent-sdk"],
+  external: ["electron", "node-pty", "@modelcontextprotocol/sdk", "@vscode/ripgrep", "@anthropic-ai/claude-agent-sdk", "music-metadata"],
   banner: { js: require_shim },
   logLevel: "info",
 });

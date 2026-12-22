@@ -55,6 +55,7 @@ const parse_send = (value: unknown): SendRequest => {
     attachment_ids: parse_ids(raw.attachment_ids),
     model: require_string(raw.model, "model id", 300),
     effort: as_string(raw.effort).slice(0, 40),
+    ...(raw.major === true ? { major: true } : {}),
     pro: raw.pro === true,
     ...(tier ? { tier } : {}),
     mode: pick(raw.mode, modes, "ask"),

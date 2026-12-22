@@ -1,26 +1,27 @@
-import { catalog_choice, with_choice, type ModelCatalog, type ModelChoice, type ModelEntry } from "../../../shared/models.ts";
+import { catalog_choice, has_major, resolve_effort, with_choice, type ModelCatalog, type ModelChoice, type ModelEntry } from "../../../shared/models.ts";
 import type { MenuSection } from "../../components/Menu.tsx";
 import type { Translate } from "../../i18n/translate.ts";
-import { effective_effort } from "../../state/models.ts";
+import { toggled_major } from "../../state/model-choice.ts";
 import { effort_label } from "./composer-hooks.ts";
 
-export type ChoiceView = { model: ModelEntry | null; effort: string };
+export type ChoiceView = { model: ModelEntry | null; effort: string; major: boolean };
 
 export const choice_view = (catalog: ModelCatalog, stored: ModelChoice): ChoiceView => {
   const choice = catalog_choice(catalog.models, stored);
   const base = catalog.models.find((entry) => entry.id === choice.model) ?? null;
-  return { model: base ? with_choice(base, choice, catalog) : null, effort: base ? effective_effort(base, choice.effort) : choice.effort };
+  return { model: base ? with_choice(base, choice, catalog) : null, effort: base ? resolve_effort(base, choice.effort) : choice.effort, major: has_major(choice) };
 };
 
-export const with_model = (choice: ModelChoice, entry: ModelEntry): ModelChoice => ({ ...choice, model: entry.id, effort: effective_effort(entry, choice.effort) });
+export const with_model = (choice: ModelChoice, entry: ModelEntry): ModelChoice => ({ ...choice, model: entry.id, effort: resolve_effort(entry, choice.effort) });
 
 export const runs_on_plan = (catalog: ModelCatalog, model: ModelEntry | null): boolean => model !== null && (catalog.plan_ids ?? []).includes(model.id);
 
 export const runs_on_claude_plan = (catalog: ModelCatalog, model: ModelEntry | null): boolean =>
   model !== null && (catalog.claude_plan_ids ?? []).includes(model.id);
 
-export const model_menu_sections = (t: Translate, catalog: ModelCatalog, choice: ModelChoice, on_choice: (choice: ModelChoice) => void): MenuSection[] => {
-  const { model, effort } = choice_view(catalog, choice);
+export const model_menu_sections = (t: Translate, catalog: ModelCatalog, stored: ModelChoice, on_choice: (choice: ModelChoice) => void): MenuSection[] => {
+  const choice = catalog_choice(catalog.models, stored);
+  const { model, effort, major } = choice_view(catalog, choice);
   const models_section: MenuSection = {
     id: "models",
     label: t("composer.model_model"),
@@ -44,5 +45,9 @@ export const model_menu_sections = (t: Translate, catalog: ModelCatalog, choice:
       on_select: () => on_choice({ ...choice, effort: entry }),
     })),
   };
-  return [models_section, efforts_section];
+  const major_section: MenuSection = {
+    id: "major",
+    items: [{ id: "major", label: t("composer.major"), toggled: major, on_select: () => on_choice(toggled_major(choice)) }],
+  };
+  return [models_section, efforts_section, major_section];
 };

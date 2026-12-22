@@ -215,7 +215,7 @@ test("compaction facts carry the roster and open questions in both directions", 
     assert.doesNotMatch(main, /Questions to you/);
     const { agent, run, live } = sender_of(a);
     const deps = { dir: "", stream, resolve_tools: () => [], side_model: async () => "", review_call: reviewer.call, models: async () => [model] };
-    const facts = await agent_session(deps, agent, run, live, run_context(chat_id, "pf facts park"), model, { calibration: null, floor: 0 }).compaction.facts();
+    const facts = await agent_session(deps, agent, run, live, run_context(chat_id, "pf facts park"), model, { calibration: null, floor: 0 }, null).compaction.facts();
     const incoming = own.slice(own.indexOf("\nQuestions to you"));
     assert.ok(facts.includes(`- ${label(a)} (you), topic parser,`) && facts.endsWith(incoming), facts);
   } finally {

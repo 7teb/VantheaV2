@@ -15,7 +15,8 @@ import { run_claude_turn } from "../electron/turn/claude/drive.ts";
 import { init_settings, update_settings } from "../electron/settings/store.ts";
 import type { SecretCodec } from "../electron/storage/secrets.ts";
 import { writes_settled } from "../electron/storage/json-file.ts";
-import { claude_model, fake_runtime, init, result, text_response, type FakeRuntime } from "./claude-turn-kit.ts";
+import { claude_model, fake_runtime, type FakeRuntime } from "./claude-turn-kit.ts";
+import { init, result, text_response } from "./claude-frames.ts";
 import { review_stub } from "./review-stub.ts";
 
 const plain_model: ModelEntry = { ...claude_model, id: "test/plain", claude_code: undefined, label: "Plain" };

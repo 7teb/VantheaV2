@@ -6,7 +6,7 @@ import { agent_role_section } from "../electron/agents/prompt.ts";
 import { reminder_interval } from "../electron/agents/session.ts";
 import { get_agent } from "../electron/agents/store.ts";
 import { deploy_agent } from "../electron/agents/runner.ts";
-import { major_effort } from "../electron/model/catalog.ts";
+import { major_effort } from "../shared/models.ts";
 import { compose_sections, render_section, type SectionInput } from "../electron/prompts/sections.ts";
 import { message_lead_tool } from "../electron/tools/agents/message-lead.ts";
 import { message_main_agent_tool } from "../electron/tools/agents/message-main.ts";

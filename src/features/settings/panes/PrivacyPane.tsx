@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { WorktreeTarget } from "../../../../shared/ipc/worktrees.ts";
+import { remote_client } from "../../../api/bridge.ts";
 import { Button } from "../../../components/Button.tsx";
 import { ConfirmDialog } from "../../../components/Dialog.tsx";
 import { use_t, type MessageKey } from "../../../i18n/index.ts";
@@ -8,6 +9,7 @@ import { remove_all_projects } from "../../../state/projects.ts";
 import { settings_store } from "../../../state/settings.ts";
 import { WorktreeWarning } from "../../sidebar/WorktreeWarning.tsx";
 import { SettingsGroup, SettingsRow } from "../SettingsLayout.tsx";
+import { DataFolderGroup } from "./DataFolderGroup.tsx";
 import { ipc_error_text } from "./ipc-error.ts";
 import "./panes.css";
 
@@ -81,10 +83,13 @@ export const PrivacyPane = () => {
   };
 
   return (
-    <SettingsGroup label={t("privacy.group")}>
-      <BulkRow name="archive_chats" danger={false} run={archive} />
-      <BulkRow name="delete_chats" danger warning={{ kind: "all" }} run={async () => t("privacy.deleted", { n: await delete_all_chats() })} />
-      <BulkRow name="remove_projects" danger warning={{ kind: "projects" }} run={remove_projects} />
-    </SettingsGroup>
+    <>
+      {!remote_client && <DataFolderGroup />}
+      <SettingsGroup label={t("privacy.group")}>
+        <BulkRow name="archive_chats" danger={false} run={archive} />
+        <BulkRow name="delete_chats" danger warning={{ kind: "all" }} run={async () => t("privacy.deleted", { n: await delete_all_chats() })} />
+        <BulkRow name="remove_projects" danger warning={{ kind: "projects" }} run={remove_projects} />
+      </SettingsGroup>
+    </>
   );
 };

@@ -79,7 +79,7 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
   const models_panel = useRef<HTMLDivElement>(null);
   const [heights, set_heights] = useState<Heights | null>(null);
   const [preview, set_preview] = useState<string | null>(null);
-  const { model, effort } = choice_view(catalog, choice);
+  const { model, effort, major } = choice_view(catalog, choice);
   const on_plan = runs_on_plan(catalog, model);
   const on_claude_plan = runs_on_claude_plan(catalog, model);
   const efforts = model?.efforts ?? [];
@@ -201,7 +201,7 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
               <span className="model-menu-current">
                 <span className="model-menu-current-model">{model?.label ?? t("composer.model_fallback")}</span>
                 {has_slider && (
-                  <span className="model-menu-current-effort" data-effort={shown_effort}>
+                  <span className="model-menu-current-effort" data-major={major}>
                     <LabelMorph morph_key={shown_effort}>{effort_label(t, shown_effort)}</LabelMorph>
                   </span>
                 )}
@@ -215,7 +215,6 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
             <EffortSlider
               index={Math.max(0, efforts.indexOf(shown_effort))}
               count={efforts.length}
-              highlighted={shown_effort === "major"}
               label={t("composer.model_effort")}
               value_text={effort_label(t, shown_effort)}
               on_change={pick_effort}

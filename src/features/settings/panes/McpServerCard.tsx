@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../../../components/Dialog.tsx";
 import { RetryIcon, TrashIcon } from "../../../components/icons.tsx";
 import { Toggle } from "../../../components/Toggle.tsx";
 import { use_t, type Translate } from "../../../i18n/index.ts";
-import { reconnect_mcp_server, remove_mcp_server, set_mcp_trust, upsert_mcp_server } from "../../../state/extensions.ts";
+import { reconnect_mcp_server, remove_mcp_server, upsert_mcp_server } from "../../../state/extensions.ts";
 import { SettingsGroup, SettingsRow } from "../SettingsLayout.tsx";
 import { ipc_error_text } from "./ipc-error.ts";
 import { McpToolList } from "./McpToolList.tsx";
@@ -31,7 +31,6 @@ export const McpServerCard = ({ server }: { server: McpServerStatus }) => {
   const [confirming, set_confirming] = useState(false);
   const [busy, set_busy] = useState(false);
   const [error, set_error] = useState<string | null>(null);
-  const gated = server.tools.some((tool) => tool.tier === "dangerous" || tool.tier === "shell_system");
 
   const run = async (label: string, action: () => Promise<void>) => {
     set_busy(true);
@@ -97,15 +96,6 @@ export const McpServerCard = ({ server }: { server: McpServerStatus }) => {
           on_change={(skip_review) => void run("mcp:upsert", () => upsert_mcp_server(server.name, { ...server.config, skip_review }))}
         />
       </SettingsRow>
-      {gated && (
-        <SettingsRow label={t("mcp.trust_dangerous")} hint={t("mcp.trust_sub")}>
-          <Toggle
-            checked={server.trusted}
-            label={t("mcp.trust_dangerous")}
-            on_change={(trusted) => void run("mcp:set_trust", () => set_mcp_trust(server, trusted))}
-          />
-        </SettingsRow>
-      )}
       {server.state === "ready" && server.tools.length > 0 && (
         <div className="settings-row mcp-section">
           <Collapsible header={t("mcp.tools")}>

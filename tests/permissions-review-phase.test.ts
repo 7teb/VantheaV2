@@ -43,7 +43,7 @@ const probe = (stub: ReviewStub, mode: PermissionMode = "auto", extra: Partial<T
     approve: async () => ({ approved: true, grant: "once", feedback: "" }),
     side_model: async () => "",
     review: stub,
-    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+    message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
     ...extra,
   };
   return { ctx, controller, progress, phase_now: () => progress.at(-1)?.phase };
@@ -142,7 +142,7 @@ test("entering the review twice in one scope sets and clears the phase once", as
   assert.deepEqual(phases(p), ["review", "none"]);
 });
 
-const mcp_call = (extra: Partial<McpCall> = {}): McpCall => ({ server: "ce", tool: "write_memory", tier: "state_change", args: { address: "0x10" }, scope: null, trusted: false, skip_review: false, ...extra });
+const mcp_call = (extra: Partial<McpCall> = {}): McpCall => ({ server: "ce", tool: "write_memory", shell: false, args: { address: "0x10" }, skip_review: false, ...extra });
 
 test("an auto-mode MCP review sets the phase around the model call", async () => {
   const stub = review_stub([answer("deny", "patches the game")]);
@@ -171,7 +171,7 @@ test("an MCP shell call shows the phase through the command gate", async () => {
   const p = probe(stub);
   const seen: string[] = [];
   watch_call(stub, p, seen);
-  assert.equal((await decide(mcp_call({ tool: "shell", tier: "shell_system", args: { command: "git status --short" } }), p.ctx, mcp_review)).kind, "run");
+  assert.equal((await decide(mcp_call({ tool: "shell", shell: true, args: { command: "git status --short" } }), p.ctx, mcp_review)).kind, "run");
   assert.deepEqual(seen, ["review"]);
   assert.deepEqual(phases(p), ["review", "none"]);
 });

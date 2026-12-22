@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { memory_prompt_section } from "../electron/memory/prompt.ts";
-import { confirm_memory, find_confirmed, init_memory, memory_records, resolve_pending, retrieve_memories, review_items } from "../electron/memory/store.ts";
+import { confirm_memory, find_memory, init_memory, memory_records, resolve_pending, retrieve_memories, review_items } from "../electron/memory/store.ts";
 import { new_memory_id, type MemoryEntry } from "../electron/memory/records.ts";
 import { memory_handle, redact_secrets } from "../electron/memory/text.ts";
 import { init_settings, update_settings } from "../electron/settings/store.ts";
@@ -107,7 +107,7 @@ test("the legacy memories-v2.json is imported once when the new file is missing"
   await init_memory(files);
   assert.equal(memory_records().length, 3);
   assert.equal(review_items().length, 0);
-  assert.equal(find_confirmed("bbbbbb")?.project_path, "d:/work/alpha");
+  assert.equal(find_memory("bbbbbb", "D:/Work/Alpha")?.project_path, "d:/work/alpha");
   await fs.writeFile(files.legacy_file, JSON.stringify({ ...legacy, records: [] }));
   await init_memory(files);
   assert.equal(memory_records().length, 3);
@@ -203,7 +203,7 @@ test("memory_prompt_section says how many saved memories it leaves out", async (
   }
   const section = await memory_prompt_section("D:/Work/Alpha", new Set(["remember", "forget", "list_memories"]));
   assert.ok(section);
-  assert.match(section.body, /\n\n\(3 more saved memories are not shown here\. list_memories lists every memory\.\)$/);
+  assert.match(section.body, /\n\n\(3 more saved memories are not shown here\. list_memories lists them too\.\)$/);
   const sub_agent = await memory_prompt_section("D:/Work/Alpha", new Set(["read_file"]));
   assert.ok(sub_agent);
   assert.match(sub_agent.body, /\(3 more saved memories are not shown here\.\)$/);

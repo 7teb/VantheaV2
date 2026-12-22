@@ -1,37 +1,17 @@
 import { useState } from "react";
-import type { McpTier } from "../../../../shared/approval.ts";
 import type { McpServerStatus, McpToolStatus } from "../../../../shared/ipc/extensions.ts";
-import { Select, type SelectOption } from "../../../components/Select.tsx";
 import { Toggle } from "../../../components/Toggle.tsx";
-import { use_t, type MessageKey } from "../../../i18n/index.ts";
+import { use_t } from "../../../i18n/index.ts";
 import { set_mcp_tool } from "../../../state/extensions.ts";
 import { ipc_error_text } from "./ipc-error.ts";
 
-const tier_labels: Record<McpTier, MessageKey> = {
-  readonly: "mcp.tier_readonly",
-  state_change: "mcp.tier_state_change",
-  dangerous: "mcp.tier_dangerous",
-  shell_system: "mcp.tier_shell_system",
-};
-
-const tiers = Object.keys(tier_labels) as McpTier[];
-
-const detected = "detected";
-
-type TierChoice = McpTier | typeof detected;
-
 const ToolRow = ({ server, tool, on_error }: { server: string; tool: McpToolStatus; on_error: (text: string) => void }) => {
   const t = use_t();
-  const options: SelectOption<TierChoice>[] = tiers.map((tier) => ({ id: tier, label: t(tier_labels[tier]) }));
-  if (tool.overridden) {
-    options.push({ id: detected, label: t("mcp.tier_detected") });
-  }
-
-  const apply = async (patch: { risk?: McpTier | null; enabled?: boolean }) => {
+  const apply = async (enabled: boolean) => {
     try {
-      await set_mcp_tool(server, tool.name, patch);
+      await set_mcp_tool(server, tool.name, enabled);
     } catch (failure) {
-      console.error(`[settings] mcp:set_tool failed for ${server}/${tool.name}`, patch, failure);
+      console.error(`[settings] mcp:set_tool failed for ${server}/${tool.name}`, enabled, failure);
       on_error(ipc_error_text(failure));
     }
   };
@@ -46,15 +26,7 @@ const ToolRow = ({ server, tool, on_error }: { server: string; tool: McpToolStat
           </div>
         )}
       </div>
-      <Select
-        variant="ghost"
-        className="mcp-tool-tier"
-        options={options}
-        value={tool.tier}
-        label={t("mcp.tool_tier", { x: tool.name })}
-        on_change={(choice) => void apply({ risk: choice === detected ? null : choice })}
-      />
-      <Toggle checked={tool.enabled} label={t("mcp.tool_enabled", { x: tool.name })} on_change={(enabled) => void apply({ enabled })} />
+      <Toggle checked={tool.enabled} label={t("mcp.tool_enabled", { x: tool.name })} on_change={(enabled) => void apply(enabled)} />
     </div>
   );
 };

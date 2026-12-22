@@ -12,6 +12,7 @@ import type { ClaudeRuntime, ClaudeSessionRef } from "../electron/claude/runtime
 import type { Launched } from "../electron/turn/run.ts";
 import type { FakeRuntime } from "./claude-turn-kit.ts";
 import type * as Kit from "./claude-turn-kit.ts";
+import type * as Frames from "./claude-frames.ts";
 import { assistant_message, chat_dirs_in, user_message } from "./fixtures/legacy/harness.ts";
 
 const stubs: Record<string, string> = {
@@ -48,10 +49,11 @@ const exports = [
   'export { init_settings, update_settings } from "./electron/settings/store.ts";',
   'export { set_claude_runtime } from "./electron/claude/runtime.ts";',
   'export { routed } from "./electron/model/provider.ts";',
-  'export { fake_runtime, init, result, settle, system, text_response, until } from "./tests/claude-turn-kit.ts";',
+  'export { fake_runtime, settle, until } from "./tests/claude-turn-kit.ts";',
+  'export { init, result, system, text_response } from "./tests/claude-frames.ts";',
 ];
 
-type Main = Pick<typeof Kit, "fake_runtime" | "init" | "result" | "settle" | "system" | "text_response" | "until"> & {
+type Main = Pick<typeof Kit, "fake_runtime" | "settle" | "until"> & Pick<typeof Frames, "init" | "result" | "system" | "text_response"> & {
   compact_turn: (chat_id: string) => Promise<{ status: string }>;
   launch_internal_turn: (chat_id: string, origin: string, text: string, turn: { choice: { model: string; effort: string; pro: boolean }; watch?: (body: StreamEventBody) => void }) => Promise<Launched | null>;
   append_message: (chat_id: string, message: Message) => Promise<void>;
@@ -72,7 +74,7 @@ type Main = Pick<typeof Kit, "fake_runtime" | "init" | "result" | "settle" | "sy
 
 const gpt = "openai/gpt-6.2-sol";
 const claude = "anthropic/claude-opus-5.5";
-const other = "deepseek/deepseek-v4.1-flash-1017";
+const other = "deepseek/deepseek-v4.1-flash-1214";
 
 const bundle_url = pathToFileURL(path.join(process.cwd(), "tests", "claude-routing.bundle.js")).href;
 

@@ -8,7 +8,7 @@ import { default_native, type NativeSize } from "../shared/image-fit.ts";
 import { native_size } from "../shared/image-native.ts";
 import type { ModelEntry } from "../shared/models.ts";
 import type { ApiMessage, ApiUserMessage } from "../electron/model/types.ts";
-import { carrier, image_url, without_images } from "../electron/turn/carriers.ts";
+import { carrier, image_url, without_media } from "../electron/turn/carriers.ts";
 import { init_media } from "../electron/media/files.ts";
 import { build_api_messages } from "../electron/turn/history.ts";
 import type { ImageReader } from "../electron/turn/user-input.ts";
@@ -171,7 +171,7 @@ test("a Claude model reads attachments and replayed screenshots with its own nat
 
 test("a stored agent context loses its pictures for a model without vision", () => {
   const stored: ApiMessage[] = [{ role: "user", content: "task" }, carrier([{ label: "[Screenshot s1]", url: "data:image/jpeg;base64,AAAA" }])];
-  const converted = without_images(stored);
+  const converted = without_media(stored, "image_url");
   assert.deepEqual(converted[1], {
     role: "user",
     tool_images: true,

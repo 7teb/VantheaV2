@@ -62,6 +62,7 @@ export type ScheduledCard = {
   mode: PermissionMode;
   model: string;
   effort: string;
+  major: boolean;
   project_path: string;
 };
 

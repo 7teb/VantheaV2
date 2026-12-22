@@ -1,5 +1,5 @@
 import type { Message } from "../../shared/chat.ts";
-import { catalog_choice, chat_choice, type ModelCatalog, type ModelChoice, type SpeedTier } from "../../shared/models.ts";
+import { catalog_choice, chat_choice, has_major, settings_choice, type ModelCatalog, type ModelChoice, type SpeedTier } from "../../shared/models.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { chat_view_store } from "./chat-view.ts";
 import { chats_store, set_chat_choice } from "./chats.ts";
@@ -12,7 +12,7 @@ export const resolve_choice = (
   stored: ModelChoice | undefined,
   messages: readonly Message[] | undefined,
   catalog: ModelCatalog | null,
-  settings: Pick<Settings, "model" | "effort"> | null,
+  settings: Pick<Settings, "model" | "effort" | "major"> | null,
   new_chat_pro: boolean,
   new_chat_tier: SpeedTier | null,
 ): ModelChoice | null => {
@@ -20,9 +20,9 @@ export const resolve_choice = (
     return null;
   }
   if (chat_id === null) {
-    return catalog_choice(catalog?.models ?? [], { model: settings.model, effort: settings.effort, pro: new_chat_pro, ...(new_chat_tier ? { tier: new_chat_tier } : {}) });
+    return catalog_choice(catalog?.models ?? [], { ...settings_choice(settings), pro: new_chat_pro, ...(new_chat_tier ? { tier: new_chat_tier } : {}) });
   }
-  return chat_choice(stored, messages, catalog, { model: settings.model, effort: settings.effort, pro: false });
+  return chat_choice(stored, messages, catalog, settings_choice(settings));
 };
 
 export const choice_for = (chat_id: string | null): ModelChoice | null =>
@@ -43,9 +43,21 @@ export const set_choice = async (chat_id: string | null, choice: ModelChoice) =>
     } else {
       await set_chat_choice(chat_id, choice);
     }
-    await update_settings({ model: choice.model, effort: choice.effort });
+    await update_settings({ model: choice.model, effort: choice.effort, major: has_major(choice) });
   } catch (error) {
     console.error(`[models] saving the model choice ${choice.model} for chat ${chat_id ?? "new"} failed`, error);
+  }
+};
+
+export const toggled_major = (choice: ModelChoice): ModelChoice => {
+  const { major, ...rest } = choice;
+  return major ? rest : { ...rest, major: true };
+};
+
+export const toggle_major = (chat_id: string | null) => {
+  const choice = choice_for(chat_id);
+  if (choice) {
+    void set_choice(chat_id, toggled_major(choice));
   }
 };
 

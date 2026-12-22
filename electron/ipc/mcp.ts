@@ -1,12 +1,10 @@
 import { dialog } from "electron";
-import type { McpTier } from "../../shared/approval.ts";
 import type { McpServerConfig } from "../../shared/settings.ts";
 import { main_window } from "../app/window.ts";
 import { detect_server } from "../mcp/detect.ts";
-import { mcp_tiers } from "../mcp/risk.ts";
-import { configured_servers, mcp_status, on_mcp_changed, reconnect_mcp_server, remove_server, set_config_trust, set_tool_override, upsert_server } from "../mcp/servers.ts";
+import { configured_servers, mcp_status, on_mcp_changed, reconnect_mcp_server, remove_server, set_tool_enabled, upsert_server } from "../mcp/servers.ts";
 import { sanitize_server_name } from "../mcp/specs.ts";
-import { require_boolean, require_string } from "../storage/coerce.ts";
+import { require_boolean } from "../storage/coerce.ts";
 import { emit, handle } from "./handle.ts";
 
 const server_name = (value: unknown) => {
@@ -55,16 +53,6 @@ const valid_config = (value: McpServerConfig): McpServerConfig => {
   return { command: value.command.trim(), args: string_list(value.args, "args"), cwd: value.cwd, env: string_map(value.env, "env"), enabled: value.enabled, skip_review: value.skip_review };
 };
 
-const valid_patch = (patch: { risk?: McpTier | null; enabled?: boolean }) => {
-  if (patch.risk !== undefined && patch.risk !== null && !mcp_tiers.includes(patch.risk)) {
-    throw new Error(`invalid MCP risk tier: ${String(patch.risk)}`);
-  }
-  if (patch.enabled !== undefined && typeof patch.enabled !== "boolean") {
-    throw new Error("enabled must be a boolean");
-  }
-  return { risk: patch.risk, enabled: patch.enabled };
-};
-
 const choose_folder = async () => {
   const window = main_window();
   const options = { properties: ["openDirectory" as const], title: "Choose the MCP server's folder" };
@@ -87,12 +75,8 @@ export const register_mcp_ipc = () => {
     await reconnect_mcp_server(known_server(name));
     return mcp_status();
   });
-  handle("mcp:set_tool", async (server, tool, patch) => {
-    await set_tool_override(known_server(server), tool_name(tool), valid_patch(patch ?? {}));
-    return mcp_status();
-  });
-  handle("mcp:set_trust", (server, config_id, trusted) => {
-    set_config_trust(known_server(server), require_string(config_id, "server configuration ID", 36), require_boolean(trusted, "trusted"));
+  handle("mcp:set_tool", async (server, tool, enabled) => {
+    await set_tool_enabled(known_server(server), tool_name(tool), require_boolean(enabled, "enabled"));
     return mcp_status();
   });
   handle("mcp:detect_folder", async () => {

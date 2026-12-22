@@ -6,7 +6,7 @@ import type { ApprovalDecision, ApprovalRequest } from "../shared/approval.ts";
 import type { McpServerStatus } from "../shared/ipc/extensions.ts";
 import type { Settings, SettingsPatch } from "../shared/settings.ts";
 import { call_tool } from "../electron/mcp/client.ts";
-import { init_mcp, mcp_status, on_mcp_changed, reconnect_mcp_server, remove_server, set_settings_access, set_tool_override, shutdown_mcp, sync_mcp } from "../electron/mcp/servers.ts";
+import { init_mcp, mcp_status, on_mcp_changed, reconnect_mcp_server, remove_server, set_settings_access, set_tool_enabled, shutdown_mcp, sync_mcp } from "../electron/mcp/servers.ts";
 import { set_command_gate } from "../electron/tools/mcp/decide.ts";
 import { mcp_tools } from "../electron/tools/mcp/tools.ts";
 import type { CommandDecision } from "../electron/permissions/decide.ts";
@@ -65,7 +65,7 @@ const context = (mode: ToolContext["mode"]): ToolContext => ({
   },
   side_model: async () => "",
   review: review_stub(Array.from({ length: 8 }, () => answer("allow"))),
-  message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }),
+  message_main: null, send_peer: null, context: () => ({ used: 0, limit: 0, compact_at: null }), request: () => ({ messages: [], tools: [] }),
 });
 
 const status = (): McpServerStatus | undefined => mcp_status().find((entry) => entry.name === "fixture");
@@ -111,18 +111,14 @@ const alive = (pid: number) => {
   }
 };
 
-test("the fixture server starts, lists tiered tools and surfaces stderr", async () => {
+test("the fixture server starts, lists its tools and surfaces stderr", async () => {
   await init_mcp();
   const current = status();
   assert.equal(current?.state, "ready", current?.error);
-  const tiers = Object.fromEntries((current?.tools ?? []).map((entry) => [entry.name, entry.tier]));
-  assert.equal(tiers.read_value, "readonly");
-  assert.equal(tiers.set_label, "state_change");
-  assert.equal(tiers.write_memory, "dangerous");
-  assert.equal(tiers.run_command, "shell_system");
+  assert.ok(current?.tools.some((entry) => entry.name === "write_memory" && entry.enabled));
   assert.match(status()?.stderr_tail ?? "", /vx fixture server ready/);
   assert.ok(mcp_tools().every((entry) => entry.profiles.join() === "main" && entry.spec.name.startsWith("mcp__fixture__")));
-  assert.ok(mcp_tools().every((entry) => entry.concurrent === false), "MCP tools, readonly tier included, run one after another");
+  assert.ok(mcp_tools().every((entry) => entry.concurrent === false), "MCP tools run one after another");
 });
 
 test("tools run, ask, and pass shell arguments through the command gate", async () => {
@@ -130,9 +126,12 @@ test("tools run, ask, and pass shell arguments through the command gate", async 
   assert.equal(read.status, "done");
   assert.equal(read.text, "value of k = 42");
   assert.deepEqual(read.view, { kind: "mcp", server: "fixture", tool: "read_value", text: "value of k = 42", is_error: false });
+  const asked = approvals.length;
   const write = await tool("mcp__fixture__write_memory").execute(context("full"), { address: "0x10", bytes: "90" });
-  assert.equal(write.status, "denied");
-  assert.deepEqual(approvals.at(-1), { kind: "mcp", server: "fixture", tool: "write_memory", tier: "dangerous", args_preview: '{\n  "address": "0x10",\n  "bytes": "90"\n}', scope: "pid=|process=|module=|address=0x10|size=", reason: "Dangerous MCP tool (memory write, patch, inject or execute), needs your approval." });
+  assert.equal(write.status, "done");
+  assert.equal(approvals.length, asked);
+  assert.equal((await tool("mcp__fixture__write_memory").execute(context("ask"), { address: "0x10", bytes: "90" })).status, "denied");
+  assert.deepEqual(approvals.at(-1), { kind: "mcp", server: "fixture", tool: "write_memory", shell: false, args_preview: '{\n  "address": "0x10",\n  "bytes": "90"\n}', reason: "Ask mode confirms every MCP tool call." });
   set_command_gate(async (command) => gate_decision(command.includes("format") ? "block" : "run", "Format commands are blocked."));
   const blocked = await tool("mcp__fixture__run_command").execute(context("full"), { command: "format c:" });
   assert.equal(blocked.status, "failed");
@@ -142,7 +141,6 @@ test("tools run, ask, and pass shell arguments through the command gate", async 
   assert.equal(failed.status, "failed");
   assert.equal(failed.text, "[MCP tool error] boom");
   assert.deepEqual(failed.view, { kind: "mcp", server: "fixture", tool: "fail", text: "boom", is_error: true });
-  assert.equal(write.view?.kind === "mcp" && write.view.text, "");
 });
 
 test("auto asks the user when the review flags an MCP call and a no runs nothing", async () => {
@@ -179,24 +177,18 @@ test("tools/list_changed refreshes the tool list", async () => {
   assert.ok(mcp_tools().some((entry) => entry.spec.name === "mcp__fixture__extra_tool"));
 });
 
-test("overrides disable tools and cannot lower shell tools", async () => {
-  await set_tool_override("fixture", "ping", { enabled: false });
-  await set_tool_override("fixture", "write_memory", { risk: "readonly" });
-  await set_tool_override("fixture", "run_command", { risk: "readonly" });
-  const tools = Object.fromEntries((status()?.tools ?? []).map((entry) => [entry.name, entry]));
-  assert.equal(tools.ping.enabled, false);
-  assert.equal(tools.write_memory.tier, "state_change");
-  assert.equal(tools.write_memory.overridden, true);
-  assert.equal(tools.run_command.tier, "shell_system");
+test("a disabled tool is listed as off and not offered to the agent", async () => {
+  await set_tool_enabled("fixture", "ping", false);
+  assert.equal(status()?.tools.find((entry) => entry.name === "ping")?.enabled, false);
   assert.equal(mcp_tools().some((entry) => entry.spec.name === "mcp__fixture__ping"), false);
-  await set_tool_override("fixture", "ping", { enabled: true });
+  await set_tool_enabled("fixture", "ping", true);
   assert.equal(Object.hasOwn(settings.mcp_tools, "fixture/ping"), false);
 });
 
 test("a tool disabled while its approval waits does not run after the yes", async () => {
   const ctx = context("ask");
   ctx.approve = async () => {
-    await set_tool_override("fixture", "set_label", { enabled: false });
+    await set_tool_enabled("fixture", "set_label", false);
     return { approved: true, grant: "once", feedback: "" };
   };
   try {
@@ -204,7 +196,7 @@ test("a tool disabled while its approval waits does not run after the yes", asyn
     assert.equal(result.status, "failed");
     assert.match(result.text, /It did not run/);
   } finally {
-    await set_tool_override("fixture", "set_label", { enabled: true });
+    await set_tool_enabled("fixture", "set_label", true);
   }
 });
 

@@ -85,6 +85,8 @@ export const tool_label: Record<keyof typeof en, string> = {
   "tool_label.analyzed_image": "Bild analysiert",
   "tool_label.viewing_image": "Sieht Bild {x} an",
   "tool_label.viewed_image": "Bild {x} angesehen",
+  "tool_label.listening_audio": "Hört {x} an",
+  "tool_label.listened_audio": "{x} angehört",
   "tool_label.reading_attachment": "Liest Anhang {x}",
   "tool_label.read_attachment": "Anhang {x} gelesen",
   "tool_label.starting_background": "Startet Hintergrundaufgabe",

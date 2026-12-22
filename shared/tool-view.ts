@@ -30,6 +30,7 @@ export type ModelPrice = {
   long_context: { min_prompt_tokens: number; input: number | null; output: number | null } | null;
   context_length: number;
   efforts: string[];
+  audio?: true;
   note: string;
   error: string;
   plan?: true;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { chatgpt_usage_url, type ChatgptAccount } from "../shared/chatgpt.ts";
-import type { ModelCatalog, ModelEntry } from "../shared/models.ts";
+import type { ModelCatalog, ModelChoice, ModelEntry } from "../shared/models.ts";
 import type { BillingMode, SettingsView } from "../shared/settings.ts";
 import { bundle, install_dom, stub_components, type FakeElement, type Vx } from "./dom-kit.ts";
 
@@ -23,7 +23,7 @@ const side = { title: "s", vision: "s", reasoning_status: "s", transcription: "s
 const review = { models: [], effort: "medium", plans: {} };
 
 const api_catalog: ModelCatalog = {
-  models: [entry("deepseek/deepseek-v4.1-flash-1017", "DeepSeek"), entry("openai/gpt-6.2-sol", "GPT-6.2 Sol")],
+  models: [entry("deepseek/deepseek-v4.1-flash-1214", "DeepSeek"), entry("openai/gpt-6.2-sol", "GPT-6.2 Sol")],
   side,
   review,
   side_models: [],
@@ -32,7 +32,7 @@ const api_catalog: ModelCatalog = {
 
 const plan_catalog: ModelCatalog = {
   models: [
-    entry("deepseek/deepseek-v4.1-flash-1017", "DeepSeek"),
+    entry("deepseek/deepseek-v4.1-flash-1214", "DeepSeek"),
     { ...entry("openai/gpt-6.2-sol", "GPT-6.2 Sol"), pro: { id: "openai/gpt-6.2-sol-pro", label: "GPT-6.2 Sol Pro" } },
     { ...entry("openai/gpt-6-luna", "GPT-6 Luna"), pro: { id: "openai/gpt-6-luna-pro", label: "GPT-6 Luna Pro" } },
   ],
@@ -47,6 +47,7 @@ const view = (billing: BillingMode, model: string): SettingsView => ({
   language: "en",
   model,
   effort: "low",
+  major: false,
   mode: "ask",
   projects: [],
   personality: "pragmatic",
@@ -81,7 +82,7 @@ const account = (patch: Partial<ChatgptAccount> = {}): ChatgptAccount => ({
 const calls: { name: string; args: unknown[] }[] = [];
 const listeners = new Map<string, (payload: unknown) => void>();
 let answer: ChatgptAccount = account();
-let current: SettingsView = view("api", "deepseek/deepseek-v4.1-flash-1017");
+let current: SettingsView = view("api", "deepseek/deepseek-v4.1-flash-1214");
 
 const vx: Vx = {
   invoke: async (name, ...args) => {
@@ -167,9 +168,9 @@ test("resolve_choice in API billing behaves as before", () => {
 });
 
 test("in plan billing a stored choice and a settings.model off the plan stay, the same as in API billing", () => {
-  const settings = { model: "deepseek/deepseek-v4.1-flash-1017", effort: "low", billing: "chatgpt" };
-  const stored = { model: "deepseek/deepseek-v4.1-flash-1017", effort: "high", pro: false };
-  const fresh = { model: "deepseek/deepseek-v4.1-flash-1017", effort: "low", pro: false };
+  const settings = { model: "deepseek/deepseek-v4.1-flash-1214", effort: "low", billing: "chatgpt" };
+  const stored = { model: "deepseek/deepseek-v4.1-flash-1214", effort: "high", pro: false };
+  const fresh = { model: "deepseek/deepseek-v4.1-flash-1214", effort: "low", pro: false };
   for (const catalog of [api_catalog, plan_catalog]) {
     assert.deepEqual(client.resolve_choice("c1", stored, undefined, catalog, settings, false, null), stored);
     assert.deepEqual(client.resolve_choice(null, undefined, undefined, catalog, settings, false, null), fresh);
@@ -179,8 +180,33 @@ test("in plan billing a stored choice and a settings.model off the plan stay, th
   assert.deepEqual(client.resolve_choice("c1", listed, undefined, plan_catalog, settings, false, null), listed);
 });
 
+test("Major is a switch beside the effort: the efforts end at the highest real one and turning it on or off keeps the effort", () => {
+  const picked: ModelChoice[] = [];
+  const base: ModelChoice = { model: "openai/gpt-6.2-sol", effort: "low", pro: false };
+  const major_row = (choice: ModelChoice) => {
+    const sections = client.model_menu_sections((key: string) => key, plan_catalog, choice, (next: ModelChoice) => picked.push(next));
+    assert.equal(sections[1].items.some((item: { id: string }) => item.id === "major"), false);
+    return sections[2].items[0];
+  };
+  assert.equal(major_row(base).toggled, false);
+  major_row(base).on_select();
+  assert.deepEqual(picked.pop(), { ...base, major: true });
+  assert.equal(major_row({ ...base, major: true }).toggled, true);
+  major_row({ ...base, major: true }).on_select();
+  assert.deepEqual(picked.pop(), base);
+  major_row({ ...base, effort: "major" }).on_select();
+  const off = picked.pop();
+  assert.equal(off?.major, undefined);
+  assert.notEqual(off?.effort, "major");
+});
+
+test("a new chat starts with the stored Major setting", () => {
+  const settings = { model: "openai/gpt-6.2-sol", effort: "low", major: true };
+  assert.deepEqual(client.resolve_choice(null, undefined, undefined, plan_catalog, settings, false, null), { model: "openai/gpt-6.2-sol", effort: "low", major: true, pro: false });
+});
+
 test("the picker lists every catalog model in plan billing", () => {
-  const choice = { model: "deepseek/deepseek-v4.1-flash-1017", effort: "low", pro: false };
+  const choice = { model: "deepseek/deepseek-v4.1-flash-1214", effort: "low", pro: false };
   const [models] = client.model_menu_sections((key: string) => key, plan_catalog, choice, () => {});
   assert.deepEqual(
     models.items.map((item: { id: string }) => item.id),
@@ -191,7 +217,7 @@ test("the picker lists every catalog model in plan billing", () => {
 test("runs_on_plan is true only for a model whose id the plan serves", () => {
   const menu_model = (catalog: ModelCatalog, model: string, pro = false) => client.choice_view(catalog, { model, effort: "low", pro }).model;
   assert.equal(client.runs_on_plan(plan_catalog, menu_model(plan_catalog, "openai/gpt-6.2-sol")), true);
-  assert.equal(client.runs_on_plan(plan_catalog, menu_model(plan_catalog, "deepseek/deepseek-v4.1-flash-1017")), false);
+  assert.equal(client.runs_on_plan(plan_catalog, menu_model(plan_catalog, "deepseek/deepseek-v4.1-flash-1214")), false);
   assert.equal(client.runs_on_plan(plan_catalog, menu_model(plan_catalog, "openai/gpt-6-luna")), false);
   assert.equal(client.runs_on_plan(plan_catalog, menu_model(plan_catalog, "openai/gpt-6.2-sol", true)), true);
   assert.equal(client.runs_on_plan(plan_catalog, menu_model(plan_catalog, "openai/gpt-6-luna", true)), false);
@@ -215,7 +241,7 @@ test("the picker keeps the speed tier of a variant off the plan and drops it for
 test("plan billing keeps a DeepSeek default and still replaces an id the catalog does not have", async () => {
   const stop = client.init_models();
   await settled();
-  current = view("chatgpt", "deepseek/deepseek-v4.1-flash-1017");
+  current = view("chatgpt", "deepseek/deepseek-v4.1-flash-1214");
   client.settings_store.set(current);
   client.models_store.set({ status: "ready", catalog: api_catalog });
   await settled();
@@ -227,7 +253,7 @@ test("plan billing keeps a DeepSeek default and still replaces an id the catalog
   current = view("chatgpt", "openai/gpt-5");
   client.settings_store.set(current);
   await settled();
-  assert.deepEqual(invoked("settings:update"), [[{ model: "deepseek/deepseek-v4.1-flash-1017", effort: "low" }]]);
+  assert.deepEqual(invoked("settings:update"), [[{ model: "deepseek/deepseek-v4.1-flash-1214", effort: "low" }]]);
   stop();
 });
 

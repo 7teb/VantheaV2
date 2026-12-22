@@ -110,7 +110,7 @@ test("list_models in plan billing marks the plan models and lists every other ca
       assert.equal(rows.get(id)?.plan, true, id);
       assert.equal(rows.get(id)?.error, "", id);
     }
-    for (const id of ["deepseek/deepseek-v4.1-flash-1017", "anthropic/claude-opus-5.5", "openai/gpt-oss-120b"]) {
+    for (const id of ["deepseek/deepseek-v4.1-flash-1214", "anthropic/claude-opus-5.5", "openai/gpt-oss-120b"]) {
       assert.equal(rows.get(id)?.plan, undefined, id);
       assert.match(rows.get(id)?.error ?? "", /No OpenRouter API key/, id);
     }
@@ -137,7 +137,7 @@ test("list_models with the Claude plan marks the Claude models as included and l
     assert.equal(row?.input, null, id);
     assert.equal(row?.endpoint, "", id);
   }
-  for (const id of ["deepseek/deepseek-v4.1-flash-1017", "openai/gpt-6.2-sol", "openai/gpt-oss-120b"]) {
+  for (const id of ["deepseek/deepseek-v4.1-flash-1214", "openai/gpt-6.2-sol", "openai/gpt-oss-120b"]) {
     assert.equal(rows.get(id)?.claude_plan, undefined, id);
     assert.equal(rows.get(id)?.plan, undefined, id);
     assert.match(rows.get(id)?.error ?? "", /No OpenRouter API key/, id);
@@ -158,7 +158,7 @@ test("list_models with both plans keeps the ChatGPT rows as they are and names b
     assert.equal(rows.get(id)?.claude_plan, true, id);
     assert.equal(rows.get(id)?.plan, undefined, id);
   }
-  for (const id of ["deepseek/deepseek-v4.1-flash-1017", "openai/gpt-oss-120b"]) {
+  for (const id of ["deepseek/deepseek-v4.1-flash-1214", "openai/gpt-oss-120b"]) {
     assert.match(rows.get(id)?.error ?? "", /No OpenRouter API key/, id);
   }
   assert.match(text, /^Models \(prices in USD per 1M tokens, current OpenRouter pricing of the endpoint each model is routed to; models marked as included in the ChatGPT plan or the Claude plan have no per-token price\):\n/);

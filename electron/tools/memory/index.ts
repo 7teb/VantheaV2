@@ -1,5 +1,5 @@
 import { new_memory_id } from "../../memory/records.ts";
-import { confirm_memory, confirmed_memories, find_confirmed, memory_loaded, remove_memory } from "../../memory/store.ts";
+import { confirm_memory, find_memory, memory_loaded, remove_memory, scoped_memories } from "../../memory/store.ts";
 import { manual_memory_key, memory_handle, memory_kinds, memory_text_chars, redact_secrets, type MemoryKind } from "../../memory/text.ts";
 import { chat_home_of } from "../../chats/workspace.ts";
 import { path_key } from "../../storage/paths.ts";
@@ -82,7 +82,7 @@ const forget_tool = define_tool<{ id: string }>({
   spec: {
     name: "forget",
     description:
-      "Delete ONE saved memory. Call list_memories first if you are unsure which id to use. It deletes at once in every permission mode, without approval or review.",
+      "Delete ONE saved memory, a global one or one of this chat's project. Call list_memories first if you are unsure which id to use. It deletes at once in every permission mode, without approval or review.",
     parameters: {
       type: "object",
       properties: { id: { type: "string", description: "The memory's handle from the parentheses (for example a1b2c3), or its exact text." } },
@@ -93,13 +93,13 @@ const forget_tool = define_tool<{ id: string }>({
   profiles: ["main"],
   available: memory_enabled,
   parse: (raw) => ({ id: require_string(raw, "id").trim() }),
-  run: async (...[, args]) => {
+  run: async (ctx, args) => {
     if (!memory_loaded()) {
       return unavailable("forget");
     }
-    const target = find_confirmed(args.id);
+    const target = find_memory(args.id, await chat_home_of(ctx.chat_id));
     if (!target) {
-      return result("failed", "forget", `No memory matches "${args.id.slice(0, 120)}". Call list_memories to see every memory with its id.`, "");
+      return result("failed", "forget", `No memory matches "${args.id.slice(0, 120)}". Call list_memories to see the memories of this chat with their ids.`, "");
     }
     if (!(await remove_memory(target.id))) {
       return result("failed", "forget", "That memory no longer exists, nothing was deleted.", target.text);
@@ -112,18 +112,18 @@ const list_memories_tool = define_tool<Record<string, never>>({
   spec: {
     name: "list_memories",
     description:
-      "List every saved long-term memory with its id, the short handle forget takes. Read-only, runs without approval. Call it before forget to pick the right memory, or when the user asks what you remember about them.",
+      "List the saved long-term memories that apply in this chat, the global ones and those of its project, each with its id, the short handle forget takes. Memories of other projects are never listed. Read-only, runs without approval. Call it before forget to pick the right memory, or when the user asks what you remember about them.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
   },
   profiles: ["main", "plan"],
   concurrent: true,
   available: memory_enabled,
   parse: () => ({}),
-  run: async () => {
+  run: async (ctx) => {
     if (!memory_loaded()) {
       return unavailable("list");
     }
-    const lines = confirmed_memories().map((entry) => `(${memory_handle(entry.id)}) [${entry.scope}/${entry.kind}] ${entry.text}`);
+    const lines = scoped_memories(await chat_home_of(ctx.chat_id)).map((entry) => `(${memory_handle(entry.id)}) [${entry.scope}/${entry.kind}] ${entry.text}`);
     if (!lines.length) {
       return result("done", "list", "No memories are saved yet.", "");
     }
