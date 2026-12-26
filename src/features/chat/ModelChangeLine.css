@@ -1,0 +1,24 @@
+@layer components {
+  .model-change-text {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 48px);
+    height: 28px;
+    padding: 0 10px;
+    color: var(--text-tertiary);
+    font-size: var(--font-size-ui);
+    white-space: nowrap;
+  }
+
+  .model-change-text > svg {
+    flex: none;
+  }
+
+  .model-change-text > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

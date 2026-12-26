@@ -57,6 +57,9 @@ const fake_query = (messages: SDKMessage[]): ClaudeQuery => ({
   interrupt: async () => undefined,
   close: () => undefined,
   account: async () => ({}),
+  usage: async () => {
+    throw new Error("the fake Claude Code reports no plan usage");
+  },
   exited: Promise.resolve(),
   stderr_tail: () => "",
 });

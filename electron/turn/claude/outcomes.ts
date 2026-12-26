@@ -1,6 +1,6 @@
 import type { AccountInfo, SDKResultMessage, SDKSystemMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { CompactionError } from "../../../shared/chat.ts";
-import type { ClaudeRuntime, ClaudeSessionRef } from "../../claude/runtime.ts";
+import type { ClaudeRuntime, ClaudeSessionRef, ClaudeSessionSource } from "../../claude/runtime.ts";
 import { ModelError } from "../../model/errors.ts";
 import type { ApiMessage } from "../../model/types.ts";
 import { error_text } from "../../storage/coerce.ts";
@@ -13,6 +13,7 @@ import type { CallRegistry } from "./calls.ts";
 import type { CompactionTracker } from "./compaction.ts";
 import type { TurnEnd } from "./end.ts";
 import { is_error_result, key_error, names_missing_session, process_error, provider_error, refusal_error, result_error, result_text } from "./errors.ts";
+import { trim_refused_history } from "./handoff.ts";
 import type { Feeder, InputChannel } from "./input.ts";
 import type { ClaudeTurnInput } from "./drive.ts";
 import { silent_tools } from "./names.ts";
@@ -26,6 +27,7 @@ export type TurnShared = {
   stop_state: StopState;
   opening: ApiMessage[] | null;
   base: number;
+  refused: ClaudeSessionSource | null;
 };
 
 export type Attempt = {
@@ -33,6 +35,8 @@ export type Attempt = {
   input: ClaudeTurnInput;
   shared: TurnShared;
   resume: ClaudeSessionRef | null;
+  fork: ClaudeSessionSource | null;
+  current: ClaudeSessionSource | null;
   channel: InputChannel;
   calls: CallRegistry;
   rounds: Rounds;
@@ -44,7 +48,7 @@ export type Attempt = {
   announced_seen: number;
 };
 
-export type ResultOutcome = "missing" | null;
+export type ResultOutcome = "missing" | "too_long" | null;
 
 const session_kinds: ReadonlySet<ModelError["kind"]> = new Set(["bad_request", "context_limit", "internal"]);
 
@@ -53,6 +57,11 @@ export const no_session_text = "This chat has no Claude Code session to compact.
 const no_compaction_text = "Claude Code finished /compact without compacting the conversation.";
 
 const fresh_resume = (attempt: Attempt): boolean => attempt.resume !== null && attempt.rounds.completed_count() === 0;
+
+export const continues_unused = (attempt: Attempt): boolean => (attempt.resume !== null || attempt.fork !== null) && attempt.rounds.completed_count() === 0;
+
+const handoff_too_long = (attempt: Attempt, error: ModelError): boolean =>
+  error.kind === "context_limit" && attempt.resume === null && attempt.fork === null && attempt.rounds.completed_count() === 0 && trim_refused_history(attempt.session, attempt.input.api_messages, error.message);
 
 export const fail_turn = async (attempt: Attempt, error: ModelError): Promise<void> => {
   if (fresh_resume(attempt) && session_kinds.has(error.kind)) {
@@ -89,6 +98,7 @@ export const on_init = async (attempt: Attempt, message: SDKSystemMessage, accou
   const first = !attempt.saved;
   if (first) {
     attempt.saved = true;
+    attempt.current = { session_id: message.session_id, cwd: session.project_root };
     console.info(`[claude] chat ${session.chat_id} runs Claude Code session ${message.session_id} (Claude Code ${message.claude_code_version}) with tools ${message.tools.join(", ")}`);
     try {
       await input.save({ session_id: message.session_id, cwd: session.project_root, through_message_id: input.turn_id });
@@ -107,7 +117,7 @@ export const on_init = async (attempt: Attempt, message: SDKSystemMessage, accou
 };
 
 const missing_session = (attempt: Attempt, result: SDKResultMessage): boolean =>
-  fresh_resume(attempt) && is_error_result(result) && names_missing_session([result_text(result)]);
+  continues_unused(attempt) && is_error_result(result) && names_missing_session([result_text(result)]);
 
 const reset_stop_state = (attempt: Attempt) => {
   const announced = attempt.calls.announced();
@@ -140,7 +150,11 @@ export const on_result = async (attempt: Attempt, result: SDKResultMessage): Pro
     return "missing";
   }
   if (is_error_result(result)) {
-    await fail_turn(attempt, result_error(result, attempt.map.facts(), shared.runtime.usage_limit_prefixes));
+    const error = result_error(result, attempt.map.facts(), shared.runtime.usage_limit_prefixes);
+    if (handoff_too_long(attempt, error)) {
+      return "too_long";
+    }
+    await fail_turn(attempt, error);
     return null;
   }
   if (result.stop_reason === "refusal") {

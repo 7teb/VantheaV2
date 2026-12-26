@@ -49,6 +49,7 @@ const views: Record<ToolViewKind, ToolView> = {
     kind: "models",
     models: [{ id: "a/b", label: "B", provider: "A", endpoint: "a", input: 0.1, output: 0.4, cache_read: null, long_context: null, context_length: 1000, efforts: ["low"], note: "", error: "" }],
   },
+  claude_usage: { kind: "claude_usage", limits: [{ window: "five_hours", model: null, used: 67, resets_at: "2026-12-23T17:50:00+00:00" }] },
   questions: { kind: "questions", questions: [{ title: "Which runner?", options: ["node --test", "vitest"] }] },
   visual: { kind: "visual", title: "Pointer chain", code: "<p>chain</p>" },
   text: { kind: "text", text: "plain" },

@@ -1,4 +1,5 @@
 import type { Todo } from "./chat.ts";
+import type { ClaudeLimit } from "./claude.ts";
 import type { HookAction, HookFields, ScopedHook } from "./hooks.ts";
 import type { PeerType } from "./peer-notes.ts";
 import type { AskQuestion } from "./questions.ts";
@@ -85,6 +86,7 @@ export type ToolView =
   | { kind: "scheduled_tasks"; action: ScheduledAction | "list"; tasks: ScheduledTaskView[]; previous: ScheduledCard | null }
   | { kind: "skill"; action: "read" | "install"; name: string }
   | { kind: "models"; models: ModelPrice[] }
+  | { kind: "claude_usage"; limits: ClaudeLimit[] }
   | { kind: "questions"; questions: AskQuestion[] }
   | { kind: "visual"; title: string; code: string }
   | { kind: "text"; text: string };

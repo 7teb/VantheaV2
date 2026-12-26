@@ -88,6 +88,9 @@ const set_reasoning_status = (steps: Step[], event: Extract<Event, { type: "reas
   return steps.map((step) => (step === target ? { ...target, status_line: event.text } : step));
 };
 
+const reasoning_to_text = (steps: Step[], round: number): Step[] =>
+  steps.map((step) => (step.kind === "reasoning" && step.round === round ? { id: step.id, round, kind: "text", text: step.text } : step));
+
 const drop_attempt = (steps: Step[], round: number): Step[] =>
   steps.filter((step) => {
     if (step.round !== round) {
@@ -136,6 +139,8 @@ const apply_body = <T extends TranscriptState>(state: T, event: Event): T => {
       return event.delta ? { ...state, retry: null, steps: append_reasoning(state.steps, event) } : state;
     case "reasoning_status":
       return event.text ? { ...state, steps: set_reasoning_status(state.steps, event) } : state;
+    case "reasoning_to_text":
+      return { ...state, steps: reasoning_to_text(state.steps, event.round) };
     case "reasoning_details":
       return {
         ...state,

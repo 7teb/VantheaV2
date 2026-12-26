@@ -3,7 +3,6 @@ import { after, before, test } from "node:test";
 import type { ModelEntry } from "../shared/models.ts";
 import { lead_role_section } from "../electron/agents/lead-prompt.ts";
 import { agent_role_section } from "../electron/agents/prompt.ts";
-import { reminder_interval } from "../electron/agents/session.ts";
 import { get_agent } from "../electron/agents/store.ts";
 import { deploy_agent } from "../electron/agents/runner.ts";
 import { major_effort } from "../shared/models.ts";
@@ -14,7 +13,7 @@ import { deploy_member_tool } from "../electron/tools/agents/team-deploy.ts";
 import type { Tool } from "../electron/tools/types.ts";
 import { block_until_abort, completed, events, model, request, scripts, stop_runner, tools, wait_for } from "./agents-runner-harness.ts";
 import { deploy_lead, deploy_member, rounds_of, running, settle_chat, start_team_runner } from "./agent-teams-kit.ts";
-import { calls, deferred, parked } from "./peer-flow-kit.ts";
+import { calls, parked } from "./peer-flow-kit.ts";
 
 before(start_team_runner);
 
@@ -103,65 +102,6 @@ test("a lead's prompt holds the lead role and team_lead, and its tools hold depl
   assert.ok(round.system.includes(render_section(lead_role_section(record))));
   assert.ok(round.system.includes("<team_lead>"));
   assert.ok(round.tools.includes("deploy_agent"));
-  await settle_chat(chat_id);
-});
-
-const silent_calls = () => calls(...Array.from({ length: reminder_interval }, () => ["tq_probe", {}] as [string, Record<string, unknown>]));
-
-const reminder_of = (prompt: string) =>
-  rounds_of(prompt).flatMap((round) => round.messages.flatMap((message) => (typeof message.content === "string" && message.content.includes("tool calls since") ? [message.content] : [])));
-
-test("a member's update reminder names message_lead, and none comes when message_lead was removed", async () => {
-  const chat_id = "tq-reminder";
-  const busy = (prompt: string) => {
-    let round = 0;
-    scripts.set(prompt, async () => {
-      round += 1;
-      return round === 1 ? silent_calls() : completed({ content: "done" });
-    });
-  };
-  busy("tq busy member");
-  busy("tq quiet member");
-  const lead = deploy_lead(chat_id, "tq park");
-  await parked(lead);
-  const member = deploy_member(lead, "tq busy member");
-  const quiet = deploy_member(lead, "tq quiet member", { without_tools: ["message_lead"] });
-  await wait_for(() => !running(member) && !running(quiet));
-  const reminders = reminder_of("tq busy member");
-  assert.equal(reminders.length, 1);
-  assert.ok(reminders[0]?.includes("since your lead last heard from you"));
-  assert.ok(reminders[0]?.includes("with message_lead"));
-  assert.deepEqual(reminder_of("tq quiet member"), []);
-  await settle_chat(chat_id);
-});
-
-test("a member whose lead is not running gets no update reminder", async () => {
-  const chat_id = "tq-orphan";
-  const lead_fails = deferred();
-  const member_works = deferred();
-  scripts.set("tq failing lead", async () => {
-    await lead_fails.promise;
-    throw new Error("provider exploded");
-  });
-  let round = 0;
-  scripts.set("tq orphan member", async () => {
-    round += 1;
-    if (round > 1) {
-      return completed({ content: "done" });
-    }
-    await member_works.promise;
-    return silent_calls();
-  });
-  const lead = deploy_lead(chat_id, "tq failing lead");
-  await parked(lead);
-  const member = deploy_member(lead, "tq orphan member");
-  await parked(member);
-  lead_fails.resolve();
-  await wait_for(() => !running(lead));
-  member_works.resolve();
-  await wait_for(() => !running(member));
-  assert.equal(round, 2);
-  assert.deepEqual(reminder_of("tq orphan member"), []);
   await settle_chat(chat_id);
 });
 

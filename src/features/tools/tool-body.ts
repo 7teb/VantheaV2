@@ -57,6 +57,8 @@ export const view_content = (t: Translate, step: ToolStep, view: ToolView): bool
       return view.images.length > 0;
     case "models":
       return view.models.length > 0;
+    case "claude_usage":
+      return view.limits.length > 0;
     case "text":
       if (step.name === "view_image") {
         return viewed_image(step) !== null;

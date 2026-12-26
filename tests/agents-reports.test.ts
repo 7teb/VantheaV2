@@ -13,7 +13,6 @@ import {
   deliver_update,
   flush_reports,
   has_agent_notes,
-  major_wait_ms,
   queue_digest,
   set_agent_continuation,
   take_agent_notes,
@@ -82,7 +81,7 @@ const activate = (chat_id: string) => register_active(chat_id, `msg-${chat_id}`,
 
 type Harness = { session: TurnSession; events: StreamEventBody[]; controller: AbortController; messages: ApiMessage[] };
 
-const harness = (chat_id: string, stream: StreamFn, wait_ms: number): Harness => {
+const harness = (chat_id: string, stream: StreamFn, major: boolean): Harness => {
   const controller = new AbortController();
   const events: StreamEventBody[] = [];
   const session: TurnSession = {
@@ -111,7 +110,7 @@ const harness = (chat_id: string, stream: StreamFn, wait_ms: number): Harness =>
       },
     },
     take_notes: () => take_agent_notes(chat_id),
-    idle: () => wait_for_input(chat_id, wait_ms, controller.signal),
+    idle: () => wait_for_input(chat_id, major, controller.signal),
   };
   return { session, events, controller, messages: [{ role: "system", content: "s" }] };
 };
@@ -215,7 +214,7 @@ test("a report that lands during the final round is injected before the turn end
     const file = typeof last?.content === "string" ? /^Report file: (.+)$/m.exec(last.content)?.[1] : undefined;
     return completed(file && (await fs.readFile(file, "utf8")) === "the seam is broken" ? "fixed the seam" : "missed");
   };
-  const h = harness("chat-inject", stream, 0);
+  const h = harness("chat-inject", stream, false);
   await run_turn_loop(h.session, h.messages);
   unregister_active("chat-inject", "msg-chat-inject");
   assert.equal(call, 2);
@@ -234,7 +233,7 @@ test("major accepts an empty response, waits for the next agent report and then 
     call += 1;
     return completed(call === 1 ? "" : "synthesis");
   };
-  const h = harness("chat-major", stream, major_wait_ms);
+  const h = harness("chat-major", stream, true);
   const done = run_turn_loop(h.session, h.messages);
   await settle();
   t.mock.timers.tick(10 * 60 * 1000);
@@ -251,22 +250,23 @@ test("major accepts an empty response, waits for the next agent report and then 
   assert.doesNotMatch(JSON.stringify(h.messages), /no defect found/);
 });
 
-test("major gives up after thirty minutes without a report", async (t: TestContext) => {
+test("major waits as long as an agent runs, however long it stays silent, and ends once none runs", async (t: TestContext) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   activate("chat-timeout");
-  running_agent("chat-timeout");
+  const { agent, run } = running_agent("chat-timeout");
   let call = 0;
   const stream: StreamFn = async () => {
     call += 1;
     return completed("still waiting");
   };
-  const h = harness("chat-timeout", stream, major_wait_ms);
+  const h = harness("chat-timeout", stream, true);
   const done = run_turn_loop(h.session, h.messages);
   await settle();
-  t.mock.timers.tick(major_wait_ms - 1);
+  t.mock.timers.tick(5 * 60 * 60 * 1000);
   await settle();
   assert.equal(end_of(h.events).length, 0);
-  t.mock.timers.tick(1);
+  end_run(agent.agent_id, run.run_id, "cancelled", "");
+  wake_idle("chat-timeout");
   await done;
   unregister_active("chat-timeout", "msg-chat-timeout");
   assert.equal(call, 1);
@@ -277,7 +277,7 @@ test("stopping the turn during the major wait ends it as stopped", async (t: Tes
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   activate("chat-stop");
   running_agent("chat-stop");
-  const h = harness("chat-stop", async () => completed("waiting"), major_wait_ms);
+  const h = harness("chat-stop", async () => completed("waiting"), true);
   const done = run_turn_loop(h.session, h.messages);
   await settle();
   h.controller.abort(new Error("the user stopped the turn"));
@@ -301,7 +301,7 @@ test("a user steer during the major wait wakes the turn instead of waiting for a
     const last = request.messages.at(-1);
     return completed(typeof last?.content === "string" && last.content.includes("also check the docs") ? "will check the docs" : "missed");
   };
-  const h = harness("chat-steer", stream, major_wait_ms);
+  const h = harness("chat-steer", stream, true);
   const done = run_turn_loop(h.session, h.messages);
   await settle();
   assert.equal(call, 1);
@@ -329,7 +329,7 @@ test("an update during the major wait wakes the turn and is answered", async (t:
     const last = request.messages.at(-1);
     return completed(typeof last?.content === "string" && last.content.includes("found the leak in pool.cpp") ? "leaving pool.cpp to the agent" : "missed");
   };
-  const h = harness("chat-wake", stream, major_wait_ms);
+  const h = harness("chat-wake", stream, true);
   const done = run_turn_loop(h.session, h.messages);
   await settle();
   assert.equal(call, 1);
@@ -348,7 +348,7 @@ test("a peer digest never keeps a waiting main turn awake and never starts a tur
   const line = "Parser#1a2b3c4d → Tokenizer#3f2a91c0: question, about src/parser/tokens.ts: 'Who changes TokenKind?'";
   queue_digest(chat_id, line);
   assert.equal(has_agent_notes(chat_id), false);
-  assert.equal(await wait_for_input(chat_id, 30, new AbortController().signal), false);
+  assert.equal(await wait_for_input(chat_id, true, AbortSignal.timeout(30)), false);
   const before = continued.length;
   flush_reports(chat_id);
   assert.equal(continued.length, before);

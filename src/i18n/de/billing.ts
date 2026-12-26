@@ -7,6 +7,8 @@ export const billing: Record<keyof typeof en, string> = {
   "billing.mode_plan": "ChatGPT-Abo",
   "billing.claude_mode": "Claude-Modelle",
   "billing.mode_claude_plan": "Claude-Abo",
+  "billing.auto_resume": "Automatisch fortsetzen",
+  "billing.auto_resume_sub": "Setzt einen Chat von selbst fort, sobald das Claude-Limit, das ihn gestoppt hat, zurückgesetzt ist",
   "billing.review_title": "Prüfung im Auto-Modus",
   "billing.review_model": "Prüfmodell",
   "billing.review_route": "Abrechnung",

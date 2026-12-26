@@ -7,7 +7,7 @@ import { flush_reports, has_agent_notes, take_agent_notes, wait_for_input } from
 import { deploy_agent } from "../electron/agents/runner.ts";
 import * as agent_session from "../electron/agents/session.ts";
 import { message_main_agent_tool } from "../electron/tools/agents/message-main.ts";
-import type { PeerRequest, Tool } from "../electron/tools/types.ts";
+import type { PeerRequest } from "../electron/tools/types.ts";
 import { register_active, unregister_active } from "../electron/turn/active.ts";
 import { block_until_abort, completed, events, model, reports, request, scripts, start_runner, stop_runner, tools, updates, wait_for } from "./agents-runner-harness.ts";
 import { allowed_peer_tool, calls, deferred, has_note, label, parked, reported, sender_of, sleep, stepper, stop_all } from "./peer-flow-kit.ts";
@@ -16,14 +16,7 @@ before(start_runner);
 
 after(stop_runner);
 
-const probe: Tool = {
-  spec: { name: "pf_probe", description: "", parameters: { type: "object", properties: {} } },
-  profiles: ["worker"],
-  available: () => true,
-  execute: async () => ({ status: "done", text: "probed", view: null }),
-};
-
-tools.push(allowed_peer_tool, probe, message_main_agent_tool);
+tools.push(allowed_peer_tool, message_main_agent_tool);
 
 const peer_count = (run_id: string) => events.filter((event) => event.run_id === run_id && event.type === "tool_end" && event.view?.kind === "peer_message").length;
 
@@ -31,11 +24,10 @@ const info = (to: string, text: string): PeerRequest => ({ to, type: "info" as P
 
 scripts.set("pf park", block_until_abort);
 
-test("max_main_messages is gone: fifteen updates reach an idle main agent and the reminder still fires after 250 silent tool calls", async () => {
+test("max_main_messages is gone: fifteen updates reach an idle main agent", async () => {
   assert.equal("max_main_messages" in agent_session, false);
   assert.doesNotMatch(message_main_agent_tool.spec.description, /at most|per run/i);
   const update_rounds = 15;
-  const silent_rounds = 11;
   let round = 0;
   scripts.set(
     "pf updates",
@@ -43,9 +35,6 @@ test("max_main_messages is gone: fifteen updates reach an idle main agent and th
       round += 1;
       if (round <= update_rounds) {
         return calls(["message_main_agent", { text: `finding ${round}` }]);
-      }
-      if (round <= update_rounds + silent_rounds) {
-        return calls(...Array.from({ length: agent_session.reminder_interval }, () => ["pf_probe", {}] as [string, Record<string, unknown>]));
       }
       return completed({ content: "final report" });
     },
@@ -57,10 +46,6 @@ test("max_main_messages is gone: fifteen updates reach an idle main agent and th
   assert.equal(mine.at(-1)?.text, `finding ${update_rounds}`);
   const sent = events.flatMap((event) => (event.run_id === started.run.run_id && event.type === "tool_end" && event.status === "done" && event.result_text.startsWith("Sent to the main agent") ? [event] : []));
   assert.equal(sent.length, update_rounds);
-  const reminders = events.filter((event) => event.run_id === started.run.run_id && event.type === "notice" && event.notice === "update_reminder");
-  assert.equal(reminders.length, silent_rounds);
-  const last = reminders.at(-1);
-  assert.equal(last?.type === "notice" ? last.round : -1, update_rounds + silent_rounds);
 });
 
 test("peer digests and a message loop never reach a waiting main agent as an alert; the reports wake it", async () => {
@@ -120,7 +105,7 @@ test("peer digests and a message loop never reach a waiting main agent as an ale
   ids.a = label(a);
   ids.b = label(b);
   try {
-    const waiting = wait_for_input(chat_id, 5000, controller.signal).then((value) => {
+    const waiting = wait_for_input(chat_id, true, controller.signal).then((value) => {
       state.woke = value;
     });
     await wait_for(() => peer_count(a.run.run_id) === 1 && peer_count(b.run.run_id) === 1);
@@ -160,7 +145,7 @@ test("with an idle main agent a digest starts nothing and a message is delivered
     flush_reports(chat_id);
     assert.deepEqual(counts(), before);
     assert.equal(has_agent_notes(chat_id), false);
-    assert.equal(await wait_for_input(chat_id, 30, new AbortController().signal), false);
+    assert.equal(await wait_for_input(chat_id, true, AbortSignal.timeout(30)), false);
     const inbox = live_run(b.run.run_id)?.inbox ?? [];
     assert.deepEqual(
       inbox.map((entry) => (entry.from === "peer" ? entry.summary : entry.from)),

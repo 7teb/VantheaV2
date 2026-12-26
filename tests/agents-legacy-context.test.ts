@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import type { ModelEntry } from "../shared/models.ts";
 import { mark_task_prompts } from "../electron/agents/legacy-context.ts";
-import { inbox_note, reminder_note } from "../electron/agents/prompt.ts";
+import { inbox_note } from "../electron/agents/prompt.ts";
 import { begin_run, create_agent, init_agent_store, load_context } from "../electron/agents/store.ts";
 import { compacted_messages } from "../electron/context/compact.ts";
 import type { ApiMessage, ApiUserMessage } from "../electron/model/types.ts";
@@ -40,7 +40,7 @@ const legacy: ApiMessage[] = [
   { role: "user", content: "Find why the build divides by zero." },
   call("c1"),
   { role: "tool", tool_call_id: "c1", content: "const a = 1 / 0;" },
-  { role: "user", content: reminder_note(15).content },
+  { role: "user", content: "[Internal app event, not a new task. You made 15 tool calls since the main agent last heard from you.]" },
   { role: "user", content: inbox_note("Also check src/b.ts.").content },
   { role: "assistant", content: "Report: src/a.ts:3 divides by zero." },
   { role: "user", content: "Now fix it." },

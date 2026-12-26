@@ -47,6 +47,7 @@ export const create_claude_runtime = (deps: ClaudeRuntimeDeps): ClaudeRuntime =>
       interrupt: () => running.interrupt(),
       close: () => running.close(),
       account: () => running.accountInfo(),
+      usage: () => running.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),
       exited,
       stderr_tail: () => (child === null ? "" : stderr_tail_of(child)),
     };

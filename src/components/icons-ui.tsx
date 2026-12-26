@@ -13,6 +13,13 @@ export const ArrowLeftIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const CubeIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M8 1.5l5.5 3v7l-5.5 3-5.5-3v-7z" />
+    <path d="M2.5 4.5l5.5 3 5.5-3M8 7.5v7" />
+  </Icon>
+);
+
 export const BellIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M6.5 13.5a1 1 0 0 0 2 0" />

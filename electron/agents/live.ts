@@ -21,7 +21,6 @@ export type LiveRun = {
   controller: AbortController;
   transcript: TranscriptState;
   inbox: InboxEntry[];
-  heard_at_call: number;
   roster_seen: Map<string, string>;
   overlaps_seen: Set<string>;
   resendable: Set<string>;
@@ -86,7 +85,6 @@ export const create_live = (agent_id: string, run_id: string, chat_id: string, w
     controller: new AbortController(),
     transcript: fresh_transcript(),
     inbox: [],
-    heard_at_call: 0,
     roster_seen: new Map(),
     overlaps_seen: new Set(),
     resendable: new Set(),

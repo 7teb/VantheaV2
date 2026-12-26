@@ -32,8 +32,6 @@ export type AgentNotice =
   | { kind: "update"; update: AgentUpdate }
   | { kind: "workflow"; workflow: WorkflowReport };
 
-export const major_wait_ms = 30 * 60 * 1000;
-
 const pending = new Map<string, AgentNotice[]>();
 
 const digests = new Map<string, string[]>();
@@ -237,14 +235,11 @@ export const take_team_notes = (lead_id: string): TurnNote[] => {
 
 export const has_team_notes = (lead_id: string): boolean => Boolean(pending.get(lead_id)?.length);
 
-const next_wake = (key: string, ms: number | null, signal: AbortSignal) =>
+const next_wake = (key: string, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const set = waiters.get(key) ?? new Set<() => void>();
     waiters.set(key, set);
     const done = () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
       signal.removeEventListener("abort", done);
       set.delete(done);
       if (!set.size && waiters.get(key) === set) {
@@ -252,27 +247,21 @@ const next_wake = (key: string, ms: number | null, signal: AbortSignal) =>
       }
       resolve();
     };
-    const timer = ms === null ? null : setTimeout(done, ms);
     set.add(done);
     signal.addEventListener("abort", done, { once: true });
   });
 
 export const wait_for_team = async (lead_id: string, waiting: () => boolean, signal: AbortSignal): Promise<void> => {
   while (waiting() && !signal.aborted) {
-    await next_wake(lead_id, null, signal);
+    await next_wake(lead_id, signal);
   }
 };
 
 const has_input = (chat_id: string) => has_agent_notes(chat_id) || has_steers(chat_id);
 
-export const wait_for_input = async (chat_id: string, max_ms: number, signal: AbortSignal): Promise<boolean> => {
-  const deadline = Date.now() + max_ms;
-  while (!has_input(chat_id) && running_direct(chat_id) + running_workflows_in_chat(chat_id) > 0 && !signal.aborted) {
-    const left = deadline - Date.now();
-    if (left <= 0) {
-      break;
-    }
-    await next_wake(chat_id, left, signal);
+export const wait_for_input = async (chat_id: string, major: boolean, signal: AbortSignal): Promise<boolean> => {
+  while (major && !has_input(chat_id) && running_direct(chat_id) + running_workflows_in_chat(chat_id) > 0 && !signal.aborted) {
+    await next_wake(chat_id, signal);
   }
   return has_input(chat_id);
 };

@@ -1,4 +1,4 @@
-import type { AccountInfo, Options, PermissionResult, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { AccountInfo, Options, PermissionResult, SDKControlGetUsageResponse, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { AssistantMessage, PermissionMode } from "../shared/chat.ts";
@@ -66,7 +66,7 @@ export type CallOutcome = { text: string; content: { type: string; text?: string
 
 type Step = { kind: "message"; message: SDKMessage } | { kind: "end" } | { kind: "crash"; error: Error };
 
-type QueryFixture = { exit_hold: Promise<void> | null; account: AccountInfo };
+type QueryFixture = { exit_hold: Promise<void> | null; account: AccountInfo; usage: SDKControlGetUsageResponse | null };
 
 const fake_query = (input: ClaudeQueryInput, fixture: QueryFixture): FakeQuery => {
   const steps: Step[] = [];
@@ -134,6 +134,12 @@ const fake_query = (input: ClaudeQueryInput, fixture: QueryFixture): FakeQuery =
       exit();
     },
     account: async () => fixture.account,
+    usage: async () => {
+      if (!fixture.usage) {
+        throw new Error("the fake Claude Code reports no plan usage");
+      }
+      return fixture.usage;
+    },
     exited,
     stderr_tail: () => query.stderr,
     send: (...messages) => messages.forEach((message) => enqueue({ kind: "message", message })),
@@ -187,6 +193,7 @@ export type FakeRuntime = {
   open_error: Error | null;
   exit_hold: Promise<void> | null;
   account: AccountInfo;
+  usage: SDKControlGetUsageResponse | null;
 };
 
 export const fake_runtime = (prefixes: readonly string[] = ["You've hit your"]): FakeRuntime => {
@@ -197,6 +204,7 @@ export const fake_runtime = (prefixes: readonly string[] = ["You've hit your"]):
     deleted: [],
     open_error: null,
     exit_hold: null,
+    usage: null,
     account: { email: "user@example.invalid", subscriptionType: "max", apiKeySource: "none", apiProvider: "firstParty" },
     auth_failures: () => failures,
     opened: async (count = 1) => {
@@ -208,7 +216,7 @@ export const fake_runtime = (prefixes: readonly string[] = ["You've hit your"]):
         if (fake.open_error) {
           throw fake.open_error;
         }
-        const query = fake_query(input, { exit_hold: fake.exit_hold, account: fake.account });
+        const query = fake_query(input, { exit_hold: fake.exit_hold, account: fake.account, usage: fake.usage });
         queries.push(query);
         return query;
       },

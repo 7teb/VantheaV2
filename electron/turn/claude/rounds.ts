@@ -42,6 +42,7 @@ export type Rounds = {
   current: () => Round | null;
   number: () => number;
   usage: (usage: DeltaUsage) => void;
+  reasoning_to_text: () => void;
   complete: (stop_reason: string) => void;
   stop: () => void;
   retry: (round: number, attempt: number, max: number, reason: string, wait_ms: number) => void;
@@ -168,6 +169,15 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
         cache_read: usage.cache_read_input_tokens ?? tokens.cache_read,
         cache_creation: usage.cache_creation_input_tokens ?? tokens.cache_creation,
       };
+    },
+    reasoning_to_text: () => {
+      if (!current) {
+        return;
+      }
+      current.status?.drop();
+      current.text = current.reasoning + current.text;
+      current.reasoning = "";
+      session.emit({ type: "reasoning_to_text", round: current.number });
     },
     complete: (stop_reason) => {
       if (!current || current.completed) {

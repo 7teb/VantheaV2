@@ -36,7 +36,7 @@
     color: var(--agent-stone);
   }
 
-  .critter.is-running[data-shape="sprite"] {
+  .critter.is-running[data-shape="mark"] {
     animation: critter-hop 0.8s var(--ease-in-out) infinite;
   }
 

@@ -20,7 +20,7 @@ export const UserMessage = memo(({ chat_id, message, busy }: UserMessageProps) =
   const [error, set_error] = useState("");
 
   const command = command_text[message.origin];
-  if (message.origin !== "user" && !command) {
+  if (message.origin !== "user" && message.origin !== "auto_resume" && !command) {
     return <OriginNote message={message} />;
   }
   const command_line = command && message.command_arg ? `${command} ${message.command_arg}` : command;

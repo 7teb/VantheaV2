@@ -14,6 +14,7 @@ import { present_images_tool } from "./image/present.ts";
 import { show_images_tool } from "./image/show.ts";
 import { add_mcp_server_tool } from "./mcp/add-server.ts";
 import { memory_tools } from "./memory/index.ts";
+import { claude_usage_tool } from "./meta/claude-usage.ts";
 import { meta_tools } from "./meta/index.ts";
 import { list_models_tool } from "./meta/models.ts";
 import { scheduled_tools } from "./scheduled/index.ts";
@@ -30,6 +31,7 @@ const groups: Tool[][] = [
   shell_tools,
   meta_tools,
   [list_models_tool],
+  [claude_usage_tool],
   vision_tools,
   [listen_audio_tool],
   browser_tools,

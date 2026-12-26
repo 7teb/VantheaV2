@@ -16,7 +16,7 @@ Object.assign(globalThis, { review_turn_ipc: { handlers, window: { isDestroyed: 
 
 const stubs: Record<string, string> = {
   electron:
-    "export const app = { getAppPath: () => process.cwd(), getPath: () => process.cwd() }; export const ipcMain = { handle: (name, handler) => globalThis.review_turn_ipc.handlers.set(name, handler), on() {} }; export const Menu = {}; export const BrowserWindow = class {}; export const BaseWindow = class {}; export const WebContentsView = class {}; export const shell = {}; export const nativeImage = {}; export const dialog = {}; export const net = {}; export const powerSaveBlocker = {}; export const protocol = {}; export const safeStorage = {}; export const screen = {}; export const session = {}; export const webUtils = {};",
+    "export const app = { getAppPath: () => process.cwd(), getPath: () => process.cwd() }; export const ipcMain = { handle: (name, handler) => globalThis.review_turn_ipc.handlers.set(name, handler), on() {} }; export const Menu = {}; export const BrowserWindow = class {}; export const BaseWindow = class {}; export const WebContentsView = class {}; export const shell = {}; export const nativeImage = {}; export const dialog = {}; export const net = {}; export const powerMonitor = {}; export const powerSaveBlocker = {}; export const protocol = {}; export const safeStorage = {}; export const screen = {}; export const session = {}; export const webUtils = {};",
   window: "export const main_window = () => globalThis.review_turn_ipc.window; export const window_state = () => ({}); export const create_window = () => undefined;",
   drive: "export const drive = async () => {};",
   title: "export const start_title = () => {};",

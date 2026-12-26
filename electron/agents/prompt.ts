@@ -68,15 +68,6 @@ export const agent_role_section = (agent: AgentRecord, lead: AgentRecord | null 
 
 const instructor: Record<Parent, string> = { main: "the main agent", lead: "your lead" };
 
-const report_tool: Record<Parent, string> = { main: "message_main_agent", lead: "message_lead" };
-
-export const reminder_note = (calls: number, parent: Parent = "main"): TurnNote => ({
-  kind: "notice",
-  notice: "update_reminder",
-  text: "",
-  content: `[Internal app event, not a new task. You made ${calls} tool calls since ${instructor[parent]} last heard from you, and it keeps working in parallel without seeing your transcript. Send it what you confirmed since then in a few lines with ${report_tool[parent]}: where something lives, what causes the behavior, what you ruled out and why, a wrong assumption in your task or a blocker. Leave out which files you edited and which commands you ran unless the result changes its next step; that belongs in your final report. If you confirmed nothing new, send nothing. Then continue your task with your next step. Do not answer this note in text.]`,
-});
-
 export const inbox_note = (text: string, parent: Parent = "main"): TurnNote => ({
   kind: "steer",
   text,

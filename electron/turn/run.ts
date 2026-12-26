@@ -5,19 +5,15 @@ import { passed_prompts } from "../../shared/hook-notes.ts";
 import type { StreamEventBody } from "../../shared/events.ts";
 import type { CompactResult, SendRequest, TurnStarted } from "../../shared/ipc/chats.ts";
 import type { CommandOrigin, UserOrigin } from "../../shared/chat.ts";
-import { catalog_choice, chat_choice, has_major, resolve_effort, same_choice, settings_choice, with_choice, type ModelChoice, type ModelEntry } from "../../shared/models.ts";
+import { has_major, resolve_effort, same_choice, type ModelChoice, type ModelEntry } from "../../shared/models.ts";
 import { wake_idle } from "../agents/reports.ts";
-import { billing_catalog } from "../billing/catalog.ts";
 import { claude_plan_serves } from "../billing/claude.ts";
 import { claude_session_of } from "../chats/claude-session.ts";
 import { replace_tail } from "../chats/edit.ts";
 import { append_message, flush_chat, get_chat, set_streaming, unarchive_chat, update_message, update_meta } from "../chats/store.ts";
 import { chat_root } from "../chats/workspace.ts";
 import { emit } from "../ipc/handle.ts";
-import { model_catalog } from "../model/catalog-file.ts";
 import { cancel_chat } from "../permissions/approvals.ts";
-import { context_model } from "../settings/model-context.ts";
-import { get_settings } from "../settings/store.ts";
 import { turn_diffs } from "../turn-diff/index.ts";
 import {
   abort_turn,
@@ -40,7 +36,7 @@ import { uncompacted_work } from "./history.ts";
 import { git_init_request_text } from "./git-init-request.ts";
 import { init_request_text } from "./init-request.ts";
 import { review_request_text } from "./review-request.ts";
-import { run_options } from "./run-options.ts";
+import { chat_request, turn_model } from "./request.ts";
 import type { Emitter, OpeningNotes } from "./session.ts";
 import { undo_request_text } from "./undo-request.ts";
 import { stop_chat_workflows } from "../workflows/runtime.ts";
@@ -87,29 +83,9 @@ const with_reservation = async <T>(chat_id: string, work: () => Promise<T>): Pro
 
 export type Launched = { started: TurnStarted; finished: Promise<void> };
 
-export type InternalTurn = Pick<BeginInput, "notes" | "quiet_end" | "keep_order" | "watch"> & { choice?: ModelChoice; mode?: PermissionMode };
+export type InternalTurn = Pick<BeginInput, "notes" | "quiet_end" | "keep_order" | "watch"> & { choice?: ModelChoice; mode?: PermissionMode; plan?: boolean };
 
 const last_request = (messages: Message[]): string => passed_prompts(messages).findLast((message) => message.origin === "user")?.text ?? "";
-
-const turn_model = async (stored: ModelChoice): Promise<ModelEntry> => {
-  const catalog = await billing_catalog();
-  const choice = catalog_choice(catalog.models, stored);
-  const listed = catalog.models.find((model) => model.id === choice.model);
-  if (!listed) {
-    throw new Error(`model ${choice.model} is not in the catalog`);
-  }
-  return with_choice(context_model(listed), choice, catalog);
-};
-
-const chat_request = async (chat_id: string): Promise<{ choice: ModelChoice; mode: SendRequest["mode"] }> => {
-  const pinned = run_options(chat_id);
-  if (pinned) {
-    return { choice: pinned.choice, mode: pinned.mode };
-  }
-  const settings = get_settings();
-  const chat = await get_chat(chat_id);
-  return { choice: chat_choice(chat?.choice, chat?.messages, await model_catalog(), settings_choice(settings)), mode: settings.mode };
-};
 
 const watched = (emitter: Emitter, watch: BeginInput["watch"]): Emitter =>
   watch
@@ -241,7 +217,7 @@ export const launch_internal_turn = async (chat_id: string, origin: UserOrigin, 
       chat_id,
       choice: turn.choice ?? request.choice,
       mode: turn.mode ?? request.mode,
-      plan: false,
+      plan: turn.plan ?? false,
       origin,
       trigger: { kind: "new", text, attachments: [] },
       notes: turn.notes,
@@ -278,13 +254,16 @@ export const edit_turn = (chat_id: string, message_id: string, text: string): Pr
     const { choice, mode } = await chat_request(chat_id);
     const prepared = await prepare_turn({ chat_id, choice });
     const user: UserMessage = at === 0 ? { ...target, text } : { ...target, id: randomUUID(), text, origin: "user", created_at: iso() };
-    const launched = await launch({ chat_id, choice, mode, plan: false, origin: "user", trigger: { kind: "edit", message_id, user } }, prepared);
+    const answer = chat.messages[at + 1];
+    const plan = answer?.role === "assistant" && answer.plan;
+    const launched = await launch({ chat_id, choice, mode, plan, origin: "user", trigger: { kind: "edit", message_id, user } }, prepared);
     return launched.started;
   });
 
 export const continue_turn = async (chat_id: string): Promise<TurnStarted> => {
   const { choice, mode } = await chat_request(chat_id);
-  return begin({ chat_id, choice, mode, plan: false, origin: "continue", trigger: { kind: "new", text: "Continue.", attachments: [] } });
+  const interrupted = (await get_chat(chat_id))?.messages.findLast((message): message is AssistantMessage => message.role === "assistant");
+  return begin({ chat_id, choice, mode, plan: interrupted?.plan ?? false, origin: "continue", trigger: { kind: "new", text: "Continue.", attachments: [] } });
 };
 
 const plan_text_of = (message: Message | undefined): string => {

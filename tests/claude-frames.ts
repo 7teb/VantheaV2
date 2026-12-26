@@ -28,7 +28,7 @@ export const json_delta = (index: number, partial_json: string) => event({ type:
 
 export const block_stop = (index: number) => event({ type: "content_block_stop", index });
 
-export const delta = (stop_reason: string | null, over: Record<string, number | null> = { output_tokens: 40 }) =>
+export const delta = (stop_reason: string | null, over: Record<string, number | null | { thinking_tokens: number }> = { output_tokens: 40 }) =>
   event({ type: "message_delta", delta: { stop_reason, stop_sequence: null }, usage: { input_tokens: null, cache_read_input_tokens: null, cache_creation_input_tokens: null, output_tokens: 40, ...over } });
 
 export const stop = () => event({ type: "message_stop" });

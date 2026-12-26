@@ -98,7 +98,7 @@ test("an update while the turn is active stays queued and wakes the idle wait", 
   running_agent("chat-update-wait");
   const before = continued_updates.length;
   const controller = new AbortController();
-  const waiting = wait_for_input("chat-update-wait", 60_000, controller.signal);
+  const waiting = wait_for_input("chat-update-wait", true, controller.signal);
   deliver_update(update("chat-update-wait", "run_w", "found it"));
   assert.equal(await waiting, true);
   assert.equal(continued_updates.length, before);

@@ -73,11 +73,12 @@ test("the same name always gets the same critter and names spread over several c
   assert.ok(new Set(keys).size > 2);
 });
 
-test("a row without a specific agent gets the neutral critter in the row color", () => {
+test("a row without a specific agent gets the outlined agent icon in the row color", () => {
   render(client.createElement(client.CritterIcon, { name: null }));
   const [neutral] = critters();
   assert.equal(neutral?.getAttribute("data-glyph"), null);
-  assert.equal(neutral?.getAttribute("viewBox"), "0 0 5 5");
+  assert.equal(neutral?.getAttribute("data-shape"), "mark");
+  assert.equal(neutral?.getAttribute("data-tint"), null);
 });
 
 const message_path = (element: { tagName: string; getAttribute: (name: string) => string | null }) => element.tagName.toLowerCase() === "path" && element.getAttribute("d") === "M10.15 4.02A7 7 0 0 1 19.98 13.86";

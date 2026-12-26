@@ -14,15 +14,13 @@ import { delegation_chain } from "./delegation.ts";
 import { inherited_tools, type InheritedPrefix } from "./fork.ts";
 import { agent_approval_key, keep_report, reachable_live, type LiveRun } from "./live.ts";
 import { send_peer } from "./peers.ts";
-import { inbox_note, peer_note, peer_status_note, reminder_note, roster_note, type Parent } from "./prompt.ts";
+import { inbox_note, peer_note, peer_status_note, roster_note, type Parent } from "./prompt.ts";
 import type { AgentRecord, RunRecord } from "./records.ts";
 import { deliver_update, has_team_notes, queue_digest, take_team_notes, wait_for_team } from "./reports.ts";
 import { overlap_notes, roster_delta, roster_entries, roster_facts, type RosterEntry } from "./roster.ts";
 import type { AgentDeps, RunContext } from "./runner.ts";
-import { lead_of, parent_key, parent_phrase, parent_tool, running_members } from "./team.ts";
+import { lead_of, parent_key, parent_phrase, running_members } from "./team.ts";
 import { result_reminder, wants_result, workflow_agent_tools, type WorkflowAgentLink } from "./workflow-agent.ts";
-
-export const reminder_interval = 10;
 
 export const parent_tools = (tools: Tool[], member: boolean): Tool[] => {
   const other = member ? "message_main_agent" : "message_lead";
@@ -33,25 +31,6 @@ export const allowed_tools = (tools: Tool[], agent: Pick<AgentRecord, "without_t
   parent_tools(tools, lead_of(agent) !== null).filter((tool) => !agent.without_tools.includes(tool.spec.name));
 
 const parent_of = (agent: AgentRecord): Parent => (lead_of(agent) ? "lead" : "main");
-
-const tool_calls_of = (live: LiveRun) => live.transcript.steps.filter((step) => step.kind === "tool").length;
-
-const update_reminder = (agent: AgentRecord, live: LiveRun): TurnNote[] => {
-  if (agent.without_tools.includes(parent_tool(agent))) {
-    return [];
-  }
-  const lead = lead_of(agent);
-  if (lead && !reachable_live(lead)) {
-    return [];
-  }
-  const calls = tool_calls_of(live);
-  const silent = calls - live.heard_at_call;
-  if (silent < reminder_interval) {
-    return [];
-  }
-  live.heard_at_call = calls;
-  return [reminder_note(silent, parent_of(agent))];
-};
 
 const inbox_notes = (taken: LiveRun["inbox"], parent: Parent): TurnNote[] => [
   ...taken.flatMap((entry) => (entry.from === "main" ? [inbox_note(entry.text, parent)] : [])),
@@ -85,7 +64,6 @@ const take_notes = (agent: AgentRecord, live: LiveRun): TurnNote[] => {
     ...(agent.profile === "lead" ? take_team_notes(agent.agent_id) : []),
     ...(roster ? [roster_note(roster)] : []),
     ...overlap_texts(agent, live, entries).map(roster_note),
-    ...update_reminder(agent, live),
   ];
 };
 
@@ -97,7 +75,6 @@ const message_main = (agent: AgentRecord, run: RunRecord, live: LiveRun, text: s
   if (lead && !reachable_live(lead)) {
     return false;
   }
-  live.heard_at_call = tool_calls_of(live);
   deliver_update({ chat_id: agent.chat_id, agent_id: agent.agent_id, run_id: run.run_id, name: agent.name, text, ...(lead ? { lead_id: lead.agent_id } : {}) });
   return true;
 };

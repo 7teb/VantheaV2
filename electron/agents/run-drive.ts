@@ -222,7 +222,7 @@ export const drive = async (deps: () => AgentDeps, agent: AgentRecord, run: RunR
     const parent = lead ? "lead" : "main";
     const held = take_held(agent.agent_id).map((entry) => (entry.from === "main" ? kept_instruction_note(entry.text, parent) : peer_note(entry, Date.now(), parent)));
     const fork = request.fork ?? null;
-    const inherited = fork && !claude ? fork : null;
+    const inherited = fork && claude === (fork.claude_session !== undefined) ? fork : null;
     api_messages.push({ role: "system", content: inherited ? inherited.system : system }, ...context);
     if (fork) {
       const names = tools.map((tool) => tool.spec.name);
@@ -241,12 +241,13 @@ export const drive = async (deps: () => AgentDeps, agent: AgentRecord, run: RunR
     }
     await claude_turn(session, {
       api_messages,
-      fresh_count: held.length + 1,
+      fresh_count: held.length + (fork ? 2 : 1),
       compact_only: false,
       title: agent.name,
       turn_id: run.run_id,
       previous_turn_id: previous_run_id(agent, run),
       stored: agent.claude_session ?? null,
+      fork: fork?.claude_session ?? null,
       save: async (ref) => set_agent_claude_session(agent.agent_id, ref),
     });
   } catch (error) {

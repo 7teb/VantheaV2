@@ -48,7 +48,7 @@ export const limit_error = (text: string, info: SDKRateLimitInfo | null): ModelE
       ? "The Claude plan usage limit is reached and Claude Code would go on with the account's extra usage credits, so the turn stopped."
       : "Claude Code reports that the Claude plan usage limit is reached.";
   const base = text || fallback;
-  return new ModelError("claude_limit", details ? `${base} (${details})` : base, 429);
+  return new ModelError("claude_limit", details ? `${base} (${details})` : base, 429, 0, info?.resetsAt ? new Date(info.resetsAt * 1000).toISOString() : null);
 };
 
 const usage_limit_text = (texts: string[], prefixes: readonly string[]): boolean => texts.some((text) => prefixes.some((prefix) => text.startsWith(prefix)));

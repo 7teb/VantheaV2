@@ -8,3 +8,7 @@ export type ClaudeAccount = {
   login_command: string;
   detail: string;
 };
+
+export type ClaudeLimit = { window: "five_hours" | "week"; model: string | null; used: number; resets_at: string | null };
+
+export type ClaudePlanUsage = { subscription: string | null; limits: ClaudeLimit[] };
