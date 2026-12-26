@@ -1,5 +1,6 @@
 import { report_event_context } from "../../shared/agent-notes.ts";
 import { has_work, instruction_origin, manual_compaction_only, type AssistantMessage, type ChatSummary, type Message, type ReasoningStep, type RoundReasoning, type StepAudio, type Step, type StepImage, type TextStep, type ToolStep, type UserMessage } from "../../shared/chat.ts";
+import { auto_resume_content } from "../auto-resume/prompt.ts";
 import { native_rules } from "../../shared/image-native.ts";
 import { holds_peer_alert, parse_peer_alerts } from "../../shared/peer-notes.ts";
 import type { ModelEntry } from "../../shared/models.ts";
@@ -67,6 +68,9 @@ const event_text = (message: UserMessage, agent_tools: boolean): string => {
   }
   if (message.origin === "scheduled") {
     return scheduled_prompt_content(message.text);
+  }
+  if (message.origin === "auto_resume") {
+    return auto_resume_content(message.text);
   }
   return message.origin === "workflow" ? workflow_note_content(message.text) : message.text;
 };

@@ -11,7 +11,8 @@ import { close_full_window, full_window_until, on_full_window } from "../permiss
 import { context_model } from "../settings/model-context.ts";
 import { get_settings } from "../settings/store.ts";
 import { hold_events_for } from "../app/notifications.ts";
-import { as_array, as_string, pick, require_record, require_string } from "../storage/coerce.ts";
+import { set_auto_resume } from "../auto-resume/index.ts";
+import { as_array, as_string, pick, require_boolean, require_record, require_string } from "../storage/coerce.ts";
 import { build_api_messages } from "../turn/history.ts";
 import { accept_plan, compact_turn, continue_turn, edit_turn, init_turn, start_turn, steer_turn, stop_turn, undo_turn } from "../turn/run.ts";
 import { counted_image } from "../turn/user-input.ts";
@@ -100,6 +101,9 @@ export const register_turn_ipc = () => {
     edit_turn(chat_id_of(chat_id), require_string(message_id, "message id", 200), require_string(text, "message text", message_limits.text)),
   );
   handle("turn:continue", (chat_id) => continue_turn(chat_id_of(chat_id)));
+  handle("turn:auto_resume", (chat_id, message_id, enabled) =>
+    set_auto_resume(chat_id_of(chat_id), require_string(message_id, "message id", 200), require_boolean(enabled, "auto resume")),
+  );
   handle("turn:accept_plan", (chat_id, message_id) => accept_plan(chat_id_of(chat_id), require_string(message_id, "message id", 200)));
   handle("turn:undo", (chat_id, message_id) => undo_turn(chat_id_of(chat_id), require_string(message_id, "message id", 200)));
   handle("turn:init", (chat_id, command, argument) => {

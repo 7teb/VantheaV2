@@ -2,7 +2,7 @@ import type { Message, UserOrigin } from "../../shared/chat.ts";
 import { passed_prompts, without_blocked_prompts } from "../../shared/hook-notes.ts";
 import type { SendRequest } from "../../shared/ipc/chats.ts";
 import type { ModelEntry } from "../../shared/models.ts";
-import { major_wait_ms, take_agent_notes, wait_for_input } from "../agents/reports.ts";
+import { take_agent_notes, wait_for_input } from "../agents/reports.ts";
 import { roster_facts } from "../agents/roster.ts";
 import { claude_plan_serves } from "../billing/claude.ts";
 import { claude_session_of, set_claude_session } from "../chats/claude-session.ts";
@@ -234,7 +234,7 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
         opening_notes = [];
         return notes;
       },
-      idle: () => wait_for_input(plan.chat_id, plan.major ? major_wait_ms : 0, signal),
+      idle: () => wait_for_input(plan.chat_id, plan.major, signal),
       store_images: save_tool_images,
       store_audio: save_tool_audio,
       compaction: chat_compaction(plan),

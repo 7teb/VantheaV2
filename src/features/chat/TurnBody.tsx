@@ -118,7 +118,7 @@ export const TurnBody = memo(({ chat_id, facts, folds, folded, final, is_last, b
   const outcome = (
     <>
       {message.retry && <RetryBanner retry={message.retry} />}
-      {!manual_compaction_only(message) && <TurnOutcome chat_id={chat_id} message={message} has_content={blocks.length > 0} can_continue={is_last && !busy} />}
+      {!manual_compaction_only(message) && <TurnOutcome chat_id={chat_id} message={message} has_content={blocks.length > 0} can_continue={is_last && !busy} can_resume={is_last && !busy && !scheduled_run} />}
     </>
   );
   return (

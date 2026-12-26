@@ -292,7 +292,7 @@ export const project_chat_ids = (project_path: string): string[] => {
 
 export const fork_chat = async (chat_id: string, message_id: string): Promise<ChatMeta> => {
   const body = await require_body(chat_id);
-  const { archived, ...meta } = require_meta(chat_id);
+  const { archived, auto_resume, ...meta } = require_meta(chat_id);
   const at = body.messages.findIndex((message) => message.id === message_id);
   if (at < 0) {
     throw new Error(`message ${message_id} not found in chat ${chat_id}`);

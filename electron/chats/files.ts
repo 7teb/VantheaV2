@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, brotliCompressSync, brotliDecompress, constants as zlib_constants } from "node:zlib";
-import type { AssistantMessage, Chat, ChatMeta, ChatSummary, Message, MessageUsage, RoundReasoning, Step, StepAudio, StepImage, ToolStep } from "../../shared/chat.ts";
+import type { AssistantMessage, AutoResume, Chat, ChatMeta, ChatSummary, Message, MessageUsage, RoundReasoning, Step, StepAudio, StepImage, ToolStep } from "../../shared/chat.ts";
 import { coerce_hook_runs } from "../../shared/hook-notes.ts";
 import { flex_base, speed_tiers, type ModelChoice } from "../../shared/models.ts";
 import type { ClaudeSessionRef } from "../claude/runtime.ts";
@@ -44,6 +44,13 @@ export const parse_choice = (value: unknown): ModelChoice | null => {
   return model ? { model, effort: as_string(raw.effort).slice(0, 40), ...(raw.major === true ? { major: true } : {}), pro: as_boolean(raw.pro, false), ...(tier ? { tier } : {}) } : null;
 };
 
+const parse_auto_resume = (value: unknown): AutoResume | null => {
+  const raw = as_record(value);
+  const message_id = as_string(raw.message_id);
+  const at = as_iso(raw.at, "");
+  return message_id && at ? { message_id, at } : null;
+};
+
 export const parse_meta = (value: unknown, fallback_time: string): ChatMeta | null => {
   const raw = as_record(value);
   const id = as_string(raw.id);
@@ -53,6 +60,7 @@ export const parse_meta = (value: unknown, fallback_time: string): ChatMeta | nu
   const created_at = as_iso(raw.created_at, fallback_time);
   const worktree = parse_worktree(raw.worktree);
   const choice = parse_choice(raw.choice);
+  const auto_resume = parse_auto_resume(raw.auto_resume);
   return {
     id,
     title: as_string(raw.title).slice(0, 200),
@@ -60,6 +68,7 @@ export const parse_meta = (value: unknown, fallback_time: string): ChatMeta | nu
     workspace: as_string(raw.workspace),
     ...(worktree ? { worktree } : {}),
     ...(choice ? { choice } : {}),
+    ...(auto_resume ? { auto_resume } : {}),
     pinned: as_boolean(raw.pinned, false),
     ...(as_boolean(raw.archived, false) ? { archived: true } : {}),
     created_at,

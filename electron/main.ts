@@ -6,6 +6,7 @@ import { init_services, report_startup_failure, shutdown_services } from "./app/
 import { init_tray, mark_quitting, show_window, shutdown_tray } from "./app/tray.ts";
 import { create_window } from "./app/window.ts";
 import { init_dock } from "./browser/dock.ts";
+import { start_auto_resume } from "./auto-resume/index.ts";
 import { settle_chatgpt } from "./chatgpt/service.ts";
 import { check_scheme } from "./check/session.ts";
 import { emit } from "./ipc/handle.ts";
@@ -32,6 +33,7 @@ const start = async () => {
   init_tray(window);
   init_dock(window);
   start_scheduled_tasks(mcp_settled);
+  start_auto_resume(mcp_settled);
 };
 
 const run_gui = () => {

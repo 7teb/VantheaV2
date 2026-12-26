@@ -25,7 +25,7 @@ export type Attachment = {
   source_path?: string;
 };
 
-export type UserOrigin = "user" | "plan_accept" | "undo" | "init" | "git_init" | "review" | "continue" | "background" | "agent_report" | "agent_update" | "workflow" | "scheduled";
+export type UserOrigin = "user" | "plan_accept" | "undo" | "init" | "git_init" | "review" | "continue" | "background" | "agent_report" | "agent_update" | "workflow" | "scheduled" | "auto_resume";
 
 export type CommandOrigin = Extract<UserOrigin, "init" | "git_init" | "review">;
 
@@ -34,7 +34,7 @@ export const command_origins: readonly CommandOrigin[] = ["init", "git_init", "r
 export const human_origin = (origin: UserOrigin): boolean =>
   origin === "user" || origin === "plan_accept" || origin === "undo" || origin === "init" || origin === "git_init" || origin === "review";
 
-export const instruction_origin = (origin: UserOrigin): boolean => human_origin(origin) || origin === "continue";
+export const instruction_origin = (origin: UserOrigin): boolean => human_origin(origin) || origin === "continue" || origin === "auto_resume";
 
 export type UserMessage = {
   id: string;
@@ -171,7 +171,7 @@ export type TurnErrorKind =
   | "claude_model"
   | "claude_process";
 
-export type TurnError = { kind: TurnErrorKind; message: string };
+export type TurnError = { kind: TurnErrorKind; message: string; resets_at?: string };
 
 export type CompactionErrorKind = Exclude<TurnErrorKind, "hook"> | "empty_note";
 
@@ -231,6 +231,8 @@ export type ChatSummary = { text: string; through_message_id: string; through_ro
 
 export type ChatWorktree = { path: string; prefix: string; branch: string; base: string; created_at: string };
 
+export type AutoResume = { message_id: string; at: string };
+
 export type ChatMeta = {
   id: string;
   title: string;
@@ -238,6 +240,7 @@ export type ChatMeta = {
   workspace: string;
   worktree?: ChatWorktree;
   choice?: ModelChoice;
+  auto_resume?: AutoResume;
   pinned: boolean;
   archived?: boolean;
   created_at: string;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AssistantMessage, RetryState, TurnError, TurnErrorKind } from "../../../shared/chat.ts";
 import { chatgpt_usage_url } from "../../../shared/chatgpt.ts";
 import { Button } from "../../components/Button.tsx";
@@ -12,6 +12,7 @@ import { chatgpt_store } from "../../state/chatgpt.ts";
 import { open_settings } from "../../state/ui.ts";
 import { use_store } from "../../state/use-store.ts";
 import { WorkingLetters } from "../../components/WorkingLetters.tsx";
+import { ResumeAction } from "./ResumeAction.tsx";
 import "./TurnStatus.css";
 
 export const RetryBanner = ({ retry }: { retry: RetryState }) => {
@@ -81,7 +82,7 @@ const PlanAction = ({ kind }: { kind: TurnErrorKind }) => {
   return null;
 };
 
-export const ErrorCard = ({ error }: { error: TurnError }) => {
+export const ErrorCard = ({ error, action }: { error: TurnError; action?: ReactNode }) => {
   const t = use_t();
   const [open, set_open] = useState(false);
   const email = use_store(chatgpt_store, (account) => account?.email ?? null);
@@ -101,6 +102,7 @@ export const ErrorCard = ({ error }: { error: TurnError }) => {
         )}
       </div>
       <PlanAction kind={error.kind} />
+      {action}
       {error.message && (
         <CollapsibleBody open={open}>
           <pre className="error-card-raw">{error.message}</pre>
@@ -136,9 +138,9 @@ const InterruptedRow = ({ chat_id, error, can_continue }: InterruptedRowProps) =
   );
 };
 
-type TurnOutcomeProps = { chat_id: string; message: AssistantMessage; has_content: boolean; can_continue: boolean };
+type TurnOutcomeProps = { chat_id: string; message: AssistantMessage; has_content: boolean; can_continue: boolean; can_resume: boolean };
 
-export const TurnOutcome = ({ chat_id, message, has_content, can_continue }: TurnOutcomeProps) => {
+export const TurnOutcome = ({ chat_id, message, has_content, can_continue, can_resume }: TurnOutcomeProps) => {
   const t = use_t();
   switch (message.status) {
     case "streaming":
@@ -147,7 +149,12 @@ export const TurnOutcome = ({ chat_id, message, has_content, can_continue }: Tur
     case "interrupted":
       return <InterruptedRow chat_id={chat_id} error={message.error} can_continue={can_continue} />;
     case "failed":
-      return <ErrorCard error={message.error ?? { kind: "internal", message: "" }} />;
+      return (
+        <ErrorCard
+          error={message.error ?? { kind: "internal", message: "" }}
+          action={can_resume && message.error?.kind === "claude_limit" && <ResumeAction chat_id={chat_id} message_id={message.id} error={message.error} />}
+        />
+      );
     case "blocked":
       return message.error ? <ErrorCard error={message.error} /> : <div className="assistant-note">{t("chat.blocked")}</div>;
     case "done":

@@ -70,6 +70,7 @@ import { sweep_worktree_ledger } from "../worktrees/sweep.ts";
 import { saved_workflows_section } from "../workflows/prompt.ts";
 import { clear_chat_workflows, init_workflows, shutdown_workflows_sync } from "../workflows/runtime.ts";
 import { record_swept_worktrees } from "../workflows/store.ts";
+import { auto_resume_turn_ended, stop_auto_resume } from "../auto-resume/index.ts";
 import { deliver_pending_events, drop_pending_events, notify_agent, notify_background_finished, take_background_notes } from "./notifications.ts";
 import { set_guarded_roots } from "./runtime.ts";
 
@@ -116,6 +117,7 @@ const wire_hooks = () => {
     settle_answers(chat_id, message_id).catch((error) => console.error(`[questions] settling the answers of chat ${chat_id} failed:`, error));
     flush_reports(chat_id);
     deliver_pending_events(chat_id);
+    auto_resume_turn_ended(chat_id, message_id);
   });
   on_background_finished((task) => {
     if (task.ended_at) turn_diffs.work_ended(task.chat_id, task.id, task.started_at, task.ended_at);
@@ -244,6 +246,7 @@ export const init_services = async (options: { storage_root?: string } = {}): Pr
 export const shutdown_services = (): void => {
   shutting_down = true;
   stop_scheduled_tasks();
+  stop_auto_resume();
   shutdown_remote();
   interrupt_all_turns();
   close_computer();

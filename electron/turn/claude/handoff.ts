@@ -1,6 +1,10 @@
+import { compact_fraction } from "../../../shared/chat.ts";
 import { measure_request } from "../../context/calibration.ts";
+import { estimate_tokens } from "../../context/estimate.ts";
+import { estimate_tools } from "../../context/usage.ts";
 import { fit_window } from "../../context/window.ts";
 import type { ApiContentPart, ApiMessage } from "../../model/types.ts";
+import type { ToolSpec } from "../../tools/types.ts";
 import { round_profile } from "../round.ts";
 import type { TurnSession } from "../session.ts";
 import { image_marker } from "./content.ts";
@@ -35,10 +39,30 @@ export const handoff_text = (messages: ApiMessage[]): string | null => {
   return lines.length ? [handoff_header, ...lines, handoff_footer].join("\n\n") : null;
 };
 
-export const carried_history = (session: TurnSession, api_messages: ApiMessage[], end: number): string | null => {
-  const specs = session.resolve_tools(round_profile(session)).map((tool) => tool.spec);
-  if (fit_window(api_messages, session.model, measure_request(api_messages, specs, session.model, null)).length) {
+const offered_specs = (session: TurnSession): ToolSpec[] => session.resolve_tools(round_profile(session)).map((tool) => tool.spec);
+
+const trim_to_window = (session: TurnSession, api_messages: ApiMessage[], tokens: number, scale: number): boolean => {
+  const trimmed = fit_window(api_messages, session.model, tokens, undefined, compact_fraction, scale).length > 0;
+  if (trimmed) {
     session.emit({ type: "notice", round: 0, notice: "context_trimmed", text: "" });
   }
+  return trimmed;
+};
+
+export const carried_history = (session: TurnSession, api_messages: ApiMessage[], end: number): string | null => {
+  trim_to_window(session, api_messages, measure_request(api_messages, offered_specs(session), session.model, null), 1);
   return handoff_text(api_messages.slice(1, end));
+};
+
+const token_count = /(\d[\d,]*) tokens/;
+
+export const reported_tokens = (error: string): number | null => {
+  const match = token_count.exec(error);
+  return match ? Number(match[1].replaceAll(",", "")) : null;
+};
+
+export const trim_refused_history = (session: TurnSession, api_messages: ApiMessage[], error: string): boolean => {
+  const tokens = reported_tokens(error);
+  const sent = estimate_tokens(handoff_text(api_messages) ?? "") + estimate_tools(offered_specs(session));
+  return tokens !== null && tokens > sent && trim_to_window(session, api_messages, tokens, tokens / sent);
 };

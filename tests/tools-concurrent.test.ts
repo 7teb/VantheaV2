@@ -54,6 +54,7 @@ const concurrent = [
   "list_memories",
   "read_skill",
   "list_models",
+  "claude_usage",
   "datetime",
   "context_status",
 ];

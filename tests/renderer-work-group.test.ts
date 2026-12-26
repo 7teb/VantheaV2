@@ -139,6 +139,18 @@ test("an open group lists tools and described thoughts in order, blank thoughts 
   clear();
 });
 
+test("a closed group puts none of its rows on the page until it is opened, and keeps them after closing", () => {
+  render(finished(), false);
+  assert.equal(with_class("work-group-scroll").length, 0);
+  assert.equal(with_class("tool-row").length, 0);
+  press(head());
+  assert.equal(with_class("tool-row").length, 3);
+  press(head());
+  assert.equal(group().getAttribute("data-open"), "false");
+  assert.equal(with_class("tool-row").length, 3);
+  clear();
+});
+
 test("a streaming group stays closed, names its streaming thought without a time, approvals stay outside the closed body", () => {
   mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now });
   Object.assign(Reflect.get(globalThis, "window") as object, { setTimeout, clearTimeout, setInterval, clearInterval });
@@ -253,6 +265,7 @@ test("the group body stays at its bottom while rows grow, unless the user scroll
   const { grow, scroll_to, restore: unprobe } = scroll_probe();
   try {
     render([...finished(), thought("r4", now, null, "")], true);
+    press(head());
     const live = with_class("work-group-scroll")[0] as FakeElement;
     Object.assign(live, { scrollTop: 0, clientHeight: 288 });
     grow(live, 600);
@@ -265,6 +278,7 @@ test("the group body stays at its bottom while rows grow, unless the user scroll
     assert.equal(Reflect.get(live, "scrollTop"), 800);
     clear();
     render(finished(), false);
+    press(head());
     const loaded = with_class("work-group-scroll")[0] as FakeElement;
     Object.assign(loaded, { scrollTop: 0, clientHeight: 288 });
     grow(loaded, 600);
@@ -279,6 +293,7 @@ test("a row the user opens never moves the group body, and the body stops follow
   const { grow, scroll_to, click_body, restore: unprobe } = scroll_probe();
   try {
     render([...finished(), thought("r4", now, null, "")], true);
+    press(head());
     const body = with_class("work-group-scroll")[0] as FakeElement;
     Object.assign(body, { scrollTop: 0, clientHeight: 288 });
     grow(body, 600);
@@ -291,10 +306,10 @@ test("a row the user opens never moves the group body, and the body stops follow
     assert.equal(Reflect.get(body, "scrollTop"), 1_100);
     clear();
     render([...finished(), thought("r4", now, null, "")], true);
+    press(head());
     const short = with_class("work-group-scroll")[0] as FakeElement;
     Object.assign(short, { scrollTop: 0, clientHeight: 200, scrollHeight: 200 });
     render(finished(), false);
-    press(head());
     grow(short, 900);
     assert.equal(Reflect.get(short, "scrollTop"), 0);
   } finally {

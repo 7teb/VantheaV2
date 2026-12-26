@@ -10,7 +10,7 @@ import { workflow_notes_of } from "./note-rows.ts";
 import { ScheduledRunNote } from "./RunDivider.tsx";
 import { WorkflowNoteRow } from "./WorkflowNoteRow.tsx";
 
-const notes: Record<Exclude<UserOrigin, "user" | "background" | "scheduled" | CommandOrigin>, { icon: IconComponent; label: MessageKey }> = {
+const notes: Record<Exclude<UserOrigin, "user" | "background" | "scheduled" | "auto_resume" | CommandOrigin>, { icon: IconComponent; label: MessageKey }> = {
   plan_accept: { icon: ClipboardListIcon, label: "chat.origin_plan_accept" },
   undo: { icon: UndoIcon, label: "chat.origin_undo" },
   continue: { icon: RetryIcon, label: "chat.origin_continue" },
@@ -32,7 +32,7 @@ const agent_notes_of = (message: UserMessage): AgentNote[] => {
 export const OriginNote = ({ message }: { message: UserMessage }) => {
   const t = use_t();
   const [open, set_open] = useState(false);
-  if (message.origin === "user" || message.origin === "background" || message.origin === "init" || message.origin === "git_init" || message.origin === "review") {
+  if (message.origin === "user" || message.origin === "auto_resume" || message.origin === "background" || message.origin === "init" || message.origin === "git_init" || message.origin === "review") {
     return null;
   }
   if (message.origin === "scheduled") {

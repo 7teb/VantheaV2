@@ -38,13 +38,17 @@ export type StreamMap = { feed: (message: SDKMessage) => MapAction; facts: () =>
 
 type TextKind = "text" | "thinking";
 
-type TextBlock = { kind: TextKind; delivered: string };
+type Shown = "text" | "reasoning";
 
-type Block = TextBlock | { kind: "tool"; position: number } | { kind: "other" };
+type TextBlock = { kind: TextKind; shown: Shown; delivered: string };
+
+type Block = TextBlock | { kind: "tool"; position: number } | { kind: "redacted" } | { kind: "other" };
 
 type Response = { round: Round; blocks: Map<number, Block>; streamed: Record<TextKind, TextBlock[]>; seen: Record<TextKind, number> };
 
 type StreamEvent = SDKPartialAssistantMessage["event"];
+
+type DeltaUsage = Extract<StreamEvent, { type: "message_delta" }>["usage"];
 
 type AssistantBlock = SDKAssistantMessage["message"]["content"][number];
 
@@ -57,6 +61,10 @@ const synthetic_model = "<synthetic>";
 const replaced_reason = "response replaced";
 
 const none: MapAction = { kind: "none" };
+
+const block_shown = (kind: TextKind, follows_block: boolean): Shown => (kind === "text" || follows_block ? "text" : "reasoning");
+
+const follows_block = (response: Response): boolean => [...response.blocks.values()].some((block) => block.kind !== "redacted");
 
 const block_text = (content: AssistantBlock[]): string => content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
 
@@ -98,7 +106,7 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
   const block_start = (response: Response, event: Extract<StreamEvent, { type: "content_block_start" }>) => {
     const block = event.content_block;
     if (block.type === "text" || block.type === "thinking") {
-      const entry: TextBlock = { kind: block.type, delivered: "" };
+      const entry: TextBlock = { kind: block.type, shown: block_shown(block.type, follows_block(response)), delivered: "" };
       response.blocks.set(event.index, entry);
       response.streamed[block.type].push(entry);
       return;
@@ -108,7 +116,15 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
       response.blocks.set(event.index, silent_tools.has(name) ? { kind: "other" } : { kind: "tool", position: start_tool(response.round, block.id, name) });
       return;
     }
-    response.blocks.set(event.index, { kind: "other" });
+    response.blocks.set(event.index, { kind: block.type === "redacted_thinking" ? "redacted" : "other" });
+  };
+
+  const show = (round: Round, shown: Shown, delta: string) => {
+    if (shown === "reasoning") {
+      round.callbacks.on_reasoning(delta);
+    } else if (delta) {
+      round.callbacks.on_text(delta);
+    }
   };
 
   const block_delta = (response: Response, event: Extract<StreamEvent, { type: "content_block_delta" }>) => {
@@ -118,13 +134,13 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     if (delta.type === "text_delta" && block?.kind === "text") {
       round.drafts.flush(true);
       block.delivered += delta.text;
-      round.callbacks.on_text(delta.text);
+      show(round, block.shown, delta.text);
       return;
     }
     if (delta.type === "thinking_delta" && block?.kind === "thinking") {
       round.drafts.flush(true);
       block.delivered += delta.thinking;
-      round.callbacks.on_reasoning(delta.thinking);
+      show(round, block.shown, delta.thinking);
       return;
     }
     if (delta.type === "input_json_delta" && block?.kind === "tool") {
@@ -135,6 +151,15 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
         round.drafts.note([block.position]);
       }
     }
+  };
+
+  const show_lone_note = (response: Response, usage: DeltaUsage) => {
+    const [block, ...others] = response.streamed.thinking;
+    if (usage.output_tokens_details?.thinking_tokens !== 0 || response.round.next_tool === 0 || block?.shown !== "reasoning" || others.length > 0 || !block.delivered.trim()) {
+      return;
+    }
+    block.shown = "text";
+    rounds.reasoning_to_text();
   };
 
   const on_stream = (message: SDKPartialAssistantMessage) => {
@@ -160,6 +185,7 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     } else if (event.type === "message_delta") {
       rounds.usage(event.usage);
       if (event.delta.stop_reason) {
+        show_lone_note(streaming, event.usage);
         rounds.complete(event.delta.stop_reason);
         calls.streaming(false);
       }
@@ -187,11 +213,7 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     if (streamed) {
       streamed.delivered = text;
     }
-    if (kind === "text") {
-      response.round.callbacks.on_text(rest);
-    } else {
-      response.round.callbacks.on_reasoning(rest);
-    }
+    show(response.round, streamed?.shown ?? block_shown(kind, order > 0), rest);
   };
 
   const announce_tool = (response: Response, block: ToolUseBlock) => {

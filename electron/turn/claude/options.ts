@@ -1,7 +1,7 @@
 import type { CanUseTool, EffortLevel, HookCallback, Options } from "@anthropic-ai/claude-agent-sdk";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { resolve_effort, type ModelEntry } from "../../../shared/models.ts";
-import type { ClaudeSessionRef } from "../../claude/runtime.ts";
+import type { ClaudeSessionSource } from "../../claude/runtime.ts";
 import { compact_threshold } from "../../context/compact.ts";
 import { ModelError } from "../../model/errors.ts";
 import type { TurnSession } from "../session.ts";
@@ -29,13 +29,21 @@ export type OptionsInput = {
   session: TurnSession;
   system: string;
   effort: EffortLevel;
-  resume: ClaudeSessionRef | null;
+  resume: ClaudeSessionSource | null;
+  fork: ClaudeSessionSource | null;
   session_id: string;
   title: string;
   server: McpServer;
   permit: CanUseTool;
   post_compact: HookCallback;
   managed_mcp: boolean;
+};
+
+const session_options = ({ resume, fork, session_id, title }: OptionsInput): Partial<Options> => {
+  if (resume) {
+    return { resume: resume.session_id };
+  }
+  return { ...(fork ? { resume: fork.session_id, forkSession: true } : {}), sessionId: session_id, title };
 };
 
 export const claude_options = (input: OptionsInput): Options => ({
@@ -61,7 +69,7 @@ export const claude_options = (input: OptionsInput): Options => ({
   canUseTool: input.permit,
   includePartialMessages: true,
   persistSession: true,
-  ...(input.resume ? { resume: input.resume.session_id } : { sessionId: input.session_id, title: input.title }),
+  ...session_options(input),
   hooks: { PostCompact: [{ hooks: [input.post_compact] }] },
   env: { ENABLE_TOOL_SEARCH: "false", MAX_MCP_OUTPUT_TOKENS: String(input.session.model.context_length) },
 });

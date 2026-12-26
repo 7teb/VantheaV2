@@ -1,6 +1,8 @@
-import type { AccountInfo, Options, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { AccountInfo, Options, SDKControlGetUsageResponse, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
-export type ClaudeSessionRef = { session_id: string; cwd: string; through_message_id: string };
+export type ClaudeSessionSource = { session_id: string; cwd: string };
+
+export type ClaudeSessionRef = ClaudeSessionSource & { through_message_id: string };
 
 export type ClaudeQueryInput = { prompt: string | AsyncIterable<SDKUserMessage>; options: Options };
 
@@ -8,6 +10,7 @@ export type ClaudeQuery = AsyncIterable<SDKMessage> & {
   interrupt: () => Promise<unknown>;
   close: () => void;
   account: () => Promise<AccountInfo>;
+  usage: () => Promise<SDKControlGetUsageResponse>;
   exited: Promise<void>;
   stderr_tail: () => string;
 };

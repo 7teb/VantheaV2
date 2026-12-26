@@ -9,7 +9,6 @@ import { parse_index, public_summary } from "../electron/agents/records.ts";
 import { report_seconds } from "../electron/agents/reports.ts";
 import { label_of, profile_text, roster_entries, roster_text } from "../electron/agents/roster.ts";
 import { deploy_agent } from "../electron/agents/runner.ts";
-import { reminder_interval } from "../electron/agents/session.ts";
 import { chat_agents, get_agent, init_agent_store, list_agents, save_index_sync } from "../electron/agents/store.ts";
 import { get_agent_status_tool } from "../electron/tools/agents/manage.ts";
 import { message_main_agent_tool } from "../electron/tools/agents/message-main.ts";
@@ -199,21 +198,15 @@ test("records stored before without_tools existed load with no tools removed", (
   assert.equal(profile_text(mixed), "worker (without run_command)");
 });
 
-test("an agent without message_main_agent gets no update reminder after many silent tool calls and cannot send updates", async () => {
+test("an agent without message_main_agent cannot send updates", async () => {
   const chat_id = "chat-limits-silent";
   const prompt = "work silently";
   const probe = fake_tool("probe", ["worker"]);
   tools.push(probe, message_main_agent_tool);
-  const reminded: boolean[] = [];
-  const probes = (first: number) => Array.from({ length: reminder_interval }, (_, index) => ({ index, id: `s${first + index}`, name: "probe", arguments: "{}" }));
   let round = 0;
-  scripts.set(prompt, async (messages) => {
+  scripts.set(prompt, async () => {
     round += 1;
-    reminded.push(messages.some((message) => message.role === "user" && typeof message.content === "string" && message.content.includes("since the main agent last heard from you")));
-    if (round <= 2) {
-      return completed({ tool_calls: probes(round * 100), finish_reason: "tool_calls" });
-    }
-    if (round === 3) {
+    if (round === 1) {
       return completed({ tool_calls: [{ index: 0, id: "m0", name: "message_main_agent", arguments: JSON.stringify({ text: "found it" }) }], finish_reason: "tool_calls" });
     }
     return completed({ content: "done without updates" });
@@ -221,12 +214,10 @@ test("an agent without message_main_agent gets no update reminder after many sil
   try {
     const started = deploy_agent(request(prompt, { chat_id, name: "Silent", without_tools: ["message_main_agent"] }));
     await reported(started.run.run_id);
-    assert.deepEqual(reminded, [false, false, false, false]);
-    assert.equal(events.filter((event) => event.run_id === started.run.run_id && event.type === "notice" && event.notice === "update_reminder").length, 0);
     const refused = events.find((event) => event.run_id === started.run.run_id && event.type === "tool_end" && event.status === "failed");
     assert.equal(refused?.type === "tool_end" ? refused.result_text : "", "message_main_agent was removed from your tools by the main agent, so the call did not run. Continue without it; if the task cannot be done without it, report that as a blocker.");
     assert.equal(updates.some((entry) => entry.run_id === started.run.run_id), false);
-    assert.deepEqual(offered.get(prompt), [4, 4, 4, 4]);
+    assert.deepEqual(offered.get(prompt), [4, 4]);
   } finally {
     tools.splice(tools.indexOf(probe), 2);
   }

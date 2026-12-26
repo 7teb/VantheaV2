@@ -39,6 +39,19 @@ test("text deltas in one round merge into one step and close reasoning", () => {
   assert.deepEqual(state.steps[1], { id: "text:2", round: 0, kind: "text", text: "Hello" });
 });
 
+test("reasoning_to_text turns the reasoning of its round into text in place", () => {
+  seq = 0;
+  const state = apply_events(message(), [
+    ev({ type: "reasoning", round: 0, delta: "earlier thought" }),
+    ev({ type: "tool_call", round: 0, index: 0, call_id: "c0_0", name: "read_file", args: {} }),
+    ev({ type: "reasoning", round: 1, delta: "Said to the user" }),
+    ev({ type: "tool_call", round: 1, index: 0, call_id: "c1_0", name: "read_file", args: {} }),
+    ev({ type: "reasoning_to_text", round: 1 }),
+  ]);
+  assert.deepEqual(state.steps.map((step) => step.kind), ["reasoning", "tool", "text", "tool"]);
+  assert.equal(state.steps[2]?.kind === "text" && state.steps[2].text, "Said to the user");
+});
+
 test("reasoning details are kept per round and a repeated round replaces its entry", () => {
   seq = 0;
   const first = [{ type: "reasoning.text", text: "a", index: 0 }];

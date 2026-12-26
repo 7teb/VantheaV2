@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 
+export type AgentTint = "amber" | "coral" | "pink" | "violet" | "teal" | "green" | "sand" | "stone";
+
+export const agent_tints: AgentTint[] = ["amber", "coral", "pink", "violet", "teal", "green", "sand", "stone"];
+
 export type AgentBloom = { key: string; body: ReactNode };
 
 const turns = (count: number, step: number, petal: (transform: string | undefined, index: number) => ReactNode) =>

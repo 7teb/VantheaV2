@@ -5,6 +5,7 @@ import type { PeerType } from "../../shared/peer-notes.ts";
 import type { ModelEntry, SideModelRole } from "../../shared/models.ts";
 import type { ReviewActor, ReviewRecord, ReviewStep, ReviewUsage } from "../../shared/review.ts";
 import type { Settings } from "../../shared/settings.ts";
+import type { ClaudeSessionSource } from "../claude/runtime.ts";
 import type { AudioFormat } from "../media/audio.ts";
 import type { ApiMessage } from "../model/types.ts";
 import type { ToolFailure } from "../../shared/tool-failure.ts";
@@ -50,7 +51,7 @@ export type PeerSend = (request: PeerRequest) => Promise<ToolResult>;
 
 export type ContextReading = { used: number; limit: number; compact_at: number | null };
 
-export type SentRequest = { messages: ApiMessage[]; tools: ToolSpec[] };
+export type SentRequest = { messages: ApiMessage[]; tools: ToolSpec[]; claude_session?: ClaudeSessionSource };
 
 export type ToolContext = {
   chat_id: string;

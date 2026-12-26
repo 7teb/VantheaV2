@@ -182,6 +182,7 @@ test("a blocked usage limit event ends the turn at once with claude_limit and th
   assert.equal(message.status, "failed");
   assert.equal(message.error?.kind, "claude_limit");
   assert.match(message.error?.message ?? "", /limit five_hour, resets at \d{4}-\d\d-\d\d \d\d:\d\d/);
+  assert.equal(message.error?.resets_at, new Date(1_900_000_000 * 1000).toISOString());
   assert.equal(query.closed, true);
 });
 

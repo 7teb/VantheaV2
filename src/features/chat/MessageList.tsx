@@ -10,6 +10,8 @@ import { AssistantMessage } from "./AssistantMessage.tsx";
 import { last_own_send, plan_state } from "./assistant-blocks.ts";
 import { stepless_summary_after, summary_line_step } from "./compaction-line.ts";
 import { turns_before_note } from "./note-rows.ts";
+import { model_changes } from "./model-change.ts";
+import { ModelChangeLine } from "./ModelChangeLine.tsx";
 import { chat_rows } from "./quiet-runs.ts";
 import { QuietRun } from "./QuietRun.tsx";
 import { CompactionRow } from "./StepRows.tsx";
@@ -25,6 +27,7 @@ export const MessageList = ({ chat_id, chat }: MessageListProps) => {
   const plans = useMemo(() => plan_state(messages), [messages]);
   const undoable_id = useMemo(() => undoable_turn(messages)?.id ?? null, [messages]);
   const segments = useMemo(() => turn_segments(messages), [messages]);
+  const changes = useMemo(() => model_changes(segments), [segments]);
   const regenerable = useMemo(() => regenerable_turn(segments), [segments]);
   const busy = last_assistant(chat)?.status === "streaming";
   const last_id = messages.at(-1)?.id ?? "";
@@ -43,8 +46,10 @@ export const MessageList = ({ chat_id, chat }: MessageListProps) => {
               return <QuietRun key={`quiet:${row.id}`} chat_id={chat_id} runs={row.runs} />;
             }
             const segment = row.segment;
+            const change = segment.kind === "user" ? changes.get(segment.message.id) : undefined;
             return segment.kind === "user" ? (
               <Fragment key={segment.message.id}>
+                {change && <ModelChangeLine change={change} />}
                 <UserMessage chat_id={chat_id} message={segment.message} busy={busy} />
                 {summary_after === segment.message.id && <CompactionRow step={summary_line_step} />}
               </Fragment>

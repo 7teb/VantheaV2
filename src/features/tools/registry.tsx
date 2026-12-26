@@ -51,6 +51,7 @@ import { use_t } from "../../i18n/index.ts";
 import { ComputerBody } from "./bodies-computer.tsx";
 import { AgentBody, BackgroundBody, CommandBody } from "./bodies-run.tsx";
 import { BrowserBody } from "./bodies-browser.tsx";
+import { ClaudeUsageBody } from "./bodies-claude-usage.tsx";
 import { EditBody, FilesBody, GrepBody, OutlineBody, ReadBody } from "./bodies-files.tsx";
 import { HooksBody } from "./bodies-hooks.tsx";
 import { ModelsBody } from "./bodies-models.tsx";
@@ -149,6 +150,7 @@ export const view_bodies: Bodies = {
   hooks: HooksBody,
   scheduled_tasks: ScheduledBody,
   models: ModelsBody,
+  claude_usage: ClaudeUsageBody,
   computer: ComputerBody,
   browser: BrowserBody,
   text: TextBody,

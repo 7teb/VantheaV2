@@ -91,6 +91,21 @@ const web_only = (steps: WorkStep[]) => {
   return tools.length > 0 && tools.every((step) => step.name === "web_search");
 };
 
+type GroupRowsProps = { chat_id: string; steps: WorkStep[]; streaming: boolean; main_chat: boolean };
+
+const GroupRows = ({ chat_id, steps, streaming, main_chat }: GroupRowsProps) => {
+  const { scroller, content } = use_pinned_bottom(streaming);
+  return (
+    <div ref={scroller} className="work-group-scroll">
+      <div ref={content} className="work-group-body">
+        {steps.filter(shown_step).map((step) => (
+          <GroupRow key={step.id} chat_id={chat_id} step={step} streaming={streaming} main_chat={main_chat} />
+        ))}
+      </div>
+    </div>
+  );
+};
+
 type StepGroupProps = { chat_id: string; steps: WorkStep[]; streaming: boolean; pending: boolean; run?: RunRef };
 
 const StepGroup = ({ chat_id, steps, streaming, pending, run }: StepGroupProps) => {
@@ -98,10 +113,13 @@ const StepGroup = ({ chat_id, steps, streaming, pending, run }: StepGroupProps) 
   const [chosen, set_chosen] = useState<boolean | null>(null);
   const web = web_only(steps);
   const open = chosen ?? web;
+  const [seen, set_seen] = useState(open);
+  if (open && !seen) {
+    set_seen(true);
+  }
   const live = use_live_workflow(steps);
   const latest = group_head(t, steps, streaming, pending, live);
   const head = use_held_label(latest.key, latest);
-  const { scroller, content } = use_pinned_bottom(streaming);
   const running = head.kind !== "done";
   const reviewing = head.kind === "review";
   const progress = open && running ? open_head(t, steps) : null;
@@ -126,13 +144,7 @@ const StepGroup = ({ chat_id, steps, streaming, pending, run }: StepGroupProps) 
         <ChevronRightIcon className="tool-row-chevron" />
       </button>
       <CollapsibleBody open={open}>
-        <div ref={scroller} className="work-group-scroll">
-          <div ref={content} className="work-group-body">
-            {steps.filter(shown_step).map((step) => (
-              <GroupRow key={step.id} chat_id={chat_id} step={step} streaming={streaming} main_chat={run === undefined} />
-            ))}
-          </div>
-        </div>
+        {seen && <GroupRows chat_id={chat_id} steps={steps} streaming={streaming} main_chat={run === undefined} />}
       </CollapsibleBody>
       <Approvals chat_id={chat_id} steps={work_tools(steps)} run={run} />
     </div>

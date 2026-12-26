@@ -26,7 +26,7 @@ export const end_status = (error: unknown): FinalStatus => {
 };
 
 export const end_error = (error: unknown): TurnError =>
-  error instanceof ModelError ? { kind: error.kind, message: error.message } : { kind: "internal", message: error_text(error) };
+  error instanceof ModelError ? { kind: error.kind, message: error.message, ...(error.resets_at ? { resets_at: error.resets_at } : {}) } : { kind: "internal", message: error_text(error) };
 
 const round_specs = (session: TurnSession): ToolSpec[] => session.resolve_tools(round_profile(session)).map((tool) => tool.spec);
 

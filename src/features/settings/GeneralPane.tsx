@@ -25,6 +25,7 @@ export const GeneralPane = () => {
   const language = use_store(settings_store, (view) => view?.language ?? null);
   const billing = use_store(settings_store, (view) => view?.billing ?? "api");
   const claude_billing = use_store(settings_store, (view) => view?.claude_billing ?? "api");
+  const auto_resume = use_store(settings_store, (view) => view?.auto_resume ?? true);
   const has_key = use_store(settings_store, (view) => view?.secrets.openrouter ?? false);
   const sound = use_store(settings_store, (view) => view?.notification_sound ?? true);
   const [revision, set_revision] = useState(0);
@@ -88,6 +89,11 @@ export const GeneralPane = () => {
           />
         </SettingsRow>
         <ClaudeRow />
+        {claude_billing === "claude" && (
+          <SettingsRow label={t("billing.auto_resume")} hint={t("billing.auto_resume_sub")}>
+            <Toggle checked={auto_resume} label={t("billing.auto_resume")} on_change={(enabled) => void update_settings({ auto_resume: enabled })} />
+          </SettingsRow>
+        )}
         <SecretRow
           name="openrouter"
           label={t("settings.api_key")}

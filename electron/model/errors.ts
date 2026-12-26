@@ -8,13 +8,15 @@ export class ModelError extends Error {
   readonly kind: ModelErrorKind;
   readonly status: number | null;
   readonly retry_after_ms: number;
+  readonly resets_at: string | null;
 
-  constructor(kind: ModelErrorKind, message: string, status: number | null = null, retry_after_ms = 0) {
+  constructor(kind: ModelErrorKind, message: string, status: number | null = null, retry_after_ms = 0, resets_at: string | null = null) {
     super(message);
     this.name = "ModelError";
     this.kind = kind;
     this.status = status;
     this.retry_after_ms = retry_after_ms;
+    this.resets_at = resets_at;
   }
 }
 

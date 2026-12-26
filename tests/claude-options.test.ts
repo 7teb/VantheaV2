@@ -16,6 +16,7 @@ const options_input = (over: Partial<OptionsInput> = {}): OptionsInput => {
     system: "the system prompt",
     effort: "high",
     resume: null,
+    fork: null,
     session_id: "11111111-1111-1111-1111-111111111111",
     title: "Chat title",
     server: new McpServer({ name: "vantheax", version: "1.0.0" }, { capabilities: { tools: {} } }),
@@ -92,7 +93,7 @@ test("options the design never sets stay absent", () => {
 });
 
 test("a resumed session passes resume and neither a new session id nor a title", () => {
-  const options = claude_options(options_input({ resume: { session_id: "old", cwd: "C:/project", through_message_id: "t" } }));
+  const options = claude_options(options_input({ resume: { session_id: "old", cwd: "C:/project" } }));
   assert.equal(options.resume, "old");
   assert.equal("sessionId" in options, false);
   assert.equal("title" in options, false);
