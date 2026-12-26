@@ -39,6 +39,7 @@ const event_types: readonly StreamEventBody["type"][] = [
   "reasoning_to_text",
   "reasoning_details",
   "retry",
+  "response_cut",
   "tool_draft",
   "tool_call",
   "tool_start",

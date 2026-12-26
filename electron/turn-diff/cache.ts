@@ -77,7 +77,7 @@ const pair_key = (pair: TreePair): string => `${pair.prefix}:${pair.base}:${pair
 const pair_trees = (key: string): string[] => key.split(":").slice(-2);
 
 const recorded_token = (record: TurnRecord): string | null =>
-  record.mode === "recorded" && record.end !== null && record.files.every((file) => file.after !== undefined) ? `${record.message_id}@${record.end.at}` : null;
+  record.mode === "recorded" && record.end !== null && record.files.every((file) => file.after !== undefined) ? `v2:${record.message_id}@${record.end.at}` : null;
 
 const recorded_key = (records: TurnRecord[]): string | null => {
   const tokens = records.map(recorded_token);

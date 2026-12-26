@@ -13,6 +13,7 @@ import type { CallRegistry } from "./calls.ts";
 import type { CompactionTracker } from "./compaction.ts";
 import type { TurnEnd } from "./end.ts";
 import { is_error_result, key_error, names_missing_session, process_error, provider_error, refusal_error, result_error, result_text } from "./errors.ts";
+import type { Cuts } from "./cut.ts";
 import { trim_refused_history } from "./handoff.ts";
 import type { Feeder, InputChannel } from "./input.ts";
 import type { ClaudeTurnInput } from "./drive.ts";
@@ -43,6 +44,7 @@ export type Attempt = {
   feeder: Feeder;
   compaction: CompactionTracker;
   map: StreamMap;
+  cuts: Cuts;
   saved: boolean;
   stale: boolean;
   announced_seen: number;
@@ -148,6 +150,9 @@ export const on_result = async (attempt: Attempt, result: SDKResultMessage): Pro
   }
   if (missing_session(attempt, result)) {
     return "missing";
+  }
+  if (attempt.cuts.ended_response(result)) {
+    return null;
   }
   if (is_error_result(result)) {
     const error = result_error(result, attempt.map.facts(), shared.runtime.usage_limit_prefixes);

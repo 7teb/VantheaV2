@@ -79,30 +79,19 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    padding: 14px var(--space-2) var(--space-2);
-    border-radius: var(--radius-composer);
-    background: var(--surface-composer);
-    box-shadow: var(--shadow-composer);
+    gap: 5px;
   }
 
   .composer-input {
     display: block;
     width: 100%;
-    min-height: 44px;
     max-height: 240px;
-    padding: 0 var(--space-1);
     border: 0;
     outline: 0;
     resize: none;
     background: transparent;
     font-size: var(--font-size-prose);
-    line-height: var(--leading-ui);
     color: var(--text-primary);
-  }
-
-  .composer[data-placement="hero"] .composer-input {
-    min-height: 52px;
   }
 
   .composer-input::placeholder {
@@ -133,15 +122,6 @@
     align-items: center;
     gap: 2px;
     min-width: 0;
-  }
-
-  .composer-spacer {
-    flex: 1;
-    min-width: var(--space-2);
-  }
-
-  .composer-bar .button-primary {
-    margin-left: var(--space-2);
   }
 
   .composer-bar .button-primary:not(:disabled) {
@@ -232,6 +212,10 @@
     color: var(--text-danger);
   }
 
+  .composer-chip > .composer-chip-mode-icon {
+    display: none;
+  }
+
   .composer-chip-label {
     width: calc-size(max-content, round(up, size, 1px));
     min-width: 0;
@@ -252,17 +236,6 @@
     color: var(--accent);
   }
 
-  .composer-chip .composer-chip-chevron {
-    margin-left: -4px;
-    transition:
-      color var(--duration-fast) var(--ease-out),
-      transform var(--duration-chevron) var(--ease-out);
-  }
-
-  .composer-chip[data-open="true"] .composer-chip-chevron {
-    transform: rotate(180deg);
-  }
-
   .composer-note {
     padding: 0 var(--space-2);
     font-size: var(--font-size-ui);
@@ -280,7 +253,7 @@
     z-index: 2;
     display: grid;
     place-items: center;
-    border-radius: inherit;
+    border-radius: 25px;
     background: var(--scrim);
     font-size: var(--font-size-ui);
     color: var(--text-primary);
@@ -288,39 +261,9 @@
     animation: fade-in var(--duration-fast) var(--ease-out) backwards;
   }
 
-  @media (max-width: 620px) {
-    .composer-chip-label,
-    .composer-chip-hint {
-      display: none;
-    }
-  }
-
   @media (max-width: 600px) {
-    .composer {
-      padding: 12px 6px 6px;
-    }
-
-    .composer-input,
-    .composer-feedback {
-      padding: 0 6px;
-    }
-
     .composer-input {
-      min-height: 40px;
       max-height: calc(var(--viewport-height, 100dvh) * 0.3);
-    }
-
-    .composer-bar .composer-chip {
-      flex-shrink: 0;
-    }
-
-    .composer-bar .composer-chip:has(> .composer-chip-model) {
-      flex-shrink: 1;
-    }
-
-    .composer-chip-label.composer-chip-model {
-      display: block;
-      max-width: 112px;
     }
 
     .composer-dock-card {
@@ -351,12 +294,6 @@
       max-height: min(420px, calc(var(--viewport-height, 100dvh) * 0.175), var(--composer-card-cap, 420px));
     }
 
-    .composer-bar {
-      container: composer-bar / inline-size;
-      margin-right: -2px;
-      padding-right: 2px;
-    }
-
     .composer-bar :is(.composer-plus, .composer-chip, .button-primary) {
       position: relative;
     }
@@ -373,26 +310,6 @@
 
     .composer-bar .composer-plus {
       margin-right: 2px;
-    }
-
-    @container composer-bar (max-width: 556px) {
-      .composer-chip-label,
-      .composer-chip-hint {
-        display: none;
-      }
-
-      .composer-bar .composer-chip {
-        flex-shrink: 0;
-      }
-
-      .composer-bar .composer-chip:has(> .composer-chip-model) {
-        flex-shrink: 1;
-      }
-
-      .composer-chip-label.composer-chip-model {
-        display: block;
-        max-width: 112px;
-      }
     }
   }
 }

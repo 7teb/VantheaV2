@@ -1,5 +1,5 @@
 import { IconButton } from "../../components/Button.tsx";
-import { CircleSpinnerIcon, MicIcon, StopIcon } from "../../components/icons.tsx";
+import { CircleSpinnerIcon, MicBoldIcon, StopIcon } from "../../components/icons.tsx";
 import { Tooltip } from "../../components/Tooltip.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { cancel_dictation, dictation_store, dictation_supported, start_dictation } from "../../state/dictation.ts";
@@ -48,7 +48,7 @@ export const DictationButton = ({ draft_key, on_stop }: DictationButtonProps) =>
   }
   return (
     <IconButton className="dictation-mic" label={t("dictation.dictate")} hint={hint} disabled={phase === "elsewhere"} onClick={() => void start_dictation(draft_key)}>
-      <MicIcon plain />
+      <MicBoldIcon plain size={20} />
     </IconButton>
   );
 };

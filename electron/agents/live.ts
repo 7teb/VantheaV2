@@ -1,12 +1,14 @@
 import { apply_event, apply_events } from "../../shared/apply-event.ts";
 import type { AgentEvent, TranscriptState } from "../../shared/events.ts";
 import type { AgentApproval, AgentRun } from "../../shared/ipc/work.ts";
+import type { ContextUsage } from "../../shared/chat.ts";
 import type { StoredContext } from "../context/calibration.ts";
 import { pending_approvals } from "../permissions/approvals.ts";
 import { error_text } from "../storage/coerce.ts";
+import { create_interrupts, type Interrupts } from "../turn/interrupt.ts";
 import type { Emitter } from "../turn/session.ts";
 import type { InboxEntry } from "./inbox.ts";
-import { append_journal, flush_journal, read_journal } from "./journal.ts";
+import { append_journal, flush_journal, read_journal, read_journal_tail } from "./journal.ts";
 import { current_run, parse_event, public_run, type AgentRecord, type RunRecord, type StoredEvent } from "./records.ts";
 import { get_agent, run_file } from "./store.ts";
 import { lead_of } from "./team.ts";
@@ -19,6 +21,7 @@ export type LiveRun = {
   chat_id: string;
   workflow_run_id: string | null;
   controller: AbortController;
+  interrupts: Interrupts;
   transcript: TranscriptState;
   inbox: InboxEntry[];
   roster_seen: Map<string, string>;
@@ -83,6 +86,7 @@ export const create_live = (agent_id: string, run_id: string, chat_id: string, w
     chat_id,
     workflow_run_id,
     controller: new AbortController(),
+    interrupts: create_interrupts(),
     transcript: fresh_transcript(),
     inbox: [],
     roster_seen: new Map(),
@@ -229,11 +233,25 @@ export const read_agent_run = async (agent: AgentRecord, run: RunRecord): Promis
   return run_view(agent, run, settled(apply_events(fresh_transcript(), events), run));
 };
 
+const run_context = async (agent: AgentRecord, run: RunRecord): Promise<ContextUsage | null> => {
+  const live = lives.get(run.run_id);
+  if (live) {
+    return live.transcript.context;
+  }
+  const file = run_file(agent.agent_id, run.run_id);
+  await flush_journal(file);
+  const [context, end] = (await read_journal_tail(file)).slice(-2).map((value) => parse_event(value, agent.chat_id));
+  if (context?.type === "context" && end?.type === "end" && end.seq === context.seq + 1) {
+    return context.usage;
+  }
+  return (await read_agent_run(agent, run)).context;
+};
+
 export const stored_agent_context = async (agent: AgentRecord): Promise<StoredContext> => {
   let floor: number | null = null;
   for (const run of agent.runs.toReversed()) {
     try {
-      const { context } = await read_agent_run(agent, run);
+      const context = await run_context(agent, run);
       if (!context) {
         continue;
       }

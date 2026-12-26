@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ApprovalRequest } from "../shared/approval.ts";
 import type { TurnEvent } from "../shared/events.ts";
-import { open_chat_window, resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
-import { close_full_window } from "../electron/permissions/full-window.ts";
+import { resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
 import type { Tool, ToolImage } from "../electron/tools/types.ts";
 import { run_turn_loop } from "../electron/turn/loop.ts";
 import { api_call_id } from "../electron/turn/round.ts";
@@ -211,23 +210,6 @@ test("an unknown tool and broken arguments inside a run of concurrent calls are 
   const assistant = next.find((message) => message.role === "assistant" && Boolean(message.tool_calls?.length));
   assert.equal(assistant?.role === "assistant" && assistant.tool_calls?.[2]?.function.arguments, "{}");
   assert.match(tool_contents(next)[1] ?? "", /Unknown tool: missing/);
-});
-
-test("a full-window grant also answers the covered approval of a sibling in the same batch", async () => {
-  const write: ApprovalRequest = { kind: "write", path: "a.ts", created: false, added: 1, removed: 0, diff: [] };
-  const { stream } = scripted(calls_of(["w1", "w2"]));
-  const h = harness(stream, [asking("w1", write), asking("w2", write)]);
-  real_approvals(h, "chat-window");
-  const until = watch(h);
-  void Promise.all([until(asked("c0_0")), until(asked("c0_1"))]).then(() => open_chat_window("chat-window"));
-  try {
-    await run_turn_loop(h.session, h.messages);
-  } finally {
-    close_full_window("chat-window");
-  }
-  const steps = tool_steps(h);
-  assert.deepEqual(steps.map((step) => step.status), ["done", "done"]);
-  assert.deepEqual(steps.map((step) => step.decisions?.map((decision) => decision.grant)), [["full_window"], ["full_window"]]);
 });
 
 test("an unexpected failure inside one call still lets its sibling finish and ends the turn once as failed", async () => {

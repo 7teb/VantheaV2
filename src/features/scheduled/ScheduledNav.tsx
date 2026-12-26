@@ -1,4 +1,4 @@
-import { CalendarClockIcon } from "../../components/icons.tsx";
+import { NavScheduledIcon } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { row_status } from "../../state/chat-marks-rules.ts";
 import { chat_marks_store } from "../../state/chat-marks.ts";
@@ -23,7 +23,7 @@ export const ScheduledNav = () => {
   const status = use_nav_status();
   return (
     <button type="button" className="sidebar-nav-button scheduled-nav" aria-current={current ? "page" : undefined} onClick={open_scheduled}>
-      <CalendarClockIcon />
+      <NavScheduledIcon />
       <span className="sidebar-nav-label">{t("sidebar.scheduled")}</span>
       {status && <StatusMark status={status} />}
     </button>

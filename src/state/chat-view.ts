@@ -7,6 +7,7 @@ import { start_stream } from "../api/stream.ts";
 import { taken_steer_id } from "./chat-drafts.ts";
 import { begin_load, empty_chat_view, fail_load, finish_load, open_entry, receive, set_context, set_questions, stale_chats, type ChatViewState } from "./chat-view-reduce.ts";
 import { create_store } from "./create-store.ts";
+import { without } from "./record.ts";
 import { refold_turns } from "./turn-folds.ts";
 import { turn_leader } from "./turn-groups.ts";
 
@@ -125,6 +126,9 @@ const deliver = (batch: Delivery[]) => {
 export const init_chat_view = (): (() => void) => {
   const stops = [
     start_stream(deliver),
+    api.on("chats:removed", ({ chat_id }) =>
+      chat_view_store.update((state) => ({ entries: without(state.entries, chat_id), recent: state.recent.filter((id) => id !== chat_id) })),
+    ),
     api.on("questions:changed", ({ chat_id, questions }) => chat_view_store.update((state) => set_questions(state, chat_id, questions))),
   ];
   return () => {

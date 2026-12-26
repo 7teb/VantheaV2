@@ -7,7 +7,7 @@ export const billing = {
   "billing.mode_claude_plan": "Claude plan",
   "billing.auto_resume": "Auto resume",
   "billing.auto_resume_sub": "Continues a chat by itself once the Claude limit that stopped it has reset",
-  "billing.review_title": "Auto mode review",
+  "billing.review_title": "Automatic review",
   "billing.review_model": "Review model",
   "billing.review_route": "Billing",
   "billing.claude_login": "Claude Code login",

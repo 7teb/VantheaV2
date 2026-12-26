@@ -5,7 +5,6 @@ import { known_project_dir } from "../project/follow.ts";
 import { require_record, require_string } from "../storage/coerce.ts";
 import { create_worktree_chat } from "../worktrees/create.ts";
 import { worktree_eligibility } from "../worktrees/eligibility.ts";
-import { chat_worktree_head } from "../worktrees/head.ts";
 import { restore_worktree } from "../worktrees/restore.ts";
 import { target_work } from "../worktrees/work.ts";
 import { handle } from "./handle.ts";
@@ -38,6 +37,5 @@ export const register_worktrees_ipc = () => {
     return meta;
   });
   handle("worktrees:work", (target) => target_work(parse_target(target)));
-  handle("worktrees:head", (id) => chat_worktree_head(chat_id(id)));
   handle("worktrees:restore", (id) => restore_worktree(chat_id(id)));
 };

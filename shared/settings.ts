@@ -63,6 +63,7 @@ export type Settings = {
   inactive_billing_model: string;
   claude_billing: ClaudeBillingMode;
   auto_resume: boolean;
+  suggest_next: boolean;
   review: ReviewSetting;
 };
 

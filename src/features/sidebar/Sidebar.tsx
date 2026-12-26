@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatMeta } from "../../../shared/chat.ts";
 import { remote_client } from "../../api/bridge.ts";
 import { Button, IconButton } from "../../components/Button.tsx";
-import { ArchiveIcon, ComposeIcon, FolderOpenIcon, FolderPlusIcon, PlusSmallIcon, SettingsIcon } from "../../components/icons.tsx";
+import { ArchiveIcon, NavComposeIcon, FolderOpenIcon, FolderPlusIcon, PlusSmallIcon, SettingsIcon } from "../../components/icons.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { Tooltip } from "../../components/Tooltip.tsx";
 import { use_minute_clock } from "../../components/use-clock.ts";
@@ -128,7 +128,7 @@ export const Sidebar = () => {
     <aside className="sidebar" data-state={collapsed ? "closed" : "open"} inert={collapsed} aria-label={t("sidebar.navigation")}>
       <div className="sidebar-inner">
         <nav className="sidebar-nav">
-          <NavButton icon={<ComposeIcon />} label={t("sidebar.new_chat")} hint={shortcut_hint("new_chat", t)} on_click={() => start_new_chat(project_path)} />
+          <NavButton icon={<NavComposeIcon />} label={t("sidebar.new_chat")} hint={shortcut_hint("new_chat", t)} on_click={() => start_new_chat(project_path)} />
           <ScheduledNav />
         </nav>
         <div className="sidebar-scroll">{body()}</div>

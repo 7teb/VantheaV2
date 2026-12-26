@@ -1,7 +1,8 @@
 import { agent_approval_key, on_agent_event, read_agent_run, waiting_approvals } from "../agents/live.ts";
 import type { AgentRecord } from "../agents/records.ts";
-import { cancel_agent } from "../agents/runner.ts";
+import { cancel_agent, message_agent_as_user } from "../agents/runner.ts";
 import { get_agent, list_agents, on_agents_changed } from "../agents/store.ts";
+import { message_limits } from "../../shared/ipc/chats.ts";
 import { hold_decision, on_approval_changed, resolve_decision } from "../permissions/approvals.ts";
 import { require_string } from "../storage/coerce.ts";
 import { emit, handle } from "./handle.ts";
@@ -43,6 +44,9 @@ export const register_agents_ipc = () => {
     const run = agent.runs.find((entry) => entry.run_id === wanted);
     return run ? read_agent_run(agent, run) : null;
   });
+  handle("agents:message", (agent_id, run_id, text, steer_id) =>
+    message_agent_as_user(agent_of(agent_id), id_of(run_id, "run id"), require_string(text, "message text", message_limits.text), id_of(steer_id, "steer id")),
+  );
   handle("agents:cancel", (agent_id) => {
     cancel_agent(agent_of(agent_id));
   });

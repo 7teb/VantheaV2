@@ -9,6 +9,7 @@ import { error_text } from "../../storage/coerce.ts";
 import type { Tool } from "../../tools/types.ts";
 import { run_call, type CallReadings, type CallResult } from "../call.ts";
 import type { CarrierItem } from "../carriers.ts";
+import { interruptible, with_signal } from "../interrupt.ts";
 import { round_profile } from "../round.ts";
 import type { TurnSession } from "../session.ts";
 import type { CallEntry, CallRegistry } from "./calls.ts";
@@ -31,13 +32,17 @@ type BridgeDeps = {
   gate: Gate;
   closing: () => boolean;
   readings: CallReadings;
+  stops: (round: number) => boolean;
+  delivered: () => Promise<void> | null;
   after_call: (entry: CallEntry, plan: boolean) => Promise<void>;
   fail: (error: unknown) => void;
 };
 
-export type Bridge = { server: McpServer; permit: CanUseTool; settled: () => Promise<void> };
+export type Bridge = { server: McpServer; permit: CanUseTool; settled: () => Promise<void>; executing: () => number; quiet: () => Promise<void> };
 
 type ResultContent = CallToolResult["content"];
+
+const cut_result = (text: string): CallToolResult => ({ content: [{ type: "text", text }], isError: true });
 
 const stopped = (): CallToolResult => ({ content: [{ type: "text", text: stopped_text }], isError: true });
 
@@ -72,24 +77,50 @@ const call_result = (outcome: Extract<CallResult, { aborted: false }>): CallTool
   isError: outcome.status === "failed" || outcome.status === "denied",
 });
 
+export const listing_server = (tools: Tool[], refusal: string): McpServer => {
+  const server = new McpServer({ name: server_name, version: package_json.version }, { capabilities: { tools: {} } });
+  server.server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: tools.map(listed) }));
+  server.server.setRequestHandler(CallToolRequestSchema, async () => cut_result(refusal));
+  return server;
+};
+
 export const create_bridge = (deps: BridgeDeps): Bridge => {
   const { session, calls, gate, closing } = deps;
-  const scoped: TurnSession = Object.create(session, { signal: { value: AbortSignal.any([session.signal, deps.ended]) } });
+  const active = new Set<Promise<CallResult>>();
   const running = new Set<Promise<CallToolResult>>();
   const server = new McpServer({ name: server_name, version: package_json.version }, { capabilities: { tools: {} } });
 
-  const gated_run = async (entry: CallEntry, name: string, args: Record<string, unknown>): Promise<CallResult> => {
+  const gated_run = async (work: TurnSession, entry: CallEntry, name: string, args: Record<string, unknown>): Promise<CallResult> => {
     const profile = round_profile(session);
     const tool = session.resolve_tools(profile).find((candidate) => candidate.spec.name === name) ?? null;
     const release = await gate.enter(tool?.concurrent === true);
     try {
-      if (closing()) {
-        return { aborted: true };
+      if (closing() || work.signal.aborted) {
+        return { aborted: true, started: false, tail: "" };
       }
       const call = { index: entry.index, id: entry.id, name, arguments: JSON.stringify(args), engine_id: entry.call_id, args, tool };
-      return await run_call(scoped, call, profile, image_count(session.model), deps.readings);
+      return await run_call(work, call, profile, image_count(session.model), deps.readings);
     } finally {
       release();
+    }
+  };
+
+  const settled_run = async (work: TurnSession, entry: CallEntry, name: string, args: Record<string, unknown>): Promise<CallResult> => {
+    const outcome = await gated_run(work, entry, name, args);
+    if (!outcome.aborted) {
+      calls.record(entry, { text: outcome.result_text, carried: outcome.carried });
+    } else if (!entry.result && !closing() && !session.signal.aborted) {
+      calls.cut(entry, outcome.started, outcome.tail);
+    }
+    return outcome;
+  };
+
+  const tracked = async (run: Promise<CallResult>): Promise<CallResult> => {
+    active.add(run);
+    try {
+      return await run;
+    } finally {
+      active.delete(run);
     }
   };
 
@@ -98,19 +129,29 @@ export const create_bridge = (deps: BridgeDeps): Bridge => {
     if (!entry || closing()) {
       return stopped();
     }
+    if (deps.stops(entry.round)) {
+      return cut_result(entry.result?.text ?? calls.cut(entry, false, ""));
+    }
+    const work = with_signal(interruptible(session), [deps.ended, signal]);
     try {
       await session.before_tools?.();
-      const outcome = await gated_run(entry, name, args);
+      const outcome = await tracked(settled_run(work, entry, name, args));
       if (outcome.aborted) {
-        return stopped();
+        if (!entry.result) {
+          return stopped();
+        }
+        await deps.delivered();
+        return cut_result(entry.result.text);
       }
-      calls.record(entry, { text: outcome.result_text, carried: outcome.carried });
-      if (!closing()) {
+      const delivery = deps.delivered();
+      if (delivery) {
+        await delivery;
+      } else if (!closing()) {
         await deps.after_call(entry, outcome.plan);
       }
       return call_result(outcome);
     } catch (error) {
-      if (scoped.signal.aborted) {
+      if (work.signal.aborted) {
         return stopped();
       }
       console.error(`[claude] call ${entry.call_id} of ${name} in chat ${session.chat_id} failed outside the tool run on args ${JSON.stringify(args).slice(0, 200)}:`, error);
@@ -146,5 +187,11 @@ export const create_bridge = (deps: BridgeDeps): Bridge => {
     return { behavior: "allow", updatedInput: input };
   };
 
-  return { server, permit, settled };
+  const quiet = async () => {
+    while (active.size) {
+      await Promise.allSettled([...active]);
+    }
+  };
+
+  return { server, permit, settled, executing: () => active.size, quiet };
 };

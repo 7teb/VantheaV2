@@ -128,3 +128,19 @@ test("a file the agent changes only by line endings reads as eol_only", async ()
   assert.deepEqual(ready(summary).entries.map((entry) => [entry.path, entry.added, entry.removed]), [["a.txt", 0, 0]]);
   assert.deepEqual(await turn_diffs.file("rec-eol", { kind: "turn", from_id: "t1", to_id: "t1" }, "a.txt"), { kind: "eol_only" });
 });
+
+test("opening one file of a turn without git reads only the saved copies of that file", async (t) => {
+  const folder = await scratch("tdrec-target");
+  await write(folder, { "a.txt": "1\n", "b.txt": "2\n" });
+  await open_turn("rec-target", "t1", folder);
+  await agent_write("rec-target", path.join(folder, "a.txt"), "3\n");
+  await agent_write("rec-target", path.join(folder, "b.txt"), "4\n");
+  close_turn("rec-target", "t1");
+  const scope = { kind: "turn" as const, from_id: "t1", to_id: "t1" };
+  await turn_diffs.summaries("rec-target", [scope]);
+  const reads = t.mock.method(fs, "readFile");
+  assert.equal((await turn_diffs.file("rec-target", scope, "b.txt")).kind, "text");
+  const copies = reads.mock.calls.map((call) => path.basename(String(call.arguments[0]))).filter((name) => /\.(before|after)$/.test(name));
+  assert.deepEqual(copies, ["1.before", "1.after"]);
+  await assert.rejects(turn_diffs.file("rec-target", scope, "c.txt"), /not a changed file/);
+});

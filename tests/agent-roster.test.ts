@@ -245,3 +245,21 @@ test("closing questions to an agent removes them from the asker's roster line", 
   assert.deepEqual(close_questions_to(docs.agent_id).map((entry) => entry.message_id), ["msg_q2"]);
   assert.deepEqual(close_questions_to(docs.agent_id), []);
 });
+
+test("overlaps are found across letter case and slashes, once each, and a new write is noticed", () => {
+  const live = create_live(tokenizer.agent_id, "run_paths", "chat-unit");
+  try {
+    const running = run_of("running", "2026-10-13T13:02:00");
+    const own = entry(tokenizer, running, { written: ["src/common.ts", "src/shared.ts"], read: ["lib/new.ts"] });
+    const peer = entry(docs, running, { written: ["SRC\\common.ts"], read: ["src/common.ts", "SRC//shared.ts"] });
+    const [note] = overlaps(live, [own, peer]);
+    assert.match(note, /both wrote src\/common.ts/);
+    assert.match(note, /you wrote src\/shared.ts/);
+    assert.equal(note.match(/common\.ts/g)?.length, 1);
+    assert.deepEqual(overlaps(live, [own, peer]), []);
+    peer.written.push("LIB/new.ts");
+    assert.match(overlaps(live, [own, peer])[0], /wrote LIB\/new.ts, which you read/);
+  } finally {
+    forget_live("run_paths");
+  }
+});

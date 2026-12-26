@@ -1,0 +1,177 @@
+@layer components {
+  .composer[data-placement="docked"] {
+    background: linear-gradient(transparent 25px, var(--surface-main) 25px);
+  }
+
+  .composer-surface {
+    padding: 9px;
+    border-radius: 25px;
+    background: var(--surface-composer);
+    box-shadow: var(--shadow-composer);
+  }
+
+  .composer-bar.composer-write {
+    --size-control: max(32px, var(--size-control-composer));
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .composer-write .icon-button {
+    border-radius: var(--radius-full);
+  }
+
+  .composer-write .composer-plus:not(:hover, .is-active) {
+    background: var(--surface-card);
+  }
+
+  .composer-write .composer-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .composer-write :is(.composer-input, .composer-suggestion) {
+    min-height: var(--size-control);
+    padding: calc((var(--size-control) - 20px) / 2) 3px;
+    line-height: 20px;
+  }
+
+  .composer-write .composer-input {
+    field-sizing: content;
+  }
+
+  .composer-write .steer-button {
+    margin-bottom: calc((var(--size-control) - 28px) / 2);
+    animation: fade-in var(--duration-fast) var(--ease-out);
+  }
+
+  .composer-write :is(.composer-plus, .button-primary) svg[fill="currentColor"] {
+    stroke: currentColor;
+    stroke-width: 0.3;
+  }
+
+  .composer-surface .composer-media {
+    margin: 0 0 4px;
+    padding: 4px 6px;
+  }
+
+  .composer-bar.composer-options {
+    container: composer-bar / inline-size;
+    justify-content: space-between;
+    gap: 6px;
+    padding-inline: 5px;
+  }
+
+  .composer-choices {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .composer-options .composer-chip {
+    max-width: 100%;
+    padding-inline: 8px;
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-caption);
+  }
+
+  .composer-strip {
+    display: flex;
+    flex: 0 100 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    color: var(--text-detail);
+    font-size: var(--font-size-caption);
+  }
+
+  .composer-strip-item,
+  .composer-strip-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    height: 26px;
+    padding: 0 7px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .composer-strip-button {
+    flex: none;
+    border-radius: var(--radius-full);
+    color: inherit;
+    transition:
+      background var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .composer-strip-button:is(:hover, [aria-expanded="true"]) {
+    background: var(--fill-hover);
+    color: var(--text-primary);
+  }
+
+  .composer-strip-queue {
+    color: var(--text-steer);
+  }
+
+  .composer-strip-queue[data-failed] {
+    color: var(--text-warning);
+  }
+
+  .composer-strip-context .progress-ring-track {
+    stroke: var(--ring-strong);
+  }
+
+  .composer-strip-context .progress-ring-value {
+    stroke: var(--accent);
+  }
+
+  .composer-strip-context[data-level="high"] .progress-ring-value {
+    stroke: var(--text-danger);
+  }
+
+  .composer-strip-context[data-level="high"] {
+    color: var(--text-danger);
+  }
+
+  .composer-strip-item > .icon {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: inherit;
+  }
+
+  .composer-strip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @container composer-bar (max-width: 560px) {
+    .composer-choices .composer-chip-label:not(.composer-chip-model),
+    .composer-choices .composer-chip-hint {
+      display: none;
+    }
+
+    .composer-choices .composer-chip > .composer-chip-mode-icon {
+      display: block;
+    }
+  }
+
+  @container composer-bar (max-width: 420px) {
+    .composer-choices .composer-chip-label.composer-chip-model {
+      max-width: 90px;
+    }
+
+    .composer-strip-item .composer-strip-name {
+      max-width: 70px;
+    }
+
+    .composer-strip:has(.composer-strip-queue) .composer-strip-item {
+      display: none;
+    }
+  }
+}

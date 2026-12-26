@@ -339,6 +339,23 @@ export const normalize_math = (text: string): string =>
     )
     .join("");
 
+const open_fence = /^(`{3,}|~{3,})[ \t]*([\w+#.-]*)[ \t]*\r?\n/;
+
+const live_code_chars = 2048;
+
+export type LiveCode = { language: string; code: string };
+
+export const live_code = (text: string): LiveCode | null => {
+  const start = text.length < live_code_chars ? null : open_fence.exec(text);
+  if (!start) {
+    return null;
+  }
+  const [head, fence, language] = start;
+  const code = text.slice(head.length);
+  const closed = [...code.matchAll(/^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/gm)].some((match) => match[1][0] === fence[0] && match[1].length >= fence.length);
+  return closed ? null : { language, code };
+};
+
 const math_pattern = /\$\$|\$[^$\n]+\$/;
 
 export const has_math = (text: string): boolean => split_code(text).some((part, index) => index % 2 === 0 && math_pattern.test(part));

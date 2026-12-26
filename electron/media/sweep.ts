@@ -33,14 +33,20 @@ const stored_references = async (): Promise<Set<string> | null> => {
 
 export const sweep_attachments = async (): Promise<number> => {
   const started = Date.now();
+  const unclaimed = async () => {
+    const session = session_upload_ids();
+    return (await list_media("attachment")).filter((file) => file.modified_ms < started && !session.has(file.id) && !is_referenced(file.id));
+  };
+  if (!(await unclaimed()).length) {
+    return 0;
+  }
   const referenced = await stored_references();
   if (!referenced) {
     return 0;
   }
-  const session = session_upload_ids();
   let removed = 0;
-  for (const file of await list_media("attachment")) {
-    if (file.modified_ms >= started || referenced.has(file.id) || session.has(file.id) || is_referenced(file.id)) {
+  for (const file of await unclaimed()) {
+    if (referenced.has(file.id)) {
       continue;
     }
     try {

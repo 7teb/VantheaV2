@@ -84,7 +84,7 @@ export const TeamPanel = ({ lead, members, now }: TeamPanelProps) => {
           </div>
         )}
         <TeamSection label={t("background.section_running")} members={running} now={now} open />
-        <TeamSection label={t("background.section_finished")} members={finished} now={now} open={finished.length <= 6} />
+        <TeamSection label={t("background.section_finished")} members={finished} now={now} open={false} />
       </div>
     </DockPanel>
   );

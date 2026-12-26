@@ -1,6 +1,6 @@
 import { remote_client } from "../../api/bridge.ts";
 import { IconButton } from "../../components/Button.tsx";
-import { PanelLeftIcon, SearchIcon } from "../../components/icons.tsx";
+import { NavSidebarIcon, NavSearchIcon } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { chats_store } from "../../state/chats.ts";
 import { open_search, toggle_dock, toggle_sidebar, ui_store } from "../../state/ui.ts";
@@ -33,7 +33,7 @@ export const Titlebar = () => {
         <span className="titlebar-actions">
           <ActivityBell />
           <IconButton label={t("sidebar.search")} hint={shortcut_hint("search", t)} className="titlebar-search" onClick={open_search}>
-            <SearchIcon />
+            <NavSearchIcon />
           </IconButton>
           <IconButton
             label={collapsed ? t("shell.sidebar_open") : t("shell.sidebar_close")}
@@ -42,7 +42,7 @@ export const Titlebar = () => {
             className="titlebar-sidebar-toggle"
             onClick={toggle_sidebar}
           >
-            <PanelLeftIcon />
+            <NavSidebarIcon />
           </IconButton>
         </span>
       </div>

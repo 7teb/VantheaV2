@@ -10,10 +10,12 @@ import { wake_idle } from "../agents/reports.ts";
 import { claude_plan_serves } from "../billing/claude.ts";
 import { claude_session_of } from "../chats/claude-session.ts";
 import { replace_tail } from "../chats/edit.ts";
+import { append_turn_pair } from "../chats/turn-pair.ts";
 import { append_message, flush_chat, get_chat, set_streaming, unarchive_chat, update_message, update_meta } from "../chats/store.ts";
 import { chat_root } from "../chats/workspace.ts";
 import { emit } from "../ipc/handle.ts";
 import { cancel_chat } from "../permissions/approvals.ts";
+import { cancel_suggestion } from "../suggest/index.ts";
 import { turn_diffs } from "../turn-diff/index.ts";
 import {
   abort_turn,
@@ -119,10 +121,11 @@ const launch = async (input: BeginInput, prepared?: PreparedTurn): Promise<Launc
   if (input.trigger.kind !== "edit" && input.origin !== "scheduled") {
     await unarchive_chat(input.chat_id);
   }
+  let new_user: UserMessage | null = null;
   let user_message_id: string;
   let user_request: string;
   if (input.trigger.kind === "new") {
-    const user: UserMessage = {
+    new_user = {
       id: randomUUID(),
       role: "user",
       text: input.trigger.text,
@@ -131,8 +134,7 @@ const launch = async (input: BeginInput, prepared?: PreparedTurn): Promise<Launc
       ...(input.command_arg === undefined ? {} : { command_arg: input.command_arg }),
       created_at: iso(),
     };
-    await append_message(input.chat_id, user, !input.keep_order);
-    user_message_id = user.id;
+    user_message_id = new_user.id;
     user_request = input.trigger.text;
   } else if (input.trigger.kind === "edit") {
     user_message_id = input.trigger.user.id;
@@ -166,10 +168,13 @@ const launch = async (input: BeginInput, prepared?: PreparedTurn): Promise<Launc
     if (input.trigger.user.id === input.trigger.message_id) {
       emit("chats:message_replaced", { chat_id: input.chat_id, message: input.trigger.user });
     }
+  } else if (new_user) {
+    await append_turn_pair(input.chat_id, new_user, placeholder, !input.keep_order);
   } else {
     await append_message(input.chat_id, placeholder, !input.keep_order);
   }
   set_streaming(input.chat_id, true);
+  cancel_suggestion(input.chat_id);
   const turn = register_active(input.chat_id, message_id, watched(create_emitter(input.chat_id, message_id, emit_deps, input.quiet_end), input.watch), model, effort);
   if (input.trigger.kind !== "compact") turn_diffs.begin(input.chat_id, message_id, project_root);
   const turn_plan: TurnPlan = {

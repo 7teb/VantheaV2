@@ -24,9 +24,9 @@ A headless data dir also has its own Claude switch (`claude_billing`, `api` by d
 
 ## Approvals and questions without a person
 
-A prompt chooses the permission mode (default Auto) and an approval policy:
+A prompt chooses the permission mode (default Choose for me) and an approval policy:
 
-- `reject` (default): nobody is asked. Every approval the main turn or a sub-agent would wait for is denied at once, and the model is told that the run has no one to approve actions and should continue without that action. In Auto everything the review allows still runs, so only steps the review wanted a human for are left out.
+- `reject` (default): nobody is asked. Every approval the main turn or a sub-agent would wait for is denied at once, and the model is told that the run has no one to approve actions and should continue without that action. In Choose for me everything the review allows still runs, so only steps the review wanted a human for are left out.
 - `client`: approvals wait for the calling program, which sees them as events and answers or holds them, as a person would in the app. An approval the review raised skips itself after 15 seconds without an answer or a hold, as in the app.
 
 To run without any approvals, a program uses mode Full. `ask_user` does not block: the model keeps working, the run can end done with the open questions in its result, and answering them after the turn starts a new run. The mode, model and policy of a prompt stay with the session for the turns that follow, question answers and plan accepts.

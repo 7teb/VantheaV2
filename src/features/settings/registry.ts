@@ -30,6 +30,8 @@ export const settings_sections: SettingsSection[] = [
     keywords: [
       "settings.language",
       "settings.language_sub",
+      "settings.suggest_next",
+      "settings.suggest_next_sub",
       "billing.title",
       "billing.mode",
       "billing.mode_api",

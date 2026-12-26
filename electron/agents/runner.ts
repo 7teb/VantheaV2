@@ -10,6 +10,7 @@ import { without_media } from "../turn/carriers.ts";
 import type { ClaudeTurnInput } from "../turn/claude/drive.ts";
 import type { ReasoningStatusCall, StreamFn, TurnSession } from "../turn/session.ts";
 import { flush_journals_sync } from "./journal.ts";
+import { add_direct_authorization } from "../permissions/context.ts";
 import { app_closed_end, create_live, final_report, last_text, live_run, live_runs, reachable_live, stored_agent_context, type LiveRun, type StopReason } from "./live.ts";
 import { deliver_to, forget_chat_peers, on_peer_ended, return_undelivered } from "./peers.ts";
 import type { Fork } from "./fork.ts";
@@ -296,12 +297,26 @@ export const cancel_agent = (agent: AgentRecord, origin: "parent" | "outside" = 
   return true;
 };
 
-export const message_agent = (agent: AgentRecord, text: string): boolean => {
+export const message_agent = (agent: AgentRecord, text: string, interrupt = false): boolean => {
   const live = reachable_live(agent);
   if (!live) {
     return false;
   }
   deliver_to(live, { from: "main", text });
+  if (interrupt) {
+    live.interrupts.request();
+  }
+  return true;
+};
+
+export const message_agent_as_user = (agent: AgentRecord, run_id: string, text: string, steer_id: string): boolean => {
+  const live = reachable_live(agent);
+  if (live?.run_id !== run_id) {
+    return false;
+  }
+  const at = Date.now();
+  add_direct_authorization(agent.chat_id, steer_id, `"${agent.name}" (${agent.agent_id})`, text, at);
+  deliver_to(live, { from: "user", steer_id, at, text });
   return true;
 };
 

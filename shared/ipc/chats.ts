@@ -22,8 +22,6 @@ export type TurnStarted = { user_message_id: string; message_id: string };
 
 export type CompactResult = { status: "done" | "nothing" | "busy" | "failed" };
 
-export type FullWindow = { chat_id: string; until: number | null };
-
 export const message_limits = { text: 200_000, feedback: 4000 } as const;
 
 export const chats_channels = {
@@ -53,11 +51,8 @@ export const chats_channels = {
   "turn:steer": invoke<[chat_id: string, text: string, attachment_ids: string[], steer_id: string], string | null>(),
   "turn:approve": invoke<[chat_id: string, request_id: string, decision: ApprovalDecision], boolean>(),
   "turn:hold_approval": invoke<[chat_id: string, request_id: string], boolean>(),
-  "turn:full_window": invoke<[chat_id: string], FullWindow>(),
-  "turn:open_full_window": invoke<[chat_id: string], void>(),
-  "turn:end_full_window": invoke<[chat_id: string], void>(),
-  "turn:full_window_changed": emit<FullWindow>(),
   "turn:context": invoke<[chat_id: string], ContextUsage>(),
   "turn:compact": invoke<[chat_id: string], CompactResult>(),
+  "chats:suggestion": emit<{ chat_id: string; message_id: string; text: string }>(),
   "turn:event": emit<TurnEvent>(),
 } as const;

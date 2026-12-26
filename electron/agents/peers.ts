@@ -226,7 +226,7 @@ export const return_undelivered = (live: LiveRun, closing = false): void => {
   }
   const name = label_of(agent);
   for (const entry of entries) {
-    if (entry.from === "app") {
+    if (entry.from === "app" || entry.from === "user") {
       continue;
     }
     if (entry.from === "main" && closing) {

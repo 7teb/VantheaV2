@@ -20,6 +20,5 @@ export const worktrees_channels = {
   "worktrees:eligibility": invoke<[project_path: string], WorktreeEligibility>(),
   "worktrees:create_chat": invoke<[project_path: string, seed_text: string], ChatMeta>(),
   "worktrees:work": invoke<[target: WorktreeTarget], WorktreeWork[]>(),
-  "worktrees:head": invoke<[chat_id: string], WorktreeHead>(),
   "worktrees:restore": invoke<[chat_id: string], ChatMeta>(),
 } as const;

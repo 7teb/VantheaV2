@@ -59,7 +59,7 @@ const BlockView = ({ block, quiet, chat_id, message_id, streaming, tail, pending
     case "reasoning":
       return <ReasoningRow step={block.step} live={streaming} />;
     case "text":
-      return quiet_text(block, quiet) ? <QuietAnswer /> : <Markdown text={block.step.text} className="assistant-text" />;
+      return quiet_text(block, quiet) ? <QuietAnswer /> : <Markdown text={block.step.text} className="assistant-text" streaming={streaming && tail} />;
     case "work":
       return <WorkGroup chat_id={chat_id} steps={block.steps} streaming={streaming} tail={tail} pending={pending} />;
     case "plan":

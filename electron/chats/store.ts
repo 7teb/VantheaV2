@@ -3,7 +3,7 @@ import type { Chat, ChatMeta, ChatSummary, ChatWorktree, Message } from "../../s
 import { delete_attachment } from "../media/files.ts";
 import { path_key } from "../storage/paths.ts";
 import { load_chat_index } from "./boot.ts";
-import { compose_chat, delete_chat_files, read_chat_file } from "./files.ts";
+import { compose_chat, delete_chat_files, open_chat_file } from "./files.ts";
 import { flush_chat, forget_saves, persist_index, reset_saves, save_now, save_pending, schedule_save } from "./persist.ts";
 import { stored_question_states } from "./question-coerce.ts";
 import { attachment_ids, change_refs, same_ids } from "./refs.ts";
@@ -77,9 +77,9 @@ const cache_body = (chat_id: string, body: ChatBody) => {
 };
 
 const load_body = async (chat_id: string): Promise<ChatBody | null> => {
-  let stored: Awaited<ReturnType<typeof read_chat_file>>;
+  let stored: Awaited<ReturnType<typeof open_chat_file>>;
   try {
-    stored = await read_chat_file(chat_id);
+    stored = await open_chat_file(chat_id);
   } catch (error) {
     console.error(`[chats] reading chat ${chat_id} failed:`, error);
     return null;

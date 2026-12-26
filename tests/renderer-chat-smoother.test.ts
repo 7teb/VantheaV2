@@ -203,3 +203,27 @@ test("dispose drops queued work and cancels the timer", () => {
   assert.equal(deliveries().length, 0);
   assert.equal(clock.pending(), 0);
 });
+
+test("a long answer that arrived with its end is shown within a quarter of a second, complete and in order", () => {
+  const { smoother, clock, deliveries } = setup();
+  const piece = "code \u{1f527} ".repeat(6);
+  for (let seq = 1; seq <= 1250; seq += 1) {
+    smoother.push(text(seq, piece));
+  }
+  smoother.push(item(1251, { type: "end", status: "done", error: null }));
+  clock.advance(250 + tick_ms);
+  const all = deliveries();
+  assert.equal(label(all.at(-1)!), "end:1251");
+  assert.equal(all.map((entry) => (entry.kind === "event" && entry.event.type === "text" ? entry.event.delta : "")).join(""), piece.repeat(1250));
+  assert.equal(clock.pending(), 0);
+});
+
+test("without an end the text keeps its steady pace", () => {
+  const { smoother, clock, deliveries } = setup();
+  for (let seq = 1; seq <= 1250; seq += 1) {
+    smoother.push(text(seq, "abcdefgh".repeat(6)));
+  }
+  clock.advance(250 + tick_ms);
+  const shown = deliveries().reduce((sum, entry) => sum + (entry.kind === "event" && entry.event.type === "text" ? entry.event.delta.length : 0), 0);
+  assert.ok(shown > 0 && shown < 60_000 / 4, `${shown} characters`);
+});

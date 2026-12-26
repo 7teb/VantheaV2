@@ -29,5 +29,9 @@ export const agent: Record<keyof typeof en, string> = {
   "agent.peer_type_question": "Frage",
   "agent.peer_type_answer": "Antwort",
   "agent.peer_about": "Zu {x}",
+  "agent.message_placeholder": "Hinweis an {name} …",
+  "agent.message_sent": "Gesendet",
+  "agent.message_seen": "Gesehen",
+  "agent.message_failed": "Nicht zugestellt",
   "agent.main_message": "Nachricht vom übergeordneten Agenten erhalten",
 };

@@ -1,7 +1,6 @@
 import type { PermissionMode } from "../../shared/chat.ts";
 import type { HookEvent } from "../../shared/hooks.ts";
 import type { AgentProfile } from "../../shared/ipc/work.ts";
-import { effective_mode } from "../permissions/full-window.ts";
 import { error_text } from "../storage/coerce.ts";
 import { tool_arguments } from "../tools/mcp/deferred.ts";
 import type { Emitter } from "../turn/session.ts";
@@ -33,7 +32,7 @@ export const common_input = (identity: HookIdentity, event: HookEvent): Record<s
   hook_event_name: event,
   cwd: identity.cwd,
   project_path: identity.project_path,
-  permission_mode: effective_mode(identity.chat_id, identity.mode),
+  permission_mode: identity.mode,
   plan_mode: identity.plan,
   agent_type: identity.agent?.profile ?? "main",
   ...(identity.agent ? { agent_id: identity.agent.id, agent_name: identity.agent.name } : {}),

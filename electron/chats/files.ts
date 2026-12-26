@@ -9,6 +9,7 @@ import type { ClaudeSessionRef } from "../claude/runtime.ts";
 import { coerce_context_usage } from "../context/calibration.ts";
 import { is_media_id } from "../media/files.ts";
 import { coerce_reviews } from "../permissions/review-coerce.ts";
+import { write_file_atomic } from "../storage/json-file.ts";
 import { as_array, as_boolean, as_iso, as_number, as_record, as_string, error_code, is_record } from "../storage/coerce.ts";
 import { parse_attachments } from "./attachment-coerce.ts";
 import { coerce_questions_view, parse_question_states, stored_question_states } from "./question-coerce.ts";
@@ -231,6 +232,24 @@ export const read_chat_file = async (chat_id: string): Promise<{ meta: ChatMeta;
   return { meta, body };
 };
 
+const has_user_steer = (message: Message): boolean => message.role === "assistant" && message.steps.some((step) => step.kind === "steer" && step.steer_id !== undefined);
+
+export const open_chat_file = async (chat_id: string): Promise<{ meta: ChatMeta; body: ChatBody } | null> => {
+  const stored = await read_chat_file(chat_id);
+  if (!stored?.body.messages.some(has_user_steer)) {
+    return stored;
+  }
+  try {
+    const text = search_text(stored.body.messages);
+    if (text !== (await read_search_text(chat_id))) {
+      await write_file_atomic(search_file(chat_id), text);
+    }
+  } catch (error) {
+    console.error(`[chats] refreshing the search text of chat ${chat_id} failed:`, error);
+  }
+  return stored;
+};
+
 export const compose_chat = (meta: ChatMeta, body: ChatBody): Chat => ({ ...meta, summary: body.summary, messages: body.messages, questions: body.questions });
 
 export const search_text = (messages: Message[]): string => {
@@ -241,7 +260,7 @@ export const search_text = (messages: Message[]): string => {
       continue;
     }
     for (const step of message.steps) {
-      if (step.kind === "text") {
+      if (step.kind === "text" || (step.kind === "steer" && step.steer_id)) {
         parts.push(step.text);
       }
     }

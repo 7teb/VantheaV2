@@ -63,6 +63,7 @@ export type CommandHandoff = { status: "moved"; task_id: string } | { status: "f
 export const work_channels = {
   "agents:list": invoke<[chat_id: string], AgentSummary[]>(),
   "agents:run": invoke<[agent_id: string, run_id: string], AgentRun | null>(),
+  "agents:message": invoke<[agent_id: string, run_id: string, text: string, steer_id: string], boolean>(),
   "agents:cancel": invoke<[agent_id: string], void>(),
   "agents:approve": invoke<[agent_id: string, run_id: string, request_id: string, decision: ApprovalDecision], boolean>(),
   "agents:hold_approval": invoke<[agent_id: string, run_id: string, request_id: string], boolean>(),

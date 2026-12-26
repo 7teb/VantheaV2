@@ -152,51 +152,16 @@ test("the Worktree chip shows only while the choice is on and a click switches i
   assert.equal(chip().length, 0);
 });
 
-const strip = (chat_id: string) => client.createElement(client.ComposerStrip, { chat_id, project_path: project, draft_key: chat_id });
-
-const strip_branch = () => by_class("composer-strip-item")[0];
-
-test("the composer strip shows the live branch of a worktree chat, the project branch otherwise, and turns red when the worktree folder is missing", async () => {
+test("the row under the composer names the project and never the branch", async () => {
   reset([meta("c1", tree), meta("c2")]);
-  answers.set("worktrees:head", () => ({ branch: "vx/renamed", detached_at: null, missing: false }));
-  answers.set("worktrees:eligibility", () => ({ kind: "ready", branch: "main", submodules: false }));
-  await show(strip("c1"));
-  assert.deepEqual(asked("worktrees:head"), [["c1"]]);
-  assert.equal(strip_branch().textContent, "vx/renamed");
-  assert.equal(strip_branch().getAttribute("data-missing"), null);
-  answers.set("worktrees:head", () => ({ branch: null, detached_at: null, missing: true }));
-  await show(strip("c2"));
-  assert.equal(strip_branch().textContent, "main");
-  assert.equal(strip_branch().getAttribute("data-missing"), null);
-  await show(strip("c1"));
-  assert.equal(strip_branch().textContent, "vx/fix-login");
-  assert.equal(strip_branch().getAttribute("data-missing"), "true");
-  assert.deepEqual(asked("worktrees:head"), [["c1"], ["c1"]]);
-  assert.deepEqual(asked("worktrees:eligibility"), [[project]]);
-});
-
-test("the composer strip shows the short commit instead of the creation branch when the worktree HEAD is detached", async () => {
-  reset([meta("c1", tree)]);
-  answers.set("worktrees:head", () => ({ branch: null, detached_at: "0123456789abcdef0123456789abcdef01234567", missing: false }));
-  await show(strip("c1"));
-  assert.equal(strip_branch().textContent, "0123456");
-  assert.equal(strip_branch().getAttribute("data-missing"), null);
-});
-
-test("the composer strip shows the project branch also when the project cannot get a worktree", async () => {
-  for (const eligibility of [
-    { kind: "programs", keys: ["filter.lfs"], branch: "main" },
-    { kind: "untracked_folder", branch: "dev" },
-    { kind: "no_commits", branch: "trunk" },
-  ]) {
-    reset([meta("c2")]);
-    answers.set("worktrees:eligibility", () => eligibility);
-    await show(strip("c2"));
-    assert.equal(strip_branch().textContent, eligibility.branch);
+  for (const chat_id of ["c1", "c2"]) {
+    await show(client.createElement(client.ComposerStrip, { chat_id, project_path: project, draft_key: chat_id, queue: { open: false, trigger: { current: null }, on_toggle: () => {} } }));
+    assert.deepEqual(by_class("composer-strip-item").map((item) => item.textContent), ["demo"]);
   }
+  assert.deepEqual(asked("worktrees:eligibility"), []);
 });
 
-test("Restore worktree shows the failure under the button and a success reloads the head and the files root", async (t: TestContext) => {
+test("Restore worktree shows the failure under the button and a success reloads the files root", async (t: TestContext) => {
   reset([meta("c1", tree)]);
   const previous = client.ui_store.get();
   t.after(() => client.ui_store.set(previous));
@@ -215,13 +180,11 @@ test("Restore worktree shows the failure under the button and a success reloads 
   assert.equal(by_class("worktree-missing-error")[0].textContent, "Restoring failed: The branch vx/fix-login of this worktree no longer exists, so the worktree cannot be restored");
   assert.equal(button().hasAttribute("disabled"), false);
   answers.set("worktrees:restore", () => meta("c1", tree));
-  answers.set("worktrees:head", () => ({ branch: "vx/fix-login", detached_at: null, missing: false }));
   press(button());
   assert.equal(button().textContent, "Restoring worktree");
   assert.equal(button().hasAttribute("disabled"), true);
   await show(client.createElement(client.WorktreeMissing, { chat_id: "c1", path: tree.path }));
   assert.deepEqual(asked("worktrees:restore"), [["c1"], ["c1"]]);
-  assert.deepEqual(asked("worktrees:head"), [["c1"]]);
   assert.equal(asked("files:root").length, 1);
   assert.equal(asked("files:watch").length, 1);
   assert.equal(by_class("worktree-missing-error").length, 0);

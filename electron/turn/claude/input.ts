@@ -8,9 +8,11 @@ import type { Rounds } from "./rounds.ts";
 
 type Sender = "opening" | "user" | "app";
 
+export type Priority = "now" | "next";
+
 export type InputChannel = {
   prompt: AsyncIterable<SDKUserMessage>;
-  send: (blocks: UserBlock[], sender: Sender) => void;
+  send: (blocks: UserBlock[], sender: Sender, priority?: Priority) => void;
   command: (text: string) => void;
   acknowledge: (uuids: readonly string[]) => void;
   pending: () => boolean;
@@ -18,7 +20,8 @@ export type InputChannel = {
 };
 
 export type Feeder = {
-  push: (messages: ApiMessage[]) => void;
+  push: (messages: ApiMessage[], priority?: Priority) => void;
+  deliver: (round: number, before: ApiMessage[], priority: Priority) => Promise<void>;
   poll: (round: number) => Promise<boolean>;
   steers: (round: number) => Promise<boolean>;
   serial: <T>(work: () => Promise<T>) => Promise<T>;
@@ -71,7 +74,7 @@ export const create_input_channel = (): InputChannel => {
 
   return {
     prompt: { [Symbol.asyncIterator]: () => iterator },
-    send: (blocks, sender) => {
+    send: (blocks, sender, priority = "next") => {
       const uuid = randomUUID();
       if (sender !== "opening") {
         pending.add(uuid);
@@ -82,7 +85,7 @@ export const create_input_channel = (): InputChannel => {
         parent_tool_use_id: null,
         uuid,
         client_composed: true,
-        ...(sender === "opening" ? {} : { priority: "next" as const }),
+        ...(sender === "opening" ? {} : { priority }),
         ...(sender === "app" ? { isSynthetic: true } : {}),
       });
     },
@@ -133,12 +136,12 @@ export const create_feeder = (session: TurnSession, channel: InputChannel, round
       }
     });
 
-  const push = (messages: ApiMessage[]) => {
+  const push = (messages: ApiMessage[], priority: Priority = "next") => {
     if (!messages.length) {
       return;
     }
     for (const { sender, blocks } of by_sender(messages)) {
-      channel.send(blocks, sender);
+      channel.send(blocks, sender, priority);
     }
     rounds.hold(messages);
   };
@@ -158,6 +161,11 @@ export const create_feeder = (session: TurnSession, channel: InputChannel, round
     push,
     poll: (round) => feed((scratch) => deliver_input(session, round, scratch)),
     steers: (round) => feed((scratch) => inject_steers(session, round, scratch)),
+    deliver: async (round, before, priority) => {
+      const scratch = [...before];
+      await deliver_input(session, round, scratch);
+      push(scratch, priority);
+    },
     serial,
   };
 };

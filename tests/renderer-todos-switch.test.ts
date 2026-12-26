@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { AssistantMessage, Chat, Todo, ToolStep } from "../shared/chat.ts";
-import { bundle, card_stub, install_dom, quiet_vx, stub_components, type FakeElement } from "./dom-kit.ts";
+import { bundle, install_dom, quiet_vx, stub_components, type FakeElement } from "./dom-kit.ts";
 
-const stubbed = ["AgentApprovals", "QuestionsPanel", "MemoriesPanel", "ComposerTab", "Composer"];
 let client: any;
 let container: FakeElement;
 let root: any;
@@ -63,9 +62,9 @@ const chat_with = (id: string, todos: Todo[]): Chat => {
   };
 };
 
-const todo_cards = () => container.matching((element) => element.className.split(" ").includes("todos-panel"));
+const todo_cards = () => container.matching((element) => element.className.split(" ").includes("task-card"));
 
-const show = (chat_id: string) => client.flushSync(() => root.render(client.createElement(client.ComposerSlot, { chat_id, project_path: "", placement: "docked" })));
+const show = (chat_id: string) => client.flushSync(() => root.render(client.createElement(client.TaskCard, { key: chat_id, chat_id })));
 
 before(async () => {
   const dom = install_dom(quiet_vx);
@@ -75,12 +74,11 @@ before(async () => {
       'export { createElement } from "react";',
       'export { flushSync } from "react-dom";',
       'export { createRoot } from "react-dom/client";',
-      'export { ComposerSlot } from "./src/features/composer/ComposerSlot.tsx";',
-      'export { ComposerTab } from "./src/features/composer/ComposerTab.tsx";',
+      'export { TaskCard } from "./src/features/chat/TaskCard.tsx";',
       'export { chat_view_store } from "./src/state/chat-view.ts";',
       'export { empty_chat_view, begin_load, finish_load } from "./src/state/chat-view-reduce.ts";',
     ],
-    [stub_components("ComposerSlot.tsx", Object.fromEntries(stubbed.map((name) => [name, card_stub(name)])))],
+    [stub_components("TaskCard.tsx", {})],
   );
   container = dom.document.createElement("div");
   dom.document.body.appendChild(container);
@@ -92,33 +90,30 @@ after(() => {
   restore();
 });
 
-test("switching away from a chat with open todos and back keeps exactly one todo card", () => {
+const rows = () => container.matching((element) => element.tagName === "LI").map((row) => [row.textContent, row.getAttribute("data-status")]);
+
+test("the chat shows one task card with the open list of its own chat, also after switching back and forth", () => {
   let state = client.empty_chat_view;
   for (const [id, todos] of [
     ["a", [todo("1", "done"), todo("2", "in_progress"), todo("3", "pending")]],
-    ["b", [todo("1", "pending"), todo("2", "pending"), todo("3", "pending")]],
+    ["b", [todo("4", "pending")]],
+    ["finished", [todo("5", "done")]],
   ] as const) {
     state = client.finish_load(client.begin_load(state, id), id, chat_with(id, [...todos]));
   }
   client.chat_view_store.set(state);
-  for (const chat_id of ["a", "b", "a", "b", "a", "c", "a", "b", "a"]) {
+  for (const chat_id of ["a", "b", "a", "finished", "b", "c", "a"]) {
     show(chat_id);
-    const cards = todo_cards();
-    const expected = chat_id === "c" ? 0 : 1;
-    assert.equal(cards.length, expected, `todo cards after switching to ${chat_id}`);
-    if (expected === 1) {
-      assert.match(cards[0].textContent, chat_id === "a" ? /1\/3/ : /0\/3/);
-    }
-    const tabs = container.matching((element) => element.getAttribute("data-stub") === "ComposerTab");
-    assert.equal(tabs.length, 1, `composer tabs after switching to ${chat_id}`);
-    assert.equal(tabs[0].getAttribute("data-chat"), chat_id);
+    assert.equal(todo_cards().length, chat_id === "a" || chat_id === "b" ? 1 : 0, chat_id);
   }
+  assert.deepEqual(rows(), [["task 1", "done"], ["task 2", "in_progress"], ["task 3", "pending"]]);
 });
 
-test("the dock stack gives every keyed sibling its own key, the queued list in the tab is keyed per chat", () => {
-  const keyed = (element: { props: { children: ({ key: string | null } | false)[] } }) =>
-    element.props.children.filter((child): child is { key: string } => Boolean(child) && (child as { key: string | null }).key !== null).map((child) => child.key);
-  const keys = [...keyed(client.ComposerSlot({ chat_id: "a", project_path: "", placement: "docked" })), ...keyed(client.ComposerTab({ chat_id: "a", project_path: "", draft_key: "a" }))];
-  assert.deepEqual(keys, ["todos:a", "queued:a"]);
-  assert.equal(new Set(keys).size, keys.length, keys.join(", "));
+test("the running mark turns only while the turn runs", () => {
+  const spinning = () => container.matching((element) => element.className.split(" ").includes("spin")).length;
+  show("a");
+  assert.equal(spinning(), 0);
+  const chat = chat_with("a", [todo("2", "in_progress")]);
+  client.flushSync(() => client.chat_view_store.set(client.finish_load(client.begin_load(client.empty_chat_view, "a"), "a", { ...chat, messages: [{ ...chat.messages[0], status: "streaming" }] })));
+  assert.equal(spinning(), 1);
 });

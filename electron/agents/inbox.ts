@@ -7,7 +7,9 @@ export type PeerEntry = { from: "peer"; sent_at?: number } & PeerMessage;
 
 export type StatusEntry = { from: "app"; text: string };
 
-export type InboxEntry = MainEntry | PeerEntry | StatusEntry;
+export type UserEntry = { from: "user"; steer_id: string; at: number; text: string };
+
+export type InboxEntry = MainEntry | UserEntry | PeerEntry | StatusEntry;
 
 export type HeldEntry = MainEntry | PeerEntry;
 

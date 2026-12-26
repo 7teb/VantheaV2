@@ -12,6 +12,7 @@ import { is_record } from "../../storage/coerce.ts";
 import type { CompactionError } from "../../../shared/chat.ts";
 import type { TurnSession } from "../session.ts";
 import type { CallRegistry } from "./calls.ts";
+import { is_aborted_result } from "./cut.ts";
 import type { CompactionTracker } from "./compaction.ts";
 import { blocked_limit, extra_usage, type ClaudeFacts } from "./errors.ts";
 import type { InputChannel } from "./input.ts";
@@ -175,7 +176,7 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
       streaming = response;
       return;
     }
-    if (!streaming) {
+    if (!streaming || streaming.round.cut) {
       return;
     }
     if (event.type === "content_block_start") {
@@ -254,6 +255,9 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     if (!known) {
       responses.set(message.message.id, response);
     }
+    if (response.round.cut) {
+      return;
+    }
     uuid_rounds.set(message.uuid, response.round.number);
     for (const block of message.message.content) {
       if (block.type === "text") {
@@ -314,6 +318,9 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
         return on_limit(message.rate_limit_info);
       case "result":
         calls.streaming(false);
+        if (is_aborted_result(message)) {
+          rounds.cut();
+        }
         rounds.flush();
         input.acknowledge(uuids_of(message));
         return { kind: "result", result: message };

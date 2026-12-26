@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { ChevronDownIcon } from "../../components/icons.tsx";
 import { Skeleton } from "../../components/Skeleton.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { set_choice } from "../../state/model-choice.ts";
@@ -51,7 +50,6 @@ export const ModelPicker = ({ chat_id }: { chat_id: string | null }) => {
             {effort_label(t, effort)}
           </span>
         )}
-        <ChevronDownIcon className="composer-chip-chevron" />
       </button>
       <ModelMenu
         open={open}

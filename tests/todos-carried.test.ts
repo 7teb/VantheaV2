@@ -83,7 +83,7 @@ test("open todos of an earlier turn become one todos_carried note with the open 
   assert.equal(note.kind === "notice" && note.notice, "todos_carried");
   assert.equal(note.text, "Fix the tokenizer\nRun the tests");
   assert.equal(note.content, carried_todos_content(note.text));
-  assert.match(note.content, /^Your task list from an earlier turn still has open items, and the user still sees them above the input box:\n- Fix the tokenizer\n- Run the tests\n/);
+  assert.match(note.content, /^Your task list from an earlier turn still has open items, and the user still sees them at the end of the chat:\n- Fix the tokenizer\n- Run the tests\n/);
   assert.match(note.content, /call update_todos before your final answer/);
 });
 

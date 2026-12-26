@@ -112,3 +112,33 @@ export const read_journal = async (file: string): Promise<unknown[]> => {
   }
   return out;
 };
+
+const tail_bytes = 16 * 1024;
+
+export const read_journal_tail = async (file: string): Promise<unknown[]> => {
+  let handle: fsp.FileHandle;
+  try {
+    handle = await fsp.open(file, "r");
+  } catch (error) {
+    if (error_code(error) === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+  try {
+    const { size } = await handle.stat();
+    const start = Math.max(0, size - tail_bytes);
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(size - start), 0, size - start, start);
+    const text = buffer.toString("utf8", 0, bytesRead);
+    if (!text.endsWith("\n")) {
+      return [];
+    }
+    const lines = text.split("\n").slice(start > 0 ? 1 : 0, -1);
+    return lines.map((line): unknown => JSON.parse(line));
+  } catch (error) {
+    console.warn(`[agents] reading the end of ${file} failed, the whole file is read instead: ${error_text(error)}`);
+    return [];
+  } finally {
+    await handle.close();
+  }
+};

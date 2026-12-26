@@ -116,7 +116,7 @@ before(async () => {
       'export { createRoot } from "react-dom/client";',
       'export { init_files, sync_files } from "./src/state/files.ts";',
       'export { drop_git_session, git_store, git_ui_of, init_git } from "./src/state/git.ts";',
-      'export { git_history_store, history_of } from "./src/state/git-history.ts";',
+      'export { close_history, git_history_store, history_of, load_commit_diff, open_history } from "./src/state/git-history.ts";',
       'export { open_chat } from "./src/state/ui.ts";',
       'export { HistoryView } from "./src/features/docks/files/git/HistoryView.tsx";',
     ],
@@ -249,4 +249,17 @@ test("a commit without a readable date shows no time in its row and no date in i
   assert.equal(meta.matching((element) => element.className === "git-sep").length, 1);
   assert.equal(rows_with("commit-detail-author")[0]?.textContent, "VantheaX Test");
   unmount();
+});
+
+test("opened file diffs stay while History is open, are dropped when it closes, and a late one stays dropped", async () => {
+  client.open_history();
+  for (let index = 0; index < 40; index += 1) {
+    await client.load_commit_diff(project.path, hash_of("a", index), "src/example.ts");
+  }
+  assert.equal(Object.keys(client.git_history_store.get().diffs).length, 40);
+  const late = client.load_commit_diff(project.path, hash_of("b", 50), "src/late.ts");
+  client.close_history();
+  assert.deepEqual(client.git_history_store.get().diffs, {});
+  await late;
+  assert.deepEqual(client.git_history_store.get().diffs, {});
 });

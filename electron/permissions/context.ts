@@ -9,6 +9,8 @@ type HumanAnswer = { id: string; at: number };
 
 const requests = new Map<string, HumanRequest[]>();
 
+const direct = new Map<string, HumanRequest[]>();
+
 const answers = new Map<string, HumanAnswer[]>();
 
 const attachment_line = (file: Attachment): string => {
@@ -63,8 +65,14 @@ export const set_authorization = (chat_id: string, messages: Message[], pending:
   const queued = pending
     .filter((entry) => !ids.has(entry.id))
     .map((entry) => ({ id: entry.id, at: entry.at, text: request_text(entry.text, entry.attachments), ...(entry.assistant_reference ? { assistant_reference: entry.assistant_reference } : {}) }));
-  requests.set(chat_id, by_time([...collected, ...queued]));
+  requests.set(chat_id, by_time([...collected, ...queued, ...(direct.get(chat_id) ?? [])]));
   answers.set(chat_id, decisions_in(messages).map((decision) => ({ id: decision.id, at: decision.at })));
+};
+
+export const add_direct_authorization = (chat_id: string, id: string, recipient: string, text: string, at: number): void => {
+  const entry: HumanRequest = { id, at, text: `Sent by the human directly to sub-agent ${recipient} and meant for its actions only:\n${text}` };
+  direct.set(chat_id, [...(direct.get(chat_id) ?? []), entry]);
+  requests.set(chat_id, by_time([...(requests.get(chat_id) ?? []), entry]));
 };
 
 export const add_authorization = (chat_id: string, id: string, text: string, assistant_reference?: AssistantReference, attachments: Attachment[] = [], at = Date.now()): void => {
@@ -94,6 +102,7 @@ export const last_human_id = (chat_id: string): string | null => {
 };
 
 export const clear_authorization = (chat_id: string): void => {
+  direct.delete(chat_id);
   requests.delete(chat_id);
   answers.delete(chat_id);
 };

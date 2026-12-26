@@ -9,6 +9,7 @@ import { ModelError } from "../model/errors.ts";
 import type { ApiMessage } from "../model/types.ts";
 import type { ToolSpec } from "../tools/types.ts";
 import { compact_context, compaction_turn_error } from "./compaction.ts";
+import { cut_text } from "./interrupt.ts";
 import { round_profile, run_round } from "./round.ts";
 import type { TurnNote, TurnSession } from "./session.ts";
 import { continuation_text, steer_message } from "./user-input.ts";
@@ -73,8 +74,8 @@ export const inject_steers = async (session: TurnSession, round: number, api_mes
 
 export const push_notes = (emit: TurnSession["emit"], notes: TurnNote[], round: number, api_messages: ApiMessage[]): void => {
   for (const note of notes) {
-    emit(note.kind === "steer" ? { type: "steer", round, text: note.text } : { type: "notice", round, notice: note.notice, text: note.text });
-    api_messages.push({ role: "user", content: note.content, ...(note.kind === "steer" ? { instruction: true as const } : {}) });
+    emit(note.kind === "steer" ? { type: "steer", round, text: note.text, ...(note.user ? { steer_id: note.user.steer_id, pushed_at: note.user.at } : {}) } : { type: "notice", round, notice: note.notice, text: note.text });
+    api_messages.push({ role: "user", content: note.content, ...(note.kind === "steer" ? { instruction: true as const, ...(note.user ? { steer: true as const } : {}) } : {}) });
   }
 };
 
@@ -150,6 +151,11 @@ export const run_turn_loop = async (session: TurnSession, api_messages: ApiMessa
       }
       if (outcome.tool_calls > 0) {
         stop_state.active = false;
+      }
+      if (outcome.cut) {
+        stop_state.active = false;
+        api_messages.push({ role: "user", content: cut_text(outcome.cut, session.profile === "lead") });
+        continue;
       }
       if (outcome.plan_presented) {
         if (await inject_steers(session, round + 1, api_messages)) {

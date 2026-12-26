@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { IconButton } from "../../components/Button.tsx";
 import { CollapsibleBody } from "../../components/Collapsible.tsx";
 import { ConfirmDialog } from "../../components/Dialog.tsx";
-import { ChevronRightIcon, FolderIcon, FolderOpenIcon, MoreHorizontalIcon, PencilLineIcon, PinIcon, PinOffIcon, TrashIcon } from "../../components/icons.tsx";
+import { ChevronRightIcon, NavFolderIcon, NavFolderOpenIcon, MoreHorizontalIcon, PencilLineIcon, PinIcon, PinOffIcon, TrashIcon } from "../../components/icons.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { chat_marks_store } from "../../state/chat-marks.ts";
@@ -40,7 +40,7 @@ export const ProjectGroup = ({ group, chat_total, collapsed, selected, children 
           aria-label={collapsed ? t("sidebar.show_chats") : t("sidebar.hide_chats")}
           onClick={() => toggle_project_collapsed(project.path)}
         >
-          {collapsed ? <FolderIcon className="project-folder" /> : <FolderOpenIcon className="project-folder" />}
+          {collapsed ? <NavFolderIcon className="project-folder" /> : <NavFolderOpenIcon className="project-folder" />}
           <ChevronRightIcon className="project-chevron" />
         </button>
         {renaming ? (

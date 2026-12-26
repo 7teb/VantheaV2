@@ -42,7 +42,7 @@
 .brand-blob {
   position: absolute;
   border-radius: var(--radius-full);
-  animation: brand-drift var(--ease-in-out) infinite alternate;
+  animation: brand-drift steps(var(--drift-steps)) infinite alternate;
 }
 
 .brand-blob.is-accent {
@@ -51,6 +51,7 @@
   width: 200px;
   height: 96px;
   background: radial-gradient(closest-side, var(--brand-accent), transparent);
+  --drift-steps: 54;
   animation-duration: 18s;
 }
 
@@ -60,6 +61,7 @@
   width: 210px;
   height: 84px;
   background: radial-gradient(closest-side, var(--brand-deep), transparent);
+  --drift-steps: 69;
   animation-duration: 23s;
   animation-delay: -8s;
 }
@@ -70,12 +72,38 @@
   width: 120px;
   height: 64px;
   background: radial-gradient(closest-side, var(--brand-light), transparent);
+  --drift-steps: 42;
   animation-duration: 14s;
   animation-delay: -5s;
 }
 
 @keyframes brand-drift {
-  to {
+  0% {
+    opacity: 1;
+    transform: translate(0px, 0px);
+  }
+
+  20% {
+    opacity: 0.926;
+    transform: translate(2.41px, 1.34px);
+  }
+
+  40% {
+    opacity: 0.662;
+    transform: translate(11.05px, 6.14px);
+  }
+
+  60% {
+    opacity: 0.518;
+    transform: translate(15.77px, 8.76px);
+  }
+
+  80% {
+    opacity: 0.464;
+    transform: translate(17.55px, 9.75px);
+  }
+
+  100% {
     opacity: 0.45;
     transform: translate(18px, 10px);
   }

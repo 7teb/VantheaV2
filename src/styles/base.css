@@ -85,6 +85,14 @@
     color: var(--icon-ink);
   }
 
+  .icon-bright {
+    color: var(--text-primary);
+  }
+
+  :is(:disabled, [data-git="ignored"]) .icon-bright {
+    color: var(--icon-ink);
+  }
+
   .claude-logo {
     color: var(--claude-logo);
   }

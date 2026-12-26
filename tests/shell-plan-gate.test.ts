@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { full_mode_covers, type ApprovalDecision, type ApprovalRequest, type HumanDecision } from "../shared/approval.ts";
+import type { ApprovalDecision, ApprovalRequest, HumanDecision } from "../shared/approval.ts";
 import type { PermissionMode } from "../shared/chat.ts";
 import { human_decision, prefix_grants } from "../electron/permissions/decisions.ts";
 import { gate_command } from "../electron/tools/shell/gate.ts";
@@ -85,7 +85,6 @@ test("plan in full mode asks for a command outside the read-only list and offers
   assert.equal(request.plan, true);
   assert.equal(request.plan_rule, true);
   assert.equal(request.review, null);
-  assert.equal(full_mode_covers(request), false);
   const recorded = human_decision(request, { approved: true, grant: "prefix", feedback: "" }, main_review_actor, null);
   assert.deepEqual(prefix_grants([recorded], "powershell"), []);
 });

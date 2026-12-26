@@ -1,0 +1,54 @@
+@layer components {
+  .composer-field {
+    display: grid;
+  }
+
+  .composer-field > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .composer-suggestion {
+    position: relative;
+    z-index: 1;
+    max-height: 240px;
+    padding: 0 var(--space-1);
+    overflow: hidden;
+    font-size: var(--font-size-prose);
+    line-height: var(--leading-ui);
+    color: var(--text-suggestion);
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    animation: fade-in var(--duration-slow) var(--ease-out) backwards;
+  }
+
+  .composer-suggestion-text {
+    white-space: pre-wrap;
+  }
+
+  .composer-suggestion-key {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 7px;
+    border-radius: 7px;
+    background: var(--fill-suggestion-key);
+    color: var(--text-suggestion);
+    font-size: var(--font-size-ui);
+    line-height: 16px;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 600px) {
+    .composer-suggestion {
+      max-height: calc(var(--viewport-height, 100dvh) * 0.3);
+      padding: 0 6px;
+    }
+  }
+
+  @media (max-height: 500px) {
+    .composer-suggestion {
+      max-height: 96px;
+    }
+  }
+}

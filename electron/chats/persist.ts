@@ -85,6 +85,7 @@ export const save_edit = (meta: ChatMeta, body: ChatBody, publish: () => void): 
       if (closed || !metas.has(meta.id)) throw new Error(`chat ${meta.id} closed while preparing the edit`);
       await write_file_atomic(chat_file(meta.id), packed);
       if (closed || !metas.has(meta.id)) throw new Error(`chat ${meta.id} closed before publishing the edit`);
+      state.last_write = Date.now();
       publish();
     } finally {
       state.writing = false;

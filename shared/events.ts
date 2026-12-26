@@ -30,6 +30,7 @@ export type StreamEventBody =
   | { type: "reasoning_to_text"; round: number }
   | { type: "reasoning_details"; round: number; details: unknown[] }
   | { type: "retry"; round: number; attempt: number; max: number; reason: string; wait_ms: number }
+  | { type: "response_cut"; round: number }
   | { type: "tool_draft"; round: number; index: number; name: string; lines: number | null; delta?: string; path?: string; old_text?: string }
   | { type: "tool_call"; round: number; index: number; call_id: string; name: string; args: Record<string, unknown>; arguments?: string }
   | { type: "tool_start"; call_id: string }

@@ -50,6 +50,7 @@ const view = (billing: BillingMode, claude_billing: ClaudeBillingMode): Settings
   custom_instructions: "",
   notification_sound: true,
   auto_resume: true,
+  suggest_next: true,
   accent_color: "",
   memory: { enabled: true },
   web_search: { enabled: false, max_results: 5, topic: "general" },

@@ -33,6 +33,11 @@
     animation: fade-in var(--duration-base) var(--ease-out) backwards;
   }
 
+  .assistant-actions svg[fill="currentColor"] {
+    stroke: currentColor;
+    stroke-width: 0.3;
+  }
+
   .assistant-message[data-streaming="true"] .assistant-text > * {
     animation: fade-up var(--duration-enter) var(--ease-out) backwards;
   }

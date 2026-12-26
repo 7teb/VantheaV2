@@ -63,7 +63,7 @@ export const human_decision = (request: ApprovalRequest, decision: ApprovalDecis
     ...(review_id ? { review_id } : {}),
     ...(decision.expired ? { expired: true } : {}),
     ...(prefix ? { grant_prefix: prefix } : {}),
-    ...(request.kind === "command" && request.source_hash && decision.grant !== "full_window" ? { source_hash: request.source_hash } : {}),
+    ...(request.kind === "command" && request.source_hash ? { source_hash: request.source_hash } : {}),
     ...(request.kind === "command" ? { shell: request.shell ?? "powershell" } : {}),
   };
 };

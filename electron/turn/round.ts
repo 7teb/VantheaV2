@@ -12,6 +12,7 @@ import type { ToolProfile } from "../tools/types.ts";
 import { tool_batches } from "./batches.ts";
 import { api_call_id, details_with_api_ids, engine_call_id, parse_args, run_call, type CallReadings, type EngineCall } from "./call.ts";
 import { carrier, type CarrierItem } from "./carriers.ts";
+import { interrupted_text, interruptible, not_started_text, type Cut, type CutCall } from "./interrupt.ts";
 import { create_status_driver } from "./reasoning-status.ts";
 import type { TurnSession } from "./session.ts";
 
@@ -25,6 +26,7 @@ export type RoundOutcome = {
   estimate: number;
   plan_presented: boolean;
   text: string;
+  cut?: Cut;
 };
 
 const assistant_api_message = (result: RoundResult, details: unknown[]): ApiAssistantMessage => {
@@ -101,7 +103,15 @@ export const run_round = async (session: TurnSession, round: number, api_message
   await fit_request(request);
   const estimate = sent_estimate(request.messages, request.tools, session.model);
   request.max_tokens = budget_for_estimate(estimate, session.model, calibration);
-  const result = await stream_with_status(session, round, request);
+  const work = interruptible(session);
+  const result = await stream_with_status(work, round, request);
+  if (result.status === "cancelled" && !session.signal.aborted) {
+    if (result.content.trim()) {
+      api_messages.push({ role: "assistant", content: result.content });
+    }
+    session.emit({ type: "response_cut", round });
+    return { ...aborted_outcome(result, estimate), aborted: false, cut: { response: true, calls: [] } };
+  }
   const scope = session.call_scope ?? session.message_id;
   const details = details_with_api_ids(result.reasoning_details, result.tool_calls, scope, round);
   const assistant = assistant_api_message(result, details);
@@ -151,14 +161,25 @@ export const run_round = async (session: TurnSession, round: number, api_message
     request: () => ({ messages: api_messages, tools: request.tools }),
   };
   let plan_presented = false;
+  const cut_calls: CutCall[] = [];
+  const close_cut = (call: EngineCall, started: boolean, tail: string) => {
+    const text = started ? interrupted_text(tail) : not_started_text;
+    session.emit({ type: "tool_end", call_id: call.engine_id, status: "cancelled", view: null, error: null, result_text: text });
+    api_messages.push({ role: "tool", tool_call_id: api_call_id(scope, call.engine_id), content: text });
+    cut_calls.push({ name: call.name, args: call.args, state: started ? "interrupted" : "not_started" });
+  };
   const sent_images = image_slots(api_messages).length;
   const carried: CarrierItem[] = [];
   for (const batch of tool_batches(calls)) {
     if (session.signal.aborted) {
       return aborted_outcome(result, estimate);
     }
+    if (work.signal.aborted) {
+      batch.forEach((call) => close_cut(call, false, ""));
+      continue;
+    }
     const image_count = sent_images + carried.length + batch.length;
-    const settled = await Promise.allSettled(batch.map((call) => run_call(session, call, profile, image_count, readings)));
+    const settled = await Promise.allSettled(batch.map((call) => run_call(work, call, profile, image_count, readings)));
     let aborted = false;
     let rejected: PromiseRejectedResult | null = null;
     for (const [at, entry] of settled.entries()) {
@@ -167,10 +188,15 @@ export const run_round = async (session: TurnSession, round: number, api_message
         continue;
       }
       if (entry.value.aborted) {
-        aborted = true;
+        if (session.signal.aborted) {
+          aborted = true;
+        } else {
+          close_cut(batch[at], entry.value.started, entry.value.tail);
+        }
         continue;
       }
       api_messages.push({ role: "tool", tool_call_id: api_call_id(scope, batch[at].engine_id), content: entry.value.result_text });
+      cut_calls.push({ name: batch[at].name, args: batch[at].args, state: "completed" });
       carried.push(...entry.value.carried);
       plan_presented ||= entry.value.plan;
     }
@@ -184,5 +210,6 @@ export const run_round = async (session: TurnSession, round: number, api_message
   if (carried.length) {
     api_messages.push(carrier(carried));
   }
-  return { aborted: false, tool_calls: calls.length, finish_reason: result.finish_reason, usage: result.usage, estimate, plan_presented, text: result.content };
+  const cut = work.signal.aborted && !session.signal.aborted ? { cut: { response: false, calls: cut_calls } } : {};
+  return { ...cut, aborted: false, tool_calls: calls.length, finish_reason: result.finish_reason, usage: result.usage, estimate, plan_presented, text: result.content };
 };

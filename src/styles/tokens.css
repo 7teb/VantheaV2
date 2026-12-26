@@ -71,6 +71,9 @@
     --text-on-surface-accent: oklch(from var(--surface-accent) clamp(0, calc((0.72 - l) * 1000), 1) 0 0);
     --text-on-accent-disabled: rgba(255, 255, 255, 0.45);
     --text-placeholder: rgba(252, 252, 252, 0.235);
+    --text-steer: color-mix(in srgb, var(--accent) 72%, var(--text-primary));
+    --text-suggestion: rgba(175, 175, 175, 0.5);
+    --fill-suggestion-key: rgba(255, 255, 255, 0.03);
     --text-composer-placeholder: var(--text-placeholder);
     --text-on-caption-close: #ffffff;
     --text-row: rgba(252, 252, 252, 0.75);
@@ -99,6 +102,15 @@
     --ring-strong: rgba(252, 252, 252, 0.2);
     --accent-default: #a67df2;
     --accent: var(--accent-default);
+    --scene-base: var(--surface-main);
+    --scene-ink: color-mix(in srgb, var(--accent) 88%, white);
+    --scene-glint: color-mix(in srgb, var(--scene-ink) 35%, white);
+    --scene-lit: color-mix(in srgb, var(--scene-ink) 72%, white);
+    --scene-mid: color-mix(in srgb, var(--scene-ink) 72%, var(--scene-base));
+    --scene-shade: color-mix(in srgb, var(--scene-ink) 43%, var(--scene-base));
+    --scene-low: color-mix(in srgb, var(--scene-ink) 22%, var(--scene-base));
+    --scene-fir: color-mix(in srgb, var(--scene-ink) 11%, var(--scene-base));
+    --scene-night: color-mix(in srgb, var(--scene-ink) 4%, var(--scene-base));
     --brand-accent: color-mix(in srgb, var(--accent) 95%, transparent);
     --brand-deep: hsl(from var(--accent) calc(h - 13) calc(s * 0.93) calc(l - 13) / 0.9);
     --brand-light: hsl(from var(--accent) calc(h + 5) min(100, calc(s * 1.22)) min(95, calc(l + 16)) / 0.8);
@@ -220,21 +232,6 @@
     --filter-tooltip: blur(10px) saturate(1.5);
     --filter-modal: blur(24px) saturate(1.5);
 
-    --gradient-steel: linear-gradient(
-      112deg,
-      #090909 0%,
-      #444444 17%,
-      #aaaaaa 28%,
-      #ffffff 38%,
-      #747474 47%,
-      #1a1a1a 60%,
-      #d9d9d9 72%,
-      #ffffff 80%,
-      #333333 91%,
-      #080808 100%
-    );
-    --gradient-steel-sheen: repeating-linear-gradient(112deg, transparent 0 12%, #ffffff 13% 14%, transparent 15% 30%);
-    --steel-glow: #333333;
     --gradient-hero-halo: radial-gradient(closest-side, rgba(255, 255, 255, 0.045), transparent);
     --gradient-working: linear-gradient(90deg, #4a4a4a 0%, #4a4a4a 32%, #f2f2f2 50%, #4a4a4a 68%, #4a4a4a 100%);
     --working-dim: rgba(252, 252, 252, 0.46);
@@ -252,7 +249,6 @@
 
     --font-ui: "Segoe UI", system-ui, sans-serif;
     --font-mono: Consolas, "Cascadia Mono", ui-monospace, Menlo, monospace;
-    --font-display: "Inter Variable", "Segoe UI", system-ui, sans-serif;
     --font-size-caption: 12px;
     --font-size-ui: 13px;
     --font-size-body: 14px;
@@ -260,16 +256,13 @@
     --font-size-title: 16px;
     --font-size-heading: 20px;
     --font-size-code: 13px;
-    --font-size-hero: 72px;
     --weight-regular: 400;
     --weight-semibold: 600;
-    --weight-hero: 800;
     --leading-tight: 1.25;
     --leading-ui: 1.4286;
     --leading-prose: 1.625;
     --leading-code: 20px;
     --tracking-label: 0.08em;
-    --tracking-hero: -0.05em;
 
     --space-1: 4px;
     --space-2: 8px;
@@ -342,12 +335,6 @@
       --size-row: 44px;
       --size-field: 44px;
       --size-titlebar: 44px;
-    }
-  }
-
-  @media (max-width: 600px) {
-    :root {
-      --font-size-hero: 40px;
     }
   }
 }

@@ -87,7 +87,7 @@ export const build_blocks = (steps: Step[], parent_steers = false): Block[] => {
       blocks.push(separate);
       continue;
     }
-    if ((step.kind === "notice" && work_notices.has(step.notice)) || (step.kind === "steer" && parent_steers)) {
+    if ((step.kind === "notice" && work_notices.has(step.notice)) || (step.kind === "steer" && parent_steers && !step.steer_id)) {
       stretch.push(step);
       continue;
     }

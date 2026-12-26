@@ -1,0 +1,137 @@
+@layer components {
+  .composer > .composer-popover:has(.queue-menu) {
+    left: auto;
+    width: min(360px, 100%);
+    max-height: min(400px, 52dvh, var(--composer-popover-room, 400px));
+    transform-origin: bottom right;
+  }
+
+  .queue-menu {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 4px;
+  }
+
+  .queue-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    padding-left: var(--space-2);
+    font-size: var(--font-size-ui);
+    font-weight: var(--weight-semibold);
+  }
+
+  .queue-head .icon-button {
+    margin-left: auto;
+  }
+
+  .queue-count {
+    color: var(--text-detail);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .queue-rows {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .queue-rows > li {
+    padding: 6px var(--space-2);
+  }
+
+  .queue-rows > li + li {
+    margin-top: 4px;
+    padding-top: 10px;
+    box-shadow: inset 0 1px 0 var(--divider);
+  }
+
+  .queue-text {
+    max-height: 120px;
+    overflow: auto;
+    font-size: var(--font-size-ui);
+    line-height: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .queue-file {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: var(--font-size-caption);
+  }
+
+  .queue-file > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-file img {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+  }
+
+  .queue-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 6px 0 0 -6px;
+  }
+
+  .queue-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 6px;
+    color: var(--text-secondary);
+    font-size: var(--font-size-caption);
+  }
+
+  .queue-state[data-failed] {
+    color: var(--text-warning);
+  }
+
+  .steer-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--text-steer);
+    font-size: var(--font-size-caption);
+    white-space: nowrap;
+    transition:
+      background var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .steer-button:hover {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+    color: var(--text-primary);
+  }
+
+  .queue-actions .steer-button {
+    margin-left: auto;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .steer-button {
+      height: 36px;
+    }
+  }
+}

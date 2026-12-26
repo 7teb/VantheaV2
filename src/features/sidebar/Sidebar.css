@@ -43,7 +43,7 @@
   transition: background var(--duration-fast) var(--ease-out);
 }
 
-.sidebar-nav-button svg {
+.sidebar-nav-button svg:not(.icon-bright) {
   color: var(--text-secondary);
 }
 

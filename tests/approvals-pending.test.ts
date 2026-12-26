@@ -3,8 +3,7 @@ import { after, before, test } from "node:test";
 import type { ApprovalRequest, PendingApprovalRequest } from "../shared/approval.ts";
 import { waiting_approvals } from "../electron/agents/live.ts";
 import { deploy_agent } from "../electron/agents/runner.ts";
-import { cancel_chat, open_chat_window, pending_approvals, resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
-import { close_full_window } from "../electron/permissions/full-window.ts";
+import { cancel_chat, pending_approvals, resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
 import type { ToolContext } from "../electron/tools/types.ts";
 import { forget_run_options, reject_feedback, set_run_options } from "../electron/turn/run-options.ts";
 import { completed, events, model, reports, request, scripts, start_runner, stop_runner, tools, wait_for } from "./agents-runner-harness.ts";
@@ -30,19 +29,6 @@ test("an aborted signal still answers before the reject feedback", async () => {
   controller.abort();
   const decision = await wait_for_decision({ key: "chat-s", chat_id: "chat-s", call_id: "c0_0", request: command, signal: controller.signal, reject_feedback });
   assert.deepEqual(decision, { approved: false, grant: "once", feedback: "" });
-});
-
-test("the reject feedback wins over an open full window", async () => {
-  open_chat_window("chat-w");
-  try {
-    const decision = await wait_for_decision({ key: "chat-w", chat_id: "chat-w", call_id: "c0_0", request: command, signal: new AbortController().signal, reject_feedback });
-    assert.equal(decision.approved, false);
-    assert.equal(decision.feedback, reject_feedback);
-    const plain = await wait_for_decision({ key: "chat-w", chat_id: "chat-w", call_id: "c0_1", request: command, signal: new AbortController().signal });
-    assert.equal(plain.grant, "full_window");
-  } finally {
-    close_full_window("chat-w");
-  }
 });
 
 test("pending_approvals lists the main and agent waits of one chat and drops answered ones", async () => {

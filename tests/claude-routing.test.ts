@@ -125,7 +125,7 @@ after(async () => {
 });
 
 const switches = async (billing: BillingMode, claude_billing: ClaudeBillingMode) => {
-  await main.update_settings({ billing, claude_billing });
+  await main.update_settings({ suggest_next: false, billing, claude_billing });
 };
 
 const turn_message = async (chat_id: string, message_id: string): Promise<AssistantMessage> => {

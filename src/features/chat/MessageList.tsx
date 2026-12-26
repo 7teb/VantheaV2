@@ -15,7 +15,9 @@ import { ModelChangeLine } from "./ModelChangeLine.tsx";
 import { chat_rows } from "./quiet-runs.ts";
 import { QuietRun } from "./QuietRun.tsx";
 import { CompactionRow } from "./StepRows.tsx";
+import { TaskCard } from "./TaskCard.tsx";
 import { use_follow_bottom } from "./use-follow-bottom.ts";
+import { use_recent_rows } from "./use-recent-rows.ts";
 import { UserMessage } from "./UserMessage.tsx";
 
 type MessageListProps = { chat_id: string; chat: Chat };
@@ -35,13 +37,16 @@ export const MessageList = ({ chat_id, chat }: MessageListProps) => {
   const rows = useMemo(() => chat_rows(segments, summary_after), [segments, summary_after]);
   const before_note = useMemo(() => turns_before_note(rows, summary_after), [rows, summary_after]);
 
+  const { first, edge } = use_recent_rows(rows.length, scroller, content);
+
   useLayoutEffect(() => dock_offset(content.current), [content]);
 
   return (
     <div className="chat-slot">
       <div className="chat-scroll" ref={scroller}>
         <div className="chat-column" ref={content} data-select-all>
-          {rows.map((row) => {
+          {first > 0 && <div className="chat-older-edge" ref={edge} />}
+          {rows.slice(first).map((row) => {
             if (row.kind === "quiet") {
               return <QuietRun key={`quiet:${row.id}`} chat_id={chat_id} runs={row.runs} />;
             }
@@ -70,6 +75,7 @@ export const MessageList = ({ chat_id, chat }: MessageListProps) => {
               />
             );
           })}
+          <TaskCard chat_id={chat_id} />
         </div>
       </div>
       {away && (

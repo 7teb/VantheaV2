@@ -30,7 +30,7 @@ type PacedEvent = Extract<TurnEvent, { type: "text" | "reasoning" | "tool_draft"
 
 type Pending = { kind: "text"; event: PacedEvent; rest: string } | { kind: "item"; item: StreamItem };
 
-type Lane = { pending: Pending[]; queued_chars: number; last_arrival: number; gap_ema: number };
+type Lane = { pending: Pending[]; queued_chars: number; last_arrival: number; gap_ema: number; finish_by: number | null };
 
 export const tick_ms = 16;
 const min_chars_per_ms = 0.09;
@@ -75,11 +75,16 @@ const horizon = (lane: Lane) => {
   return clamp(lane.gap_ema * 1.6, min_horizon_ms, max_horizon_ms);
 };
 
+const is_end = (item: StreamItem): boolean => item.kind === "event" && item.event.type === "end";
+
 const drain_lane = (lane: Lane, budget: number | null, out: Delivery[]) => {
   let left = budget;
   while (lane.pending.length > 0) {
     const head = lane.pending[0];
     if (head.kind === "item") {
+      if (is_end(head.item)) {
+        lane.finish_by = null;
+      }
       out.push(as_delivery(head.item));
       lane.pending.shift();
       continue;
@@ -111,7 +116,7 @@ export const create_smoother = (deliver: (batch: Delivery[]) => void, clock: Smo
     if (existing) {
       return existing;
     }
-    const lane: Lane = { pending: [], queued_chars: 0, last_arrival: 0, gap_ema: 0 };
+    const lane: Lane = { pending: [], queued_chars: 0, last_arrival: 0, gap_ema: 0, finish_by: null };
     lanes.set(chat_id, lane);
     return lane;
   };
@@ -163,7 +168,8 @@ export const create_smoother = (deliver: (batch: Delivery[]) => void, clock: Smo
       const rate = draft_blocking
         ? lane.queued_chars / Math.max(close_horizon_ms - (now - lane.last_arrival), dt)
         : clamp(lane.queued_chars / horizon(lane), min_chars_per_ms, max_chars_per_ms);
-      drain_lane(lane, Math.max(1, Math.round(rate * dt)), out);
+      const closing = lane.finish_by === null ? 0 : Math.ceil((lane.queued_chars * dt) / Math.max(lane.finish_by - now, dt));
+      drain_lane(lane, Math.max(1, Math.round(rate * dt), closing), out);
     }
     if (out.length > 0) {
       deliver(out);
@@ -200,6 +206,9 @@ export const create_smoother = (deliver: (batch: Delivery[]) => void, clock: Smo
       deliver([as_delivery(item)]);
       return;
     } else {
+      if (is_end(item)) {
+        lane.finish_by ??= clock.now() + close_horizon_ms;
+      }
       lane.pending.push({ kind: "item", item });
     }
     if (clock.hidden()) {

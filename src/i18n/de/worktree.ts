@@ -17,8 +17,6 @@ export const worktree: Record<keyof typeof en, string> = {
   "worktree.restore": "Worktree wiederherstellen",
   "worktree.restoring": "Worktree wird wiederhergestellt",
   "worktree.restore_failed": "Wiederherstellen fehlgeschlagen: {error}",
-  "worktree.title_tip": "Worktree: {path}",
-  "worktree.title_missing": "Worktree-Ordner fehlt",
   "worktree.delete_one": "Sein Worktree-Ordner wird gelöscht. Der Branch {branch} bleibt.",
   "worktree.delete_changes_one": "Der Worktree auf {branch} hat 1 nicht committete Änderung. Sie wird mit dem Ordner gelöscht.",
   "worktree.delete_changes": "Der Worktree auf {branch} hat {n} nicht committete Änderungen. Sie werden mit dem Ordner gelöscht.",

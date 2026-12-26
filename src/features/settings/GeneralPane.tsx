@@ -28,6 +28,7 @@ export const GeneralPane = () => {
   const auto_resume = use_store(settings_store, (view) => view?.auto_resume ?? true);
   const has_key = use_store(settings_store, (view) => view?.secrets.openrouter ?? false);
   const sound = use_store(settings_store, (view) => view?.notification_sound ?? true);
+  const suggest_next = use_store(settings_store, (view) => view?.suggest_next ?? true);
   const [revision, set_revision] = useState(0);
 
   if (language === null) {
@@ -66,6 +67,9 @@ export const GeneralPane = () => {
             label={t("settings.language")}
             on_change={(next) => update_settings({ language: next })}
           />
+        </SettingsRow>
+        <SettingsRow label={t("settings.suggest_next")} hint={t("settings.suggest_next_sub")}>
+          <Toggle checked={suggest_next} label={t("settings.suggest_next")} on_change={(enabled) => void update_settings({ suggest_next: enabled })} />
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup label={t("billing.title")}>

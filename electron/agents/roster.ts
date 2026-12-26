@@ -19,7 +19,7 @@ export type RosterEntry = {
   questions: OpenQuestion[];
 };
 
-type Paths = { scope: string[]; written: string[]; read: string[] };
+type Paths = { scope: string[]; written: string[]; written_keys: Set<string>; read_keys: Set<string> };
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -153,8 +153,6 @@ const inside = (file: string, scope: string) => {
   return file_key === scope_key || file_key.startsWith(`${scope_key}/`);
 };
 
-const same_path = (a: string, b: string) => path_key(a) === path_key(b);
-
 const narrower_scope = (a: string, b: string): string | null => {
   if (inside(a, b)) {
     return a;
@@ -162,7 +160,12 @@ const narrower_scope = (a: string, b: string): string | null => {
   return inside(b, a) ? b : null;
 };
 
-const paths_of = (entry: RosterEntry): Paths => ({ scope: entry.agent.scope, written: entry.written, read: entry.read });
+const paths_of = (entry: RosterEntry): Paths => ({
+  scope: entry.agent.scope,
+  written: entry.written,
+  written_keys: new Set(entry.written.map(path_key)),
+  read_keys: new Set(entry.read.map(path_key)),
+});
 
 type Voice = { own: string | null; peer: string };
 
@@ -180,8 +183,9 @@ type Relation = { kind: keyof typeof relation_text; path: string };
 const relations = (own: Paths, peer: Paths): Map<string, Relation> => {
   const found = new Map<string, Relation>();
   const add = (path: string, kind: Relation["kind"]) => {
-    if (!found.has(path_key(path))) {
-      found.set(path_key(path), { kind, path });
+    const key = path_key(path);
+    if (!found.has(key)) {
+      found.set(key, { kind, path });
     }
   };
   for (const mine of own.scope) {
@@ -195,16 +199,16 @@ const relations = (own: Paths, peer: Paths): Map<string, Relation> => {
   for (const file of own.written) {
     if (peer.scope.some((scope) => inside(file, scope))) {
       add(file, "wrote_in_peer_scope");
-    } else if (peer.written.some((entry) => same_path(entry, file))) {
+    } else if (peer.written_keys.has(path_key(file))) {
       add(file, "both_wrote");
-    } else if (peer.read.some((entry) => same_path(entry, file))) {
+    } else if (peer.read_keys.has(path_key(file))) {
       add(file, "wrote_peer_read");
     }
   }
   for (const file of peer.written) {
     if (own.scope.some((scope) => inside(file, scope))) {
       add(file, "peer_wrote_in_scope");
-    } else if (own.read.some((entry) => same_path(entry, file))) {
+    } else if (own.read_keys.has(path_key(file))) {
       add(file, "peer_wrote_read");
     }
   }
@@ -220,12 +224,13 @@ export const overlap_notes = (live: LiveRun, entries: RosterEntry[]): OverlapNot
   if (!own) {
     return [];
   }
+  const own_paths = paths_of(own);
   return entries.flatMap((peer) => {
     if (!peer.running || peer.agent.agent_id === own.agent.agent_id) {
       return [];
     }
     const name = label_of(peer.agent);
-    const fresh = [...relations(paths_of(own), paths_of(peer))].filter(([path]) => !live.overlaps_seen.has(`${peer.agent.agent_id}|${path}`));
+    const fresh = [...relations(own_paths, paths_of(peer))].filter(([path]) => !live.overlaps_seen.has(`${peer.agent.agent_id}|${path}`));
     if (!fresh.length) {
       return [];
     }

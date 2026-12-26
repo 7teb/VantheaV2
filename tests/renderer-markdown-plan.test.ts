@@ -15,7 +15,7 @@ let restore = () => {};
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const nothing = (name: string) => `export const ${name}=()=>null;`;
 const stubs: Record<string, string> = {
-  ComposerMedia: nothing("ComposerMedia"), DraftChips: nothing("DraftChips"), ModelPicker: nothing("ModelPicker"), ModePicker: nothing("ModePicker"), PlusMenu: nothing("PlusMenu"), WorktreeChip: nothing("WorktreeChip"), DictationButton: nothing("DictationButton"),
+  ComposerMedia: nothing("ComposerMedia"), DraftChips: nothing("DraftChips"), ModelPicker: nothing("ModelPicker"), ModePicker: nothing("ModePicker"), PlusMenu: nothing("PlusMenu"), WorktreeChip: nothing("WorktreeChip"), DictationButton: nothing("DictationButton"), QueueMenu: nothing("QueueMenu"), ComposerStrip: nothing("ComposerStrip"),
   SlashMenu: `${nothing("SlashMenu")} export const slash_option_id=()=>"option";`,
   Markdown: 'export const Markdown=()=>null;',
   QuestionForm: 'import {createElement} from "react";export const QuestionForm=(props)=>{globalThis.composer_runtime.question=props;return createElement("button",{},"Plan question")}',
@@ -111,6 +111,25 @@ test("Tab finishes active dictation before queuing typed and spoken text togethe
   finish("spoken");await settle();await settle();
   assert.equal(client.queue_of(client.composer_store.get(), "c1")[0]?.text, "typed spoken");
   assert.equal(client.dictation_store.get(), null);
+});
+
+test("Ctrl+Enter steers the draft into the running turn, and the Steer button is there only when that is possible", async () => {
+  const show = (text: string) => {
+    client.set_draft_text("c1", text);
+    client.flushSync(() => root.render(client.createElement(client.Composer, { chat_id: "c1", project_path: "", draft_key: "c1", placement: "docked" })));
+    return container.matching((element) => element.className.split(" ").includes("steer-button")).length;
+  };
+  assert.equal(show(""), 0);
+  assert.equal(show("/compact"), 0);
+  assert.equal(show("use the other file"), 1);
+  const area = container.matching((element) => element.tagName === "TEXTAREA")[0];
+  client.flushSync(() => props(area).onKeyDown({ key: "Enter", ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, currentTarget: area, preventDefault() {}, nativeEvent: { isComposing: false } }));
+  const queued = client.queue_of(client.composer_store.get(), "c1");
+  assert.deepEqual(queued.map((entry: any) => [entry.text, entry.steering]), [["use the other file", true]]);
+  assert.equal(client.composer_store.get().drafts.c1.text, "");
+  await settle();
+  runtime.busy = false;
+  assert.equal(show("use the other file"), 0);
 });
 
 test("a turn ending before its send RPC resolves cannot strand the next queued message", async () => {

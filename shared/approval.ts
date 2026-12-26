@@ -45,15 +45,10 @@ export const secret_read_subject = (read: SecretRead): string => [`path: ${read.
 
 export type GrantScope = "once" | "prefix" | "chat" | "session" | "full_window";
 
-export const full_window_minutes = 10;
-
 export const approval_skip_ms = 15000;
 
 export const skips_unanswered = (request: ApprovalRequest): boolean =>
   request.kind !== "write" && request.kind !== "computer_use" && Boolean(request.review);
-
-export const full_mode_covers = (request: ApprovalRequest): boolean =>
-  (request.kind === "command" && !request.plan) || request.kind === "write" || request.kind === "mcp";
 
 export type HumanDecision = {
   id: string;

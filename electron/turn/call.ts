@@ -77,17 +77,33 @@ const throttled_progress = (emit: Emitter, call_id: string): ((progress: ToolPro
   };
 };
 
-type ToolOutcome = { aborted: boolean; status: ToolEndStatus; result_text: string; view: ToolView | null; error: string | null; failure?: ToolFailure; images: ToolImage[]; audio?: ToolAudio };
+const traced_progress = (report: (progress: ToolProgress) => void, trace: { tail: string }) => (progress: ToolProgress) => {
+  trace.tail = progress.output_tail ?? trace.tail;
+  report(progress);
+};
+
+type ToolOutcome = { aborted: boolean; started?: boolean; status: ToolEndStatus; result_text: string; view: ToolView | null; error: string | null; failure?: ToolFailure; images: ToolImage[]; audio?: ToolAudio };
 
 type Kept<T> = { stored: T[]; carried: CarrierItem[]; note: string };
 
 export type EngineCall = RoundToolCall & { engine_id: string; args: Record<string, unknown> | null; tool: Tool | null };
 
-export type CallResult = { aborted: true } | { aborted: false; status: ToolEndStatus; result_text: string; carried: CarrierItem[]; plan: boolean };
+export type CallResult = { aborted: true; started: boolean; tail: string } | { aborted: false; status: ToolEndStatus; result_text: string; carried: CarrierItem[]; plan: boolean };
+
+type CallTrace = { waiting: boolean; tail: string };
+
+const while_waiting = async <T>(trace: CallTrace, signal: AbortSignal, work: () => Promise<T>): Promise<T> => {
+  trace.waiting = true;
+  try {
+    return await work();
+  } finally {
+    trace.waiting = signal.aborted;
+  }
+};
 
 export type CallReadings = Pick<ToolContext, "context" | "request">;
 
-const build_context = (session: TurnSession, call_id: string, profile: ToolProfile, image_count: number, readings: CallReadings): ToolContext => ({
+const build_context = (session: TurnSession, call_id: string, profile: ToolProfile, image_count: number, readings: CallReadings, trace: CallTrace): ToolContext => ({
   chat_id: session.chat_id,
   turn_id: session.message_id,
   call_id,
@@ -101,7 +117,7 @@ const build_context = (session: TurnSession, call_id: string, profile: ToolProfi
   image_fit: image_rules(session.model, image_count),
   settings: session.settings,
   signal: session.signal,
-  progress: throttled_progress(session.emit, call_id),
+  progress: traced_progress(throttled_progress(session.emit, call_id), trace),
   approve: async (request) => {
     const pending = {
       ...request,
@@ -109,11 +125,13 @@ const build_context = (session: TurnSession, call_id: string, profile: ToolProfi
       ...(skips_unanswered(request) ? { expires_at: Date.now() + approval_skip_ms } : {}),
     };
     session.emit({ type: "tool_approval", call_id, request: pending });
-    const decision = await session.wait_decision(
-      call_id,
-      pending,
-      (held) => session.emit({ type: "tool_approval", call_id, request: held }),
-      session.signal,
+    const decision = await while_waiting(trace, session.signal, () =>
+      session.wait_decision(
+        call_id,
+        pending,
+        (held) => session.emit({ type: "tool_approval", call_id, request: held }),
+        session.signal,
+      ),
     );
     session.signal.throwIfAborted();
     const record = human_decision(request, decision, session.review.actor, last_human_id(session.chat_id));
@@ -128,7 +146,7 @@ const build_context = (session: TurnSession, call_id: string, profile: ToolProfi
     actor: session.review.actor,
     ...(session.review.lead ? { lead: session.review.lead } : {}),
     model: session.review.model,
-    call: session.review.call,
+    call: (...request) => while_waiting(trace, session.signal, () => session.review.call(...request)),
     history: session.review.history,
     record: async (entry) => {
       session.emit({ type: "tool_review", call_id, review: entry });
@@ -150,6 +168,7 @@ const execute_tool = async (
   profile: ToolProfile,
   image_count: number,
   readings: CallReadings,
+  trace: CallTrace,
 ): Promise<ToolOutcome> => {
   if (!tool) {
     const removed = session.without_tools;
@@ -161,7 +180,10 @@ const execute_tool = async (
     return { aborted: false, status: "failed", result_text: message, view: null, error: message, images: [] };
   }
   try {
-    const result = await tool.execute(build_context(session, call_id, profile, image_count, readings), args);
+    const result = await tool.execute(build_context(session, call_id, profile, image_count, readings, trace), args);
+    if (session.signal.aborted && trace.waiting) {
+      return { aborted: true, started: false, status: "cancelled", result_text: "", view: null, error: null, images: [] };
+    }
     return {
       aborted: false,
       status: result.status,
@@ -174,7 +196,7 @@ const execute_tool = async (
     };
   } catch (error) {
     if (session.signal.aborted) {
-      return { aborted: true, status: "cancelled", result_text: "", view: null, error: null, images: [] };
+      return { aborted: true, started: !trace.waiting, status: "cancelled", result_text: "", view: null, error: null, images: [] };
     }
     const message = error_text(error);
     console.error(`[turn] tool ${name} threw on args ${JSON.stringify(args).slice(0, 200)}:`, error);
@@ -230,16 +252,20 @@ export const run_call = async (session: TurnSession, call: EngineCall, profile: 
   const hooked = hook_call(session, call);
   const pre = hooked && session.hooks ? await session.hooks.pre_tool(hooked) : null;
   if (pre?.kind === "aborted") {
-    return { aborted: true };
+    return { aborted: true, started: false, tail: "" };
   }
   if (pre?.kind === "blocked") {
     session.emit({ type: "tool_end", call_id: call.engine_id, status: "denied", view: null, error: null, result_text: pre.text, hooks: pre.runs });
     return { aborted: false, status: "denied", result_text: pre.text, carried: [], plan: false };
   }
+  if (session.interrupts?.signal().aborted) {
+    return { aborted: true, started: false, tail: "" };
+  }
   const started = Date.now();
-  const outcome = await execute_tool(session, call.tool, call.engine_id, call.name, call.args, profile, image_count, readings);
+  const trace: CallTrace = { waiting: false, tail: "" };
+  const outcome = await execute_tool(session, call.tool, call.engine_id, call.name, call.args, profile, image_count, readings, trace);
   if (outcome.aborted) {
-    return { aborted: true };
+    return { aborted: true, started: outcome.started === true, tail: trace.tail };
   }
   const post = await after_hooks(session, hooked, outcome, Date.now() - started);
   const finished = post?.kind === "done" ? post : null;
@@ -261,7 +287,7 @@ export const run_call = async (session: TurnSession, call: EngineCall, profile: 
     ...(runs.length ? { hooks: runs } : {}),
   });
   if (post?.kind === "aborted") {
-    return { aborted: true };
+    return { aborted: true, started: true, tail: "" };
   }
   return { aborted: false, status: outcome.status, result_text, carried: [...kept.carried, ...heard.carried], plan: call.name === "present_plan" && outcome.status === "done" };
 };

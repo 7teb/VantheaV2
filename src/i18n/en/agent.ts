@@ -27,5 +27,9 @@ export const agent = {
   "agent.peer_type_question": "Question",
   "agent.peer_type_answer": "Answer",
   "agent.peer_about": "About {x}",
+  "agent.message_placeholder": "Note to {name} …",
+  "agent.message_sent": "Sent",
+  "agent.message_seen": "Seen",
+  "agent.message_failed": "Not delivered",
   "agent.main_message": "Received a message from the parent agent",
 };

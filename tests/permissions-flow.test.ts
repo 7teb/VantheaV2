@@ -196,18 +196,6 @@ test("an approval answer counts as the human speaking since an earlier denial", 
   assert.match(f.reviews[2]?.content ?? "", /"action":"git push origin main".*"human_spoke_since":true/);
 });
 
-test("a card settled by opening the full window is recorded as approved and stops blocking later reviews", async (t) => {
-  const f = await fixture(t, "Set up the project.", (review) => (review.action.startsWith("npm install -g") ? answer("review", "installs a tool globally") : answer("allow")));
-  f.answers.push({ approved: true, grant: "full_window", feedback: "" });
-  const message = await f.run([{ tool: "run_command", command: "npm install -g typescript" }, { tool: "run_command", command: "git status" }]);
-  assert.deepEqual(f.executed, ["npm install -g typescript", "git status"]);
-  const settled = tool_steps(message)[0];
-  assert.equal(settled?.decisions?.[0]?.grant, "full_window");
-  assert.equal(settled?.decisions?.[0]?.review_id, settled?.reviews?.[0]?.id);
-  assert.match(f.reviews[1]?.content ?? "", /"action":"npm install -g typescript".*"status":"approved by the user"/);
-  assert.equal(f.reviews[1]?.lines.some((line) => line.status === "not answered"), false);
-});
-
 test("a \"don't ask again\" prefix turns later reviews of that prefix into runs and survives a restart", async (t) => {
   const f = await fixture(t, "Clean up the lint errors.", () => answer("review", "unclear"));
   f.answers.push({ approved: true, grant: "prefix", feedback: "" });

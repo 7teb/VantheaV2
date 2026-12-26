@@ -67,7 +67,6 @@
     "node-pty": "1.1.0"
   },
   "devDependencies": {
-    "@fontsource-variable/inter": "^5.3.0",
     "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
     "@types/hast": "^3.0.4",
     "@types/node": "^22.20.5",
@@ -76,11 +75,11 @@
     "@vitejs/plugin-react": "^5.1.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "electron": "^45.2.3",
-    "electron-builder": "^26.0.12",
-    "esbuild": "^0.27.7",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "highlight.js": "^11.11.1",
-    "katex": "^0.17.0",
+    "katex": "^0.19.2",
     "qrcode-generator": "2.0.4",
     "quickjs-emscripten-core": "0.32.0",
     "react": "^19.2.1",
@@ -90,6 +89,14 @@
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "typescript": "^7.0.2",
-    "vite": "^7.2.7"
+    "vite": "^7.3.8"
+  },
+  "overrides": {
+    "esbuild": "$esbuild",
+    "katex": "$katex",
+    "minimatch@^9": "^11.0.27",
+    "minimatch@^10": "^11.0.27",
+    "semver@~7.7.3": "^7.8.6",
+    "tar@^7": "^8.2.1"
   }
 }

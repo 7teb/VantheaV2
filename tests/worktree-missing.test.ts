@@ -5,7 +5,7 @@ import { before, test } from "node:test";
 import { chat_root, is_worktree_missing } from "../electron/chats/workspace.ts";
 import { files_root, require_root } from "../electron/project/files-root.ts";
 import { create_worktree_chat } from "../electron/worktrees/create.ts";
-import { chat_worktree_head, worktree_head } from "../electron/worktrees/head.ts";
+import { worktree_head } from "../electron/worktrees/head.ts";
 import { remove_tree } from "../electron/worktrees/links.ts";
 import { restore_worktree } from "../electron/worktrees/restore.ts";
 import { target_work } from "../electron/worktrees/work.ts";
@@ -31,7 +31,7 @@ test("a chat whose worktree folder is gone never falls back to the main project"
     worktree: { branch: tree.branch, missing: true },
   });
   await assert.rejects(require_root({ chat_id: meta.id, project_path: "" }), /worktree folder of this chat is missing/);
-  assert.deepEqual(await chat_worktree_head(meta.id), { branch: null, detached_at: null, missing: true });
+  assert.deepEqual(await worktree_head(tree), { branch: null, detached_at: null, missing: true });
 });
 
 test("a detached HEAD in the worktree reports its commit and no branch", { skip: skip_without_git }, async () => {

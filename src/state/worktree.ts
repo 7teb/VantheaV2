@@ -1,4 +1,4 @@
-import type { WorktreeEligibility, WorktreeHead, WorktreeTarget, WorktreeWork } from "../../shared/ipc/worktrees.ts";
+import type { WorktreeEligibility, WorktreeTarget, WorktreeWork } from "../../shared/ipc/worktrees.ts";
 import { api } from "../api/bridge.ts";
 import { ipc_error_text } from "../features/settings/panes/ipc-error.ts";
 import { on_turn_end } from "./chat-view.ts";
@@ -16,16 +16,12 @@ export type WorkLoad = { status: "loading" } | { status: "ready"; work: Worktree
 export type WorktreeState = {
   choices: Record<string, true>;
   eligibility: Record<string, EligibilityLoad>;
-  heads: Record<string, WorktreeHead>;
   work: Record<string, WorkLoad>;
   restoring: Record<string, true>;
   restore_errors: Record<string, string>;
 };
 
-export const worktree_store = create_store<WorktreeState>({ choices: {}, eligibility: {}, heads: {}, work: {}, restoring: {}, restore_errors: {} });
-
-const head_tickets = new Map<string, number>();
-let head_seq = 0;
+export const worktree_store = create_store<WorktreeState>({ choices: {}, eligibility: {}, work: {}, restoring: {}, restore_errors: {} });
 
 export const worktree_choice = (key: string): boolean => worktree_store.get().choices[key] === true;
 
@@ -52,20 +48,6 @@ export const load_eligibility = async (project_path: string) => {
   worktree_store.update((state) => ({ ...state, eligibility: { ...state.eligibility, [project_path]: { status: "ready", value } } }));
 };
 
-export const load_head = async (chat_id: string) => {
-  head_seq += 1;
-  const ticket = head_seq;
-  head_tickets.set(chat_id, ticket);
-  try {
-    const head = await api.invoke("worktrees:head", chat_id);
-    if (head_tickets.get(chat_id) === ticket) {
-      worktree_store.update((state) => ({ ...state, heads: { ...state.heads, [chat_id]: head } }));
-    }
-  } catch (error) {
-    console.error(`[worktree] worktrees:head failed for chat ${chat_id}`, error);
-  }
-};
-
 export const work_key = (target: WorktreeTarget): string => JSON.stringify(target);
 
 export const load_work = async (target: WorktreeTarget) => {
@@ -88,7 +70,7 @@ export const restore_worktree = async (chat_id: string) => {
   try {
     await api.invoke("worktrees:restore", chat_id);
     const project_path = chats_store.get().list.find((chat) => chat.id === chat_id)?.project_path ?? "";
-    await Promise.all([load_head(chat_id), reload_files_root({ chat_id, project_path })]);
+    await reload_files_root({ chat_id, project_path });
     if (ui_store.get().active_chat_id === chat_id && ui_store.get().dock.kind === "files") {
       watch_files();
     }
@@ -100,8 +82,6 @@ export const restore_worktree = async (chat_id: string) => {
   }
 };
 
-const has_worktree = (chat_id: string) => chats_store.get().list.some((chat) => chat.id === chat_id && chat.worktree !== undefined);
-
 const reload_active_eligibility = () => {
   const project_path = ui_store.get().project_path;
   if (project_path && worktree_store.get().eligibility[project_path] !== undefined) {
@@ -111,9 +91,6 @@ const reload_active_eligibility = () => {
 
 export const init_worktree = (): (() => void) => {
   const stop_ends = on_turn_end((chat_id) => {
-    if (has_worktree(chat_id)) {
-      void load_head(chat_id);
-    }
     if (chats_store.get().list.some((chat) => chat.id === chat_id && chat.project_path === ui_store.get().project_path)) {
       reload_active_eligibility();
     }
@@ -123,10 +100,6 @@ export const init_worktree = (): (() => void) => {
     const now = window_store.get()?.focused ?? true;
     const regained = now && !focused;
     focused = now;
-    const active = ui_store.get().active_chat_id;
-    if (regained && active !== null && has_worktree(active)) {
-      void load_head(active);
-    }
     if (regained) {
       reload_active_eligibility();
     }

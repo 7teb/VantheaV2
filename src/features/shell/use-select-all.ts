@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { editable_selector, is_select_all, select_all_region } from "./select-all.ts";
+import { editable_selector, is_select_all, prepare_select_all, select_all_region } from "./select-all.ts";
 
 const focused_element = (target: EventTarget | null): Element | null =>
   target instanceof Element && target !== document.body && target !== document.documentElement ? target : null;
@@ -21,6 +21,7 @@ export const use_select_all = () => {
       event.preventDefault();
       const region = select_all_region(focused, pointer);
       if (region) {
+        prepare_select_all(region);
         window.getSelection()?.selectAllChildren(region);
       }
     };

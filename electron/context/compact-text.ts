@@ -68,6 +68,9 @@ const agent_resume = derive_text(user_resume, [
   ["a newer user message", "a newer message from the main agent or the user"],
 ]);
 
+export const note_continuation_text =
+  "Your note hit the maximum output length and was cut off. Continue it exactly where it stopped. Do not start over, do not repeat what is already written, do not call tools and do not work on the task. Reply with the rest of the note only.";
+
 export const removed_output_line = (output: RemovedOutput): string => `\n- ${output.tool} (${output.call_id})`;
 
 const removed_outputs_text = (removed: RemovedOutput[]): string =>

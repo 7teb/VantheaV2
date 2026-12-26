@@ -20,6 +20,7 @@ export const context = {
   "context.reason_app_closed": "app closed",
   "context.reason_internal": "internal error",
   "context.reason_empty_note": "empty note",
+  "context.reason_note_cut_off": "note cut off",
   "context.reason_plan_auth": "ChatGPT sign-in missing",
   "context.reason_plan_limit": "ChatGPT plan limit reached",
   "context.reason_plan_blocked": "plan usage not allowed",

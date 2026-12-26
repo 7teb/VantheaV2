@@ -48,6 +48,7 @@ export const default_settings = (): Settings => ({
   inactive_billing_model: "",
   claude_billing: "api",
   auto_resume: true,
+  suggest_next: true,
   review: { model: "", route: "api" },
 });
 
@@ -201,6 +202,7 @@ export const normalize_settings = (value: unknown, base: Settings): Settings => 
     inactive_billing_model: model_id(raw.inactive_billing_model, base.inactive_billing_model),
     claude_billing: pick(raw.claude_billing, claude_billing_modes, base.claude_billing),
     auto_resume: as_boolean(raw.auto_resume, base.auto_resume),
+    suggest_next: as_boolean(raw.suggest_next, base.suggest_next),
     review: { model: model_id(review.model, base.review.model), route: pick(review.route, review_routes, review_route) },
   };
 };

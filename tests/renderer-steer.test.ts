@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
+import { resolveObjectURL } from "node:buffer";
 import { build } from "esbuild";
 import type { Chat, AssistantMessage } from "../shared/chat.ts";
 import type { TurnEvent } from "../shared/events.ts";
@@ -74,7 +75,7 @@ before(async () => {
     },
   } });
   const entry = [
-    'export { composer_store, discard_queued, discard_upload, edit_queued, init_composer, queue_draft, send_plan_feedback, steer_queued, stop_turn, submit } from "./src/state/composer.ts";',
+    'export { composer_store, discard_queued, discard_upload, edit_queued, init_composer, queue_draft, send_plan_feedback, steer_draft, steer_queued, stop_turn, submit } from "./src/state/composer.ts";',
     'export { settings_store } from "./src/state/settings.ts";',
     'export { chat_view_store, init_chat_view } from "./src/state/chat-view.ts";',
     'export { empty_composer, queue_of } from "./src/state/chat-drafts.ts";',
@@ -230,6 +231,41 @@ const seed_idle = () => {
   client.composer_store.set(client.empty_composer);
 };
 
+test("steering the draft leaves queued messages alone and waits for its own acknowledgement", async () => {
+  seed();
+  const queued = structuredClone(queue());
+  const shot = image("draft.png", "thumbnail.jpg");
+  set_draft("same text", [shot]);
+  steer_result = Promise.resolve("m1");
+  await client.steer_draft("c1");
+  assert.deepEqual(queue().slice(0, queued.length), queued);
+  const sent = queue().at(-1);
+  assert.equal(sent.steering, true);
+  assert.deepEqual(calls, [{ name: "turn:steer", args: ["c1", "same text", [shot.id], sent.steer_id] }]);
+  assert.equal(client.composer_store.get().drafts.c1.text, "");
+  emit(taken("unrelated"));
+  assert.equal(queue().length, queued.length + 1);
+  emit(taken(sent.steer_id, 2));
+  assert.deepEqual(queue(), queued);
+});
+
+test("a refused steer of the draft waits in the queue as not sent, and an idle or compacting chat keeps the draft", async () => {
+  seed();
+  set_draft("check this", []);
+  steer_result = Promise.resolve(null);
+  await client.steer_draft("c1");
+  assert.equal(queue().at(-1).steer_failed, true);
+  assert.equal(queue().at(-1).text, "check this");
+  for (const prepare of [seed_idle, () => (seed(), client.composer_store.set({ ...client.composer_store.get(), compacting: { c1: true } }))]) {
+    prepare();
+    calls.length = 0;
+    set_draft("keep typing", []);
+    await client.steer_draft("c1");
+    assert.equal(client.composer_store.get().drafts.c1.text, "keep typing");
+    assert.deepEqual(calls, []);
+  }
+});
+
 test("Enter while the turn runs queues the draft as a row, and Steer on that row hands it to the turn", async () => {
   seed();
   steer_result = Promise.resolve("m1");
@@ -338,4 +374,22 @@ test("a message that is waiting for the next round stays queued when edit is req
   client.edit_queued("c1", "q1");
   assert.equal(queue()[0].steering, true);
   assert.equal(client.composer_store.get().drafts.c1, undefined);
+});
+
+test("deleting a chat frees its messages, draft, previews and waiting messages and leaves other chats alone", () => {
+  seed();
+  const url = URL.createObjectURL(new Blob(["preview"]));
+  const attachment = image("img_g_1.png", "img_g_2.jpg");
+  const draft = { text: "pending", plan: false, chips: [], uploads: [{ key: "upload", preview: url, status: "ready", attachment }] };
+  client.composer_store.update((state: any) => ({ ...state, drafts: { c1: draft, c2: { ...draft, uploads: [] } }, errors: { c1: "disk" } }));
+  assert.ok(client.chat_view_store.get().entries.c1);
+  for (const listener of listeners.get("chats:removed") ?? []) listener({ chat_id: "c1" });
+  assert.equal(client.chat_view_store.get().entries.c1, undefined);
+  assert.deepEqual(client.chat_view_store.get().recent, []);
+  assert.equal(client.composer_store.get().drafts.c1, undefined);
+  assert.equal(client.composer_store.get().errors.c1, undefined);
+  assert.equal(client.composer_store.get().drafts.c2.text, "pending");
+  assert.equal(queue().length, 0);
+  assert.deepEqual(calls.filter((call) => call.name === "attachments:discard").map((call) => call.args[0]), [[attachment.id]]);
+  assert.equal(resolveObjectURL(url), undefined);
 });

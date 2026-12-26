@@ -152,6 +152,12 @@ const apply_body = <T extends TranscriptState>(state: T, event: Event): T => {
         steps: drop_attempt(state.steps, event.round),
         retry: { attempt: event.attempt, max: event.max, reason: event.reason, until: event.at + event.wait_ms },
       };
+    case "response_cut":
+      return {
+        ...state,
+        retry: null,
+        steps: close_reasoning(state.steps, event.at).filter((step) => !(step.kind === "tool" && step.round === event.round && step.status === "drafting")),
+      };
     case "tool_draft": {
       const match = (step: ToolStep) => step.round === event.round && step.index === event.index;
       const steps = close_reasoning(state.steps, event.at);

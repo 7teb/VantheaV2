@@ -17,6 +17,7 @@ const reason_keys: Record<CompactionErrorKind, MessageKey> = {
   app_closed: "context.reason_app_closed",
   internal: "context.reason_internal",
   empty_note: "context.reason_empty_note",
+  note_cut_off: "context.reason_note_cut_off",
   plan_auth: "context.reason_plan_auth",
   plan_limit: "context.reason_plan_limit",
   plan_blocked: "context.reason_plan_blocked",

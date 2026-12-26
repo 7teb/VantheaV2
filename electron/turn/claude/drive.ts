@@ -11,6 +11,7 @@ import { create_bridge } from "./bridge.ts";
 import { create_call_registry } from "./calls.ts";
 import { create_compaction_tracker, post_compact_hook } from "./compaction.ts";
 import { message_blocks, type UserBlock } from "./content.ts";
+import { create_cuts } from "./cut.ts";
 import { create_turn_end } from "./end.ts";
 import { limit_error, names_missing_session, process_error } from "./errors.ts";
 import { create_gate } from "./gate.ts";
@@ -93,7 +94,7 @@ const act = async (attempt: Attempt, action: MapAction, query: ClaudeQuery): Pro
   } else if (action.kind === "compact_failed") {
     on_compact_failed(attempt, action.error);
   } else if (action.kind === "result") {
-    return attempt.input.compact_only ? on_compact_result(attempt, action.result) : on_result(attempt, action.result);
+    return attempt.input.compact_only ? on_compact_result(attempt, action.result) : attempt.cuts.settling(() => on_result(attempt, action.result));
   }
   return null;
 };
@@ -140,6 +141,7 @@ const consume = async (attempt: Attempt, query: ClaudeQuery, hold: () => Promise
     if (outcome) {
       return outcome;
     }
+    attempt.cuts.check();
     if (attempt.shared.end.closing()) {
       return "ended";
     }
@@ -153,7 +155,8 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
   const rounds = create_rounds(session, input.api_messages, calls);
   const feeder = create_feeder(session, channel, rounds, end.closing);
   const compaction = create_compaction_tracker(session, input.compact_only ? "manual" : "auto", rounds.number);
-  const attempt: Attempt = { session, input, shared, ...from, current: null, channel, calls, rounds, feeder, compaction, map: create_stream_map({ session, rounds, calls, input: channel, compaction }), saved: false, stale: false, announced_seen: 0 };
+  const cuts = create_cuts({ session, rounds, calls, feeder, compaction, closing: end.closing, executing: () => bridge.executing(), quiet: () => bridge.quiet(), fail: (error) => void end.fail(error) });
+  const attempt: Attempt = { session, input, shared, ...from, current: null, channel, calls, rounds, feeder, compaction, map: create_stream_map({ session, rounds, calls, input: channel, compaction }), cuts, saved: false, stale: false, announced_seen: 0 };
   shared.progress.round = rounds.number;
   let query: ClaudeQuery | null = null;
   let hold: Promise<void> | null = null;
@@ -179,6 +182,8 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
       context: () => ({ used: rounds.used(), limit: session.model.context_length, compact_at: compact_window(session.model) }),
       request: () => ({ messages: input.api_messages, tools: session.resolve_tools(round_profile(session)).map((tool) => tool.spec), ...(attempt.current ? { claude_session: attempt.current } : {}) }),
     },
+    stops: cuts.stops,
+    delivered: cuts.delivered,
     after_call: async (entry, presented) => {
       await (presented ? plan(entry.round) : feeder.poll(entry.round + 1));
     },
@@ -205,6 +210,7 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
     queueMicrotask(() => end.finish("stopped"));
   };
   const unwatch = end.watch(shutdown);
+  const unlisten = session.interrupts?.on_request(cuts.check);
   session.signal.addEventListener("abort", stop, { once: true });
   try {
     if (session.signal.aborted) {
@@ -250,6 +256,7 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
   } finally {
     session.signal.removeEventListener("abort", stop);
     unwatch();
+    unlisten?.();
     shutdown();
     await query?.exited;
     await bridge.settled();

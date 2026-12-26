@@ -3,6 +3,7 @@ import { reachable_live, unreachable_state } from "../../agents/live.ts";
 import { current_run, type AgentRecord, type RunRecord } from "../../agents/records.ts";
 import { cancel_agent, message_agent } from "../../agents/runner.ts";
 import { running_members } from "../../agents/team.ts";
+import { read_boolean } from "../browser/common.ts";
 import { failed, guarded, read_int_arg } from "../fs/common.ts";
 import { define_tool } from "../types.ts";
 import { agent_id_property, agent_view, caller_agent, owned_agent, read_agent_id, read_text, readable_agent } from "./common.ts";
@@ -79,23 +80,28 @@ const not_running = (agent: AgentRecord) =>
     name: agent.name,
   });
 
-export const message_agent_tool = define_tool<{ agent_id: string; text: string }>({
+export const message_agent_tool = define_tool<{ agent_id: string; text: string; interrupt: boolean }>({
   spec: {
     name: "message_agent",
     description:
-      "Send an instruction to a running agent. It arrives at the start of the agent's next round, after the step it is on. Use it to narrow the scope, hand over a missing fact, tell it to wrap up and report now, or step in when agents are stuck messaging each other. You message the agents you deployed yourself: the main agent its own sub-agents and leads, a lead the members of its team.",
+      "Send an instruction to a running agent. By default it arrives at the start of the agent's next round, after the step it is on. With interrupt true it arrives now: the app stops the agent's unfinished response and its running tool calls, and the agent goes on from there with your message, its context and a list of which calls completed, were stopped or never started. Use it to narrow the scope, hand over a missing fact, tell it to wrap up and report now, or step in when agents are stuck messaging each other. You message the agents you deployed yourself: the main agent its own sub-agents and leads, a lead the members of its team.",
     parameters: {
       type: "object",
       properties: {
         agent_id: agent_id_property,
         text: { type: "string", description: "Concrete, self-contained instruction; the agent does not know what you are doing." },
+        interrupt: {
+          type: "boolean",
+          description:
+            "Default false. True stops what the agent is doing right now. The reasoning of its unfinished response is lost and a stopped command can be left half done, so set it only when the work it is doing is wrong or no longer needed. Leave it out for extra facts, questions and anything that can wait for the end of its step. Interrupting a lead does not stop its team.",
+        },
       },
       required: ["agent_id", "text"],
       additionalProperties: false,
     },
   },
   profiles: ["main", "lead"],
-  parse: (raw) => ({ agent_id: read_agent_id(raw), text: read_text(raw, "text") }),
+  parse: (raw) => ({ agent_id: read_agent_id(raw), text: read_text(raw, "text"), interrupt: read_boolean(raw, "interrupt", false) }),
   run: (ctx, args) =>
     guarded(ctx, "message_agent", async () => {
       const agent = owned_agent(ctx, args.agent_id, "message_agent");
@@ -103,9 +109,10 @@ export const message_agent_tool = define_tool<{ agent_id: string; text: string }
       if (!reachable_live(agent)) {
         return not_running(agent);
       }
-      if (!message_agent(agent, args.text)) {
+      if (!message_agent(agent, args.text, args.interrupt)) {
         return not_running(agent);
       }
-      return { status: "done", text: `Queued for agent ${agent.agent_id}; it arrives at the start of the agent's next round.`, view: agent_view(agent, run) };
+      const arrival = args.interrupt ? "with an interrupt: its current step is being stopped and it reads the message next" : "; it arrives at the start of the agent's next round";
+      return { status: "done", text: `Queued for agent ${agent.agent_id}${args.interrupt ? " " : ""}${arrival}.`, view: agent_view(agent, run) };
     }),
 });

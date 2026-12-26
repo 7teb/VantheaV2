@@ -6,14 +6,31 @@ import { highlightable, language_name, runnable_command } from "./code-language.
 import { PlayIcon } from "./icons.tsx";
 import { CopyButton } from "./MarkdownCopy.tsx";
 import { use_highlight } from "./use-highlight.ts";
+import { use_live_highlight } from "./use-live-highlight.ts";
 import "./MarkdownCode.css";
 
-type CodeBlockProps = { language: string; code: string };
+type CodeBlockProps = { language: string; code: string; live?: boolean };
 
-export const CodeBlock = memo(({ language, code }: CodeBlockProps) => {
+type CodeTextProps = { code: string; name: string; live: boolean };
+
+const CodeText = ({ code, name, live }: CodeTextProps) => {
+  const colors = highlightable(name);
+  const html = use_highlight(code, name, colors && !live);
+  const written = use_live_highlight(code, name, colors && live);
+  if (written) {
+    return (
+      <code className="hljs">
+        <span dangerouslySetInnerHTML={{ __html: written.html }} />
+        {written.rest}
+      </code>
+    );
+  }
+  return html === null ? <code>{code}</code> : <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />;
+};
+
+export const CodeBlock = memo(({ language, code, live = false }: CodeBlockProps) => {
   const t = use_t();
   const name = language_name(language);
-  const html = use_highlight(code, name, highlightable(name));
   const command = runnable_command(name, code);
   return (
     <div className="code-block inset-surface">
@@ -28,7 +45,7 @@ export const CodeBlock = memo(({ language, code }: CodeBlockProps) => {
           <CopyButton text={code} thin />
         </span>
       </div>
-      <pre className="code-block-pre" data-select-all>{html === null ? <code>{code}</code> : <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />}</pre>
+      <pre className="code-block-pre" data-select-all><CodeText code={code} name={name} live={live} /></pre>
     </div>
   );
 });

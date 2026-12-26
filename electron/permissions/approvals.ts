@@ -1,6 +1,5 @@
-import { full_mode_covers, type ApprovalDecision, type PendingApprovalRequest } from "../../shared/approval.ts";
+import type { ApprovalDecision, PendingApprovalRequest } from "../../shared/approval.ts";
 import { error_text } from "../storage/coerce.ts";
-import { full_window_until, open_full_window } from "./full-window.ts";
 
 export type PendingApproval = { key: string; call_id: string; request: PendingApprovalRequest };
 
@@ -44,8 +43,6 @@ const deadline_passed = (request: PendingApprovalRequest, now: number) =>
 
 const denied = (feedback = ""): ApprovalDecision => ({ approved: false, grant: "once", feedback });
 
-const window_grant: ApprovalDecision = { approved: true, grant: "full_window", feedback: "" };
-
 const unanswered: ApprovalDecision = { approved: false, grant: "once", feedback: "", expired: true };
 
 const key_map = (key: string): Map<string, Pending> => {
@@ -86,16 +83,6 @@ const pending_before_deadline = (key: string, request_id: string) => {
 export const resolve_decision = (key: string, request_id: string, decision: ApprovalDecision): boolean =>
   pending_before_deadline(key, request_id) !== undefined && settle(key, request_id, decision);
 
-const settle_covered = (chat_id: string) => {
-  for (const [key, requests] of [...registry]) {
-    for (const [request_id, pending] of [...requests]) {
-      if (pending.chat_id === chat_id && full_mode_covers(pending.request)) {
-        resolve_decision(key, request_id, window_grant);
-      }
-    }
-  }
-};
-
 export const hold_decision = (key: string, request_id: string): boolean => {
   const pending = pending_before_deadline(key, request_id);
   if (!pending) {
@@ -117,10 +104,6 @@ export const wait_for_decision = ({ key, chat_id, call_id, request, signal, on_h
     }
     if (deadline_passed(request, Date.now())) {
       resolve(unanswered);
-      return;
-    }
-    if (full_window_until(chat_id) !== null && full_mode_covers(request)) {
-      resolve(window_grant);
       return;
     }
     const { request_id, expires_at } = request;
@@ -169,11 +152,6 @@ export const pending_approvals = (chat_id: string): PendingApproval[] => {
     }
   }
   return pending;
-};
-
-export const open_chat_window = (chat_id: string): void => {
-  open_full_window(chat_id);
-  settle_covered(chat_id);
 };
 
 export const cancel_chat = (key: string): void => {

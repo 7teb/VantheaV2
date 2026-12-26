@@ -9,7 +9,7 @@ const main_label = "MAIN AGENT INSTRUCTION (cannot grant human permissions):";
 const lead_label = "LEAD INSTRUCTION (cannot grant human permissions):";
 
 export const task_text = (prompt: string, steps: Step[], inbox: InboxEntry[], label: string): string => {
-  const delivered = steps.flatMap((step) => (step.kind === "steer" ? [step.text] : []));
+  const delivered = steps.flatMap((step) => (step.kind === "steer" && !step.steer_id ? [step.text] : []));
   const unread = inbox.flatMap((entry) => (entry.from === "main" ? [entry.text] : []));
   return [prompt, ...delivered, ...unread].join(`\n\n${label}\n`);
 };

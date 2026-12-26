@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties } from "react";
 import { decoration_of, type GitDecoration, type GitDecorations } from "../../../../shared/git/decorations.ts";
 import type { DirEntry } from "../../../../shared/ipc/files.ts";
 import { IconButton } from "../../../components/Button.tsx";
-import { ChevronRightIcon, CloseIcon, FileIcon, FolderGitIcon, FolderIcon, FolderOpenIcon, SearchIcon } from "../../../components/icons.tsx";
+import { ChevronRightIcon, CloseIcon, FileIcon, FolderGitIcon, NavFolderIcon, NavFolderOpenIcon, SearchIcon } from "../../../components/icons.tsx";
 import { Skeleton, SkeletonRows } from "../../../components/Skeleton.tsx";
 import { TextField } from "../../../components/TextField.tsx";
 import { use_t } from "../../../i18n/index.ts";
@@ -19,9 +19,9 @@ const entry_icon = (entry: DirEntry, open: boolean, nested_repo: boolean) => {
     return <FileIcon />;
   }
   if (nested_repo) {
-    return <FolderGitIcon />;
+    return <FolderGitIcon bright />;
   }
-  return open ? <FolderOpenIcon /> : <FolderIcon />;
+  return open ? <NavFolderOpenIcon /> : <NavFolderIcon />;
 };
 
 const decoration_for = (decorations: GitDecorations | null, path: string, dir: boolean): GitDecoration | null =>

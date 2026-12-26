@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 import { class_names } from "./class-names.ts";
 
-export type IconProps = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number; plain?: boolean };
+export type IconProps = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number; plain?: boolean; bright?: boolean };
 
 export type IconComponent = (props: IconProps) => ReactNode;
 
@@ -11,6 +11,7 @@ export const Icon = ({
   stroke = "currentColor",
   strokeWidth = 1,
   plain = false,
+  bright = false,
   className,
   children,
   ...rest
@@ -27,7 +28,7 @@ export const Icon = ({
     {...rest}
     stroke={stroke}
     strokeWidth={strokeWidth}
-    className={class_names(!plain && "icon", className)}
+    className={class_names(!plain && "icon", bright && "icon-bright", className)}
   >
     {children}
   </svg>

@@ -1,4 +1,4 @@
-import { FileDiffIcon, FolderIcon, GitCompareIcon, HistoryIcon } from "../../../../components/icons.tsx";
+import { FileDiffIcon, NavFolderIcon, GitCompareIcon, HistoryIcon } from "../../../../components/icons.tsx";
 import { Segmented, type SegmentedOption } from "../../../../components/Segmented.tsx";
 import { use_t } from "../../../../i18n/index.ts";
 import type { GitSurface } from "../../../../state/git.ts";
@@ -9,7 +9,7 @@ type SurfaceSwitchProps = { surface: GitSurface; git: boolean; diff: boolean; ch
 
 export const SurfaceSwitch = ({ surface, git, diff, changes, history, meta, narrow }: SurfaceSwitchProps) => {
   const t = use_t();
-  const options: SegmentedOption<GitSurface>[] = [{ id: "files", label: t("git.files"), icon: <FolderIcon /> }];
+  const options: SegmentedOption<GitSurface>[] = [{ id: "files", label: t("git.files"), icon: <NavFolderIcon /> }];
   if (git) {
     options.push(
       { id: "changes", label: t("git.changes"), icon: <FileDiffIcon />, count: changes > 0 ? changes : undefined, disabled: changes === 0 },

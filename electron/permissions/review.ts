@@ -6,7 +6,6 @@ import { storage_paths } from "../storage/paths.ts";
 import type { ToolContext } from "../tools/types.ts";
 import { last_human_id } from "./context.ts";
 import type { CommandInput } from "./decide.ts";
-import { effective_mode } from "./full-window.ts";
 import type { PinChange } from "./source-read.ts";
 import type { Dialect } from "./statements.ts";
 
@@ -20,7 +19,7 @@ const desktop_root = (): string[] => (is_headless() && process.env.APPDATA ? [pa
 export const command_input = async (ctx: ToolContext, command: string, cwd: string, background: boolean, shell: Dialect, changed: PinChange[] = []): Promise<CommandInput> => ({
   command,
   background,
-  mode: effective_mode(ctx.chat_id, ctx.mode),
+  mode: ctx.mode,
   app_roots: [storage_paths().user_data, ...guarded_roots(), ...desktop_root()],
   guard_writes: is_headless(),
   project_root: ctx.project_root,

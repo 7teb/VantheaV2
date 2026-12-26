@@ -65,7 +65,7 @@ test("a finished recorded turn is counted once, served from the cache, and count
   const [third] = await turn_diffs.summaries("rec-cache", [one_turn("t1")]);
   assert.deepEqual(counts(third), [["a.txt", 2, 1]]);
   const recached = JSON.parse(await fs.readFile(path.join(chat_dir("rec-cache"), "summaries.json"), "utf8"));
-  assert.deepEqual(Object.keys(recached.recorded), [`t1@${(await read_turns_file("rec-cache")).turns[0].end.at}`]);
+  assert.deepEqual(Object.keys(recached.recorded), [`v2:t1@${(await read_turns_file("rec-cache")).turns[0].end.at}`]);
 });
 
 test("a stored recorded file path that leaves the chat folder drops its turn record", async () => {

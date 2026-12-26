@@ -9,6 +9,7 @@ import type { TurnHooks } from "../hooks/turn-hooks.ts";
 import type { Transport } from "../model/transport.ts";
 import type { AudioFormat } from "../media/audio.ts";
 import type { ApiMessage, RoundCallbacks, RoundRequest, RoundResult } from "../model/types.ts";
+import type { Interrupts } from "./interrupt.ts";
 import type { ActorReview, PeerSend, SideModelCall, Tool, ToolImage, ToolProfile } from "../tools/types.ts";
 
 export type Emitter = (body: StreamEventBody) => void;
@@ -21,7 +22,7 @@ export type SteerSource = {
   take: (steer_id: string) => void;
 };
 
-export type TurnNote = { content: string } & ({ kind: "steer"; text: string } | { kind: "notice"; notice: NoticeKind; text: string });
+export type TurnNote = { content: string } & ({ kind: "steer"; text: string; user?: { steer_id: string; at: number } } | { kind: "notice"; notice: NoticeKind; text: string });
 
 export type OpeningNotes = (tool_names: ReadonlySet<string>) => TurnNote[];
 
@@ -71,6 +72,7 @@ export type TurnSession = {
   cache_key?: string;
   take_notes?: () => TurnNote[];
   idle?: () => Promise<boolean>;
+  interrupts?: Interrupts;
   message_main?: (text: string) => boolean;
   send_peer?: PeerSend;
   store_images?: (images: ToolImage[]) => Promise<string[]>;

@@ -13,6 +13,8 @@ export const settings: Record<keyof typeof en, string> = {
   "settings.api_key_sub": "Wird lokal auf diesem Gerät gespeichert",
   "settings.balance": "Key-Guthaben",
   "settings.notifications": "Benachrichtigungen",
+  "settings.suggest_next": "Nächste Nachricht vorschlagen",
+  "settings.suggest_next_sub": "Das Modell des Chats schlägt im leeren Eingabefeld deine nächste Nachricht vor, Tab übernimmt sie",
   "settings.notify_sound": "Benachrichtigungston",
   "settings.notify_sound_sub": "Ein kurzer Ton, wenn der Agent fertig ist, mit einem Fehler abbricht oder dich etwas fragt, während VantheaX im Hintergrund ist",
   "settings.appearance": "Darstellung",

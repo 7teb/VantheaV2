@@ -1,7 +1,6 @@
 import type { ShellKind } from "../../../shared/shell.ts";
 import { reviewed_until_stable, type Settled } from "../../permissions/command-review.ts";
 import type { CommandDecision } from "../../permissions/decide.ts";
-import { effective_mode } from "../../permissions/full-window.ts";
 import type { Dialect } from "../../permissions/statements.ts";
 import { approved_note, not_approved_text } from "../../permissions/verdict-text.ts";
 import type { ToolContext } from "../types.ts";
@@ -31,7 +30,7 @@ const settle_command = (ctx: ToolContext, call: GateCall) => async (decision: Co
     review: decision.note,
     grant_prefix: decision.grant_prefix,
     ...(decision.plan ? { plan: true } : {}),
-    ...(decision.plan && effective_mode(ctx.chat_id, ctx.mode) === "full" ? { plan_rule: true } : {}),
+    ...(decision.plan && ctx.mode === "full" ? { plan_rule: true } : {}),
     ...(decision.source_hash ? { source_hash: decision.source_hash } : {}),
     ...(rechecked ? { rechecked: true } : {}),
   });

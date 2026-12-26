@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { full_mode_covers, type ApprovalDecision, type ApprovalRequest } from "../shared/approval.ts";
+import type { ApprovalDecision, ApprovalRequest } from "../shared/approval.ts";
 import type { HookFields } from "../shared/hooks.ts";
 import { create_chat } from "../electron/chats/store.ts";
-import { open_chat_window, resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
-import { close_full_window } from "../electron/permissions/full-window.ts";
+import { resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
 import { add_project, get_settings } from "../electron/settings/store.ts";
 import { delete_hook_tool } from "../electron/tools/hooks/delete.ts";
 import { list_hooks_tool } from "../electron/tools/hooks/list.ts";
@@ -143,12 +142,10 @@ test("a declined change leaves the settings as they were", async () => {
   assert.equal(JSON.stringify(get_settings().hooks), before_change);
 });
 
-test("Full mode and the open 10-minute window never settle a hook card", async () => {
+test("a hook card stays open until the user answers it", async () => {
   const fields: HookFields = { event: "PreToolUse", matcher: "", shell: "powershell", command: "exit 0", timeout_s: 60, enabled: true };
   const request: ApprovalRequest = { kind: "hook", action: "create", scope: { kind: "global" }, hook: fields, previous: null };
-  assert.equal(full_mode_covers(request), false);
   const controller = new AbortController();
-  open_chat_window(project_chat);
   let settled = false;
   const waiting = wait_for_decision({
     key: project_chat,
@@ -160,12 +157,10 @@ test("Full mode and the open 10-minute window never settle a hook card", async (
     settled = true;
     return decision;
   });
-  open_chat_window(project_chat);
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(settled, false);
   assert.equal(resolve_decision(project_chat, "wait-1", yes), true);
   assert.deepEqual(await waiting, yes);
-  close_full_window(project_chat);
 });
 
 test("list_hooks asks nothing and lists only the chat's own scopes", async () => {

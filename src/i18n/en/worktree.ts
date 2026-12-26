@@ -15,8 +15,6 @@ export const worktree = {
   "worktree.restore": "Restore worktree",
   "worktree.restoring": "Restoring worktree",
   "worktree.restore_failed": "Restoring failed: {error}",
-  "worktree.title_tip": "Worktree: {path}",
-  "worktree.title_missing": "Worktree folder is missing",
   "worktree.delete_one": "Its worktree folder is deleted. The branch {branch} stays.",
   "worktree.delete_changes_one": "The worktree on {branch} has 1 uncommitted change. It is deleted with the folder.",
   "worktree.delete_changes": "The worktree on {branch} has {n} uncommitted changes. They are deleted with the folder.",

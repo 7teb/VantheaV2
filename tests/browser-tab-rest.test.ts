@@ -6,8 +6,8 @@ type Tab = Parameters<typeof settle_tab>[0];
 
 const fake_tab = () => {
   const calls: string[] = [];
-  const surface = { showInactive: () => calls.push("show"), hide: () => calls.push("hide") };
-  const guest = { setBackgroundThrottling: (allowed: boolean) => calls.push(allowed ? "throttle" : "full") };
+  const surface = { isDestroyed: () => false, showInactive: () => calls.push("show"), hide: () => calls.push("hide") };
+  const guest = { isDestroyed: () => false, setBackgroundThrottling: (allowed: boolean) => calls.push(allowed ? "throttle" : "full") };
   const tab = { guest, surface, host: surface, busy: 0, resting: false, rest_timer: null } as unknown as Tab;
   return { tab, calls, surface };
 };
@@ -52,5 +52,19 @@ test("a closed tab drops its pending rest", () => {
   settle_tab(tab);
   stop_rest(tab);
   mock.timers.tick(rest_after_ms * 3);
+  assert.deepEqual(calls, []);
+});
+
+test("a tab closed while a browser call still runs sets no timer and is not touched again", async () => {
+  const { tab, calls } = fake_tab();
+  let destroyed = false;
+  tab.guest.isDestroyed = () => destroyed;
+  tab.surface.isDestroyed = () => destroyed;
+  await hold_tab(tab, async () => {
+    stop_rest(tab);
+    destroyed = true;
+  });
+  mock.timers.tick(rest_after_ms * 2);
+  assert.equal(tab.rest_timer, null);
   assert.deepEqual(calls, []);
 });

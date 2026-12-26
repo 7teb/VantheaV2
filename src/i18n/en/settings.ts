@@ -11,6 +11,8 @@ export const settings = {
   "settings.api_key_sub": "Stored locally on this device",
   "settings.balance": "Key balance",
   "settings.notifications": "Notifications",
+  "settings.suggest_next": "Suggest next message",
+  "settings.suggest_next_sub": "The chat's model proposes your next message in the empty input, Tab takes it over",
   "settings.notify_sound": "Notification sound",
   "settings.notify_sound_sub": "A short sound when the agent finishes, stops with an error or asks you something while VantheaX is in the background",
   "settings.appearance": "Appearance",

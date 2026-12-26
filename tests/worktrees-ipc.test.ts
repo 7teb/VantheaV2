@@ -63,12 +63,11 @@ test("creating a worktree chat needs a listed project and a bounded seed text", 
   await assert.rejects(call("worktrees:eligibility", path.join(root, "unlisted")), /not in the project list/);
 });
 
-test("head and restore refuse a chat without a worktree", async (t: TestContext) => {
+test("restore refuses a chat without a worktree", async (t: TestContext) => {
   t.mock.method(console, "error", () => {});
   const meta = await ipc.create_chat("");
-  await assert.rejects(call("worktrees:head", meta.id), /has no worktree/);
   await assert.rejects(call("worktrees:restore", meta.id), /has no worktree/);
-  await assert.rejects(call("worktrees:head", "x".repeat(201)), /chat id is longer than 200 characters/);
+  await assert.rejects(call("worktrees:restore", "x".repeat(201)), /chat id is longer than 200 characters/);
 });
 
 test("a created worktree chat takes over the browser tabs of the new-chat screen", { skip: skip_without_git }, async () => {
@@ -78,6 +77,5 @@ test("a created worktree chat takes over the browser tabs of the new-chat screen
   const meta = await call("worktrees:create_chat", project, "from the ipc");
   assert.equal(meta.worktree.branch, "vx/from-the-ipc");
   assert.deepEqual(ipc.adopted.at(-1)?.[1], meta.id);
-  assert.deepEqual(await call("worktrees:head", meta.id), { branch: "vx/from-the-ipc", detached_at: null, missing: false });
   assert.equal((await call("worktrees:work", { kind: "project", project_path: project }))[0]?.chat_id, meta.id);
 });

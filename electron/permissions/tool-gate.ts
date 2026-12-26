@@ -3,7 +3,6 @@ import { get_settings } from "../settings/store.ts";
 import type { ToolContext } from "../tools/types.ts";
 import { review_and_record } from "./command-review.ts";
 import { review_note } from "./decide.ts";
-import { effective_mode } from "./full-window.ts";
 import { chat_start } from "./review.ts";
 import type { ActionCall } from "./review-action.ts";
 import { review_verdict } from "./review-verdict.ts";
@@ -38,7 +37,7 @@ export const review_call = async (ctx: ToolContext, tool: string, cwd: string, s
 };
 
 export const tool_gate = async (ctx: ToolContext, tool: string, subject: string): Promise<ToolGate> => {
-  if (effective_mode(ctx.chat_id, ctx.mode) === "ask") {
+  if (ctx.mode === "ask") {
     return { kind: "ask", note: null };
   }
   const result = await review_and_record(ctx, () => review_call(ctx, tool, ctx.project_root, subject, { kind: "tool" }, false));

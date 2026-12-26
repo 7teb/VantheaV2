@@ -1,0 +1,57 @@
+@layer components {
+  .chat-column > .task-card {
+    content-visibility: visible;
+    margin-top: calc(-1 * var(--space-3));
+    padding: 15px 11px 10px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    font-size: var(--font-size-prose);
+    line-height: 20px;
+  }
+
+  .task-card[data-leaving] {
+    animation: task-card-out var(--duration-slow) var(--ease-in) 600ms forwards;
+  }
+
+  .task-card-title {
+    margin: 0 0 12px;
+    color: var(--text-primary);
+    font-size: inherit;
+    font-weight: 400;
+    line-height: inherit;
+  }
+
+  .task-card-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-card-rows > li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: 4px 0;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+    transition: color var(--duration-base) var(--ease-out);
+  }
+
+  .task-card-rows > li[data-status="in_progress"] {
+    color: var(--text-primary);
+  }
+
+  .task-card-rows svg {
+    margin-top: 2px;
+  }
+
+  .task-check {
+    stroke: var(--surface-main);
+  }
+
+  @keyframes task-card-out {
+    to {
+      opacity: 0;
+    }
+  }
+}

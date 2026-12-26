@@ -44,6 +44,7 @@ import { chat_view_store, compact_chat_now, on_steer_taken, on_turn_end } from "
 import { create_store } from "./create-store.ts";
 import { choice_for } from "./model-choice.ts";
 import { model_source } from "./model-source.ts";
+import { without } from "./record.ts";
 import { settings_store } from "./settings.ts";
 import { worktree_choice } from "./worktree.ts";
 
@@ -287,6 +288,19 @@ export const steer_queued = async (chat_id: string, id: string) => {
   }
 };
 
+export const steer_draft = async (chat_id: string) => {
+  if (!chat_busy(chat_id) || composer_store.get().compacting[chat_id]) {
+    return;
+  }
+  const message = take_message(chat_id);
+  if (!message) {
+    return;
+  }
+  const id = random_id();
+  composer_store.update((state) => enqueue(state, chat_id, { ...message, id, steering: false }));
+  await steer_queued(chat_id, id);
+};
+
 export const discard_queued = (chat_id: string, id: string) => {
   const entry = queue_of(composer_store.get(), chat_id).find((item) => item.id === id);
   composer_store.update((state) => remove_queued(state, chat_id, id));
@@ -344,7 +358,27 @@ export const compact_now = async (chat_id: string): Promise<CompactResult["statu
   return status;
 };
 
+const forget_chat = (chat_id: string) => {
+  const state = composer_store.get();
+  const { uploads } = draft_of(state, chat_id);
+  const queued = queue_of(state, chat_id);
+  drain_after_send.delete(chat_id);
+  composer_store.set({
+    drafts: without(state.drafts, chat_id),
+    queues: without(state.queues, chat_id),
+    sending: without(state.sending, chat_id),
+    compacting: without(state.compacting, chat_id),
+    errors: without(state.errors, chat_id),
+  });
+  revoke_previews(uploads);
+  discard_ids(uploads.flatMap((upload) => (upload.attachment ? [upload.attachment.id] : [])));
+  for (const message of queued) {
+    discard_ids(message.attachments.map((attachment) => attachment.id));
+  }
+};
+
 export const init_composer = (): (() => void) => {
+  const stop_removed = api.on("chats:removed", ({ chat_id }) => forget_chat(chat_id));
   const stop_steers = on_steer_taken((chat_id, steer_id) => {
     composer_store.update((state) => acknowledge_steer(state, chat_id, steer_id));
   });
@@ -359,6 +393,7 @@ export const init_composer = (): (() => void) => {
     }
   });
   return () => {
+    stop_removed();
     stop_steers();
     stop_ends();
   };

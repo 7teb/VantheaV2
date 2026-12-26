@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ToolProgress, ToolStep, Todo } from "../shared/chat.ts";
 import type { ToolView } from "../shared/tool-view.ts";
-import { shown_todos } from "../src/features/composer/todos-shown.ts";
+import { shown_todos } from "../src/features/chat/todos-shown.ts";
 import { agent_status_label, background_status_label } from "../src/features/tools/background-status.ts";
 import { has_body, opens_by_itself } from "../src/features/tools/tool-body.ts";
 import { step_detail } from "../src/features/tools/tool-summary.ts";

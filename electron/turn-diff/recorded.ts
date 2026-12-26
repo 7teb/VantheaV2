@@ -15,7 +15,7 @@ type Bytes = Buffer | null | "unread";
 
 type RecordedPair = { before: Bytes; after: Bytes };
 
-type RecordedUnion = { entries: DiffEntry[]; pairs: Map<string, RecordedPair>; unreadable: string[] };
+type RecordedUnion = { entries: DiffEntry[]; unreadable: string[] };
 
 type Side = { message_id: string; slot: Slot } | "disk";
 
@@ -105,7 +105,9 @@ const status_of = (pair: RecordedPair): DiffStatus => {
   return "modified";
 };
 
-export const recorded_union = async (paths: ChatPaths, records: TurnRecord[], root: () => Promise<string>, live: boolean): Promise<RecordedUnion> => {
+type Bounds = { first: Map<string, Side>; last: Map<string, Side> };
+
+const bounds_of = (records: TurnRecord[]): Bounds => {
   const first = new Map<string, Side>();
   const last = new Map<string, Side>();
   for (const record of records) {
@@ -114,23 +116,32 @@ export const recorded_union = async (paths: ChatPaths, records: TurnRecord[], ro
       if (file.after !== undefined) last.set(file.path, { message_id: record.message_id, slot: file.after });
     }
   }
-  const entries: DiffEntry[] = [];
-  const pairs = new Map<string, RecordedPair>();
-  const unreadable: string[] = [];
-  for (const [file, before_side] of first) {
-    const pair: RecordedPair = {
-      before: await load(paths, root, file, before_side, "before"),
-      after: await load(paths, root, file, live ? "disk" : (last.get(file) ?? "disk"), "after"),
-    };
-    if (same_bytes(pair)) continue;
-    if (pair.before === "unread" || pair.after === "unread") unreadable.push(file);
-    pairs.set(file, pair);
-    entries.push({ path: file, orig_path: null, status: status_of(pair), ...counted(pair), commits: null });
-  }
-  return { entries: sort_entries(entries), pairs, unreadable: unreadable.sort() };
+  return { first, last };
 };
 
-export const recorded_file_diff = (pair: RecordedPair): GitFileDiff => {
+const load_pair = async (paths: ChatPaths, root: () => Promise<string>, live: boolean, { last }: Bounds, file: string, before: Side): Promise<RecordedPair> => ({
+  before: await load(paths, root, file, before, "before"),
+  after: await load(paths, root, file, live ? "disk" : (last.get(file) ?? "disk"), "after"),
+});
+
+export const recorded_union = async (paths: ChatPaths, records: TurnRecord[], root: () => Promise<string>, live: boolean): Promise<RecordedUnion> => {
+  const bounds = bounds_of(records);
+  const entries: DiffEntry[] = [];
+  const unreadable: string[] = [];
+  for (const [file, before] of bounds.first) {
+    const pair = await load_pair(paths, root, live, bounds, file, before);
+    if (same_bytes(pair)) continue;
+    if (pair.before === "unread" || pair.after === "unread") unreadable.push(file);
+    entries.push({ path: file, orig_path: null, status: status_of(pair), ...counted(pair), commits: null });
+  }
+  return { entries: sort_entries(entries), unreadable: unreadable.sort() };
+};
+
+export const recorded_file_diff = async (paths: ChatPaths, records: TurnRecord[], root: () => Promise<string>, live: boolean, file: string): Promise<GitFileDiff> => {
+  const bounds = bounds_of(records);
+  const before = bounds.first.get(file);
+  const pair = before === undefined ? null : await load_pair(paths, root, live, bounds, file, before);
+  if (!pair || same_bytes(pair)) throw new Error(`${file} is not a changed file of this diff`);
   if (pair.before === "unread" || pair.after === "unread") return { kind: "object_missing" };
   const texts = texts_of(pair.before, pair.after);
   if (texts.binary) return { kind: "binary" };

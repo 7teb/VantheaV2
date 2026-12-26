@@ -22,6 +22,7 @@ export const context: Record<keyof typeof en, string> = {
   "context.reason_app_closed": "App geschlossen",
   "context.reason_internal": "interner Fehler",
   "context.reason_empty_note": "leere Notiz",
+  "context.reason_note_cut_off": "Notiz abgeschnitten",
   "context.reason_plan_auth": "ChatGPT-Anmeldung fehlt",
   "context.reason_plan_limit": "Limit des ChatGPT-Abos erreicht",
   "context.reason_plan_blocked": "Abo-Nutzung nicht erlaubt",

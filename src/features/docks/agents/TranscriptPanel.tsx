@@ -10,6 +10,7 @@ import { use_follow_bottom } from "../../chat/use-follow-bottom.ts";
 import { DockEmpty, DockPanel, DockTitle } from "../DockPanel.tsx";
 import { agent_status_keys } from "../../tools/background-status.ts";
 import { run_duration } from "./agent-meta.ts";
+import { AgentComposer } from "./AgentComposer.tsx";
 import { AgentTranscript, TranscriptSkeleton } from "./AgentTranscript.tsx";
 import "./agents.css";
 
@@ -17,7 +18,7 @@ type TranscriptPanelProps = { entry: TranscriptEntry; agents: AgentSummary[]; no
 
 export const TranscriptPanel = ({ entry, agents, now }: TranscriptPanelProps) => {
   const t = use_t();
-  const { scroller, content } = use_follow_bottom(entry.request);
+  const { scroller, content, jump } = use_follow_bottom(entry.request);
   const [stopping, set_stopping] = useState(false);
   const [error, set_error] = useState("");
   const found = find_run(agents, entry);
@@ -70,6 +71,7 @@ export const TranscriptPanel = ({ entry, agents, now }: TranscriptPanelProps) =>
       <div ref={scroller} className="dock-scroll agent-scroll">
         <div ref={content}>{body()}</div>
       </div>
+      {status === "running" && transcript?.status === "streaming" && <AgentComposer key={entry.run_id} run={entry} name={name} on_sent={jump} />}
     </DockPanel>
   );
 };

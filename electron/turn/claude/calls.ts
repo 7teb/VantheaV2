@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { ToolEndStatus } from "../../../shared/events.ts";
 import { engine_call_id } from "../call.ts";
+import { interrupted_text, not_started_text, type CutCall, type CutState } from "../interrupt.ts";
 import type { CarrierItem } from "../carriers.ts";
 import type { Emitter } from "../session.ts";
 
@@ -16,6 +17,7 @@ export type CallEntry = {
   announced: boolean;
   claimed: boolean;
   result: CallRecord | null;
+  state: CutState;
 };
 
 export type CallRegistry = {
@@ -26,6 +28,9 @@ export type CallRegistry = {
   claim: (meta_id: string | null, name: string, args: Record<string, unknown>, signal: AbortSignal) => Promise<CallEntry | null>;
   record: (entry: CallEntry, result: CallRecord) => void;
   close: (id: string, status: ToolEndStatus, text: string) => void;
+  is_streaming: () => boolean;
+  cut: (entry: CallEntry, started: boolean, tail: string) => string;
+  cut_calls: (round: number) => CutCall[];
   forget_open: (round: number) => void;
   of_round: (round: number) => CallEntry[];
   announced: () => number;
@@ -95,6 +100,14 @@ export const create_call_registry = (emit: Emitter, turn_signal: AbortSignal): C
     return same[0];
   };
 
+  const cut = (entry: CallEntry, started: boolean, tail: string): string => {
+    const text = started ? interrupted_text(tail) : not_started_text;
+    entry.result = { text, carried: [] };
+    entry.state = started ? "interrupted" : "not_started";
+    emit({ type: "tool_end", call_id: entry.call_id, status: "cancelled", view: null, error: null, result_text: text });
+    return text;
+  };
+
   const until_announced = async (entry: CallEntry, signal: AbortSignal): Promise<boolean> => {
     while (!entry.announced) {
       if (gone(signal)) {
@@ -110,7 +123,7 @@ export const create_call_registry = (emit: Emitter, turn_signal: AbortSignal): C
       if (entries.has(id)) {
         return;
       }
-      const entry: CallEntry = { id, name, round, index, call_id: engine_call_id(round, index), input: null, announced: false, claimed: false, result: null };
+      const entry: CallEntry = { id, name, round, index, call_id: engine_call_id(round, index), input: null, announced: false, claimed: false, result: null, state: "not_started" };
       entries.set(id, entry);
       const input = early.get(id);
       if (input) {
@@ -150,6 +163,7 @@ export const create_call_registry = (emit: Emitter, turn_signal: AbortSignal): C
     },
     record: (entry, result) => {
       entry.result = result;
+      entry.state = "completed";
     },
     close: (id, status, text) => {
       const entry = entries.get(id);
@@ -158,8 +172,16 @@ export const create_call_registry = (emit: Emitter, turn_signal: AbortSignal): C
       }
       announce_entry(entry, entry.input ?? {});
       entry.result = { text, carried: [] };
+      entry.state = "completed";
       emit({ type: "tool_end", call_id: entry.call_id, status, view: null, error: status === "failed" ? text : null, result_text: text });
     },
+    is_streaming: () => open_response,
+    cut,
+    cut_calls: (round) =>
+      [...entries.values()]
+        .filter((entry) => entry.round === round && entry.announced)
+        .sort((a, b) => a.index - b.index)
+        .map((entry) => ({ name: entry.name, args: entry.input, state: entry.state })),
     forget_open: (round) => {
       for (const [id, entry] of entries) {
         if (entry.round === round && !entry.announced && !entry.claimed) {

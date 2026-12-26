@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import { change_refs } from "../electron/chats/refs.ts";
 import { append_message, create_chat, flush_all_sync } from "../electron/chats/store.ts";
 import { media_path, new_media_id, save_attachment, write_media } from "../electron/media/files.ts";
@@ -41,6 +41,21 @@ const exists = (id: string) =>
     () => true,
     () => false,
   );
+
+test("the sweep reads no chat while every attachment is still in use", async () => {
+  const attachment = await save_attachment({ name: "history.txt", mime: "text/plain", bytes: Buffer.from("keep") });
+  const chat = await create_chat("");
+  await append_message(chat.id, user_message("u1", "look", [attachment]));
+  await age(attachment.id);
+  const read = mock.method(fs, "readFile");
+  try {
+    assert.equal(await sweep_attachments(), 0);
+    assert.equal(read.mock.calls.some((call) => String(call.arguments[0]).endsWith(".vxc")), false);
+    assert.equal(await exists(attachment.id), true);
+  } finally {
+    read.mock.restore();
+  }
+});
 
 test("the sweep deletes nothing when a chat file cannot be read", async () => {
   kept_orphan = await stored();

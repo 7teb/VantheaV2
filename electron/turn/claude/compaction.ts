@@ -9,6 +9,7 @@ export type CompactionTracker = {
   failed: (error: CompactionError) => void;
   summarised: () => void;
   seen: () => boolean;
+  running: () => boolean;
   settled: () => boolean;
 };
 
@@ -59,6 +60,7 @@ export const create_compaction_tracker = (session: TurnSession, source: Compacti
       summary = true;
     },
     seen: () => boundary,
+    running: () => running !== null,
     settled: () => boundary && summary,
   };
 };

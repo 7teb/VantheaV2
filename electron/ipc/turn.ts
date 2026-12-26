@@ -6,8 +6,7 @@ import { billing_catalog } from "../billing/catalog.ts";
 import { get_chat } from "../chats/store.ts";
 import { estimate_messages } from "../context/usage.ts";
 import { uploaded } from "../media/uploads.ts";
-import { hold_decision, open_chat_window, resolve_decision } from "../permissions/approvals.ts";
-import { close_full_window, full_window_until, on_full_window } from "../permissions/full-window.ts";
+import { hold_decision, resolve_decision } from "../permissions/approvals.ts";
 import { context_model } from "../settings/model-context.ts";
 import { get_settings } from "../settings/store.ts";
 import { hold_events_for } from "../app/notifications.ts";
@@ -16,7 +15,7 @@ import { as_array, as_string, pick, require_boolean, require_record, require_str
 import { build_api_messages } from "../turn/history.ts";
 import { accept_plan, compact_turn, continue_turn, edit_turn, init_turn, start_turn, steer_turn, stop_turn, undo_turn } from "../turn/run.ts";
 import { counted_image } from "../turn/user-input.ts";
-import { emit, handle, handle_client } from "./handle.ts";
+import { handle, handle_client } from "./handle.ts";
 import { parse_ids } from "./media.ts";
 
 const modes: readonly PermissionMode[] = ["ask", "auto", "full"];
@@ -92,7 +91,6 @@ const current_context = async (chat_id: string): Promise<ContextUsage> => {
 };
 
 export const register_turn_ipc = () => {
-  on_full_window((chat_id, until) => emit("turn:full_window_changed", { chat_id, until }));
   handle("turn:send", (request) => {
     const parsed = parse_send(request);
     return start_turn(parsed, uploaded(parsed.attachment_ids), parsed.origin);
@@ -126,12 +124,6 @@ export const register_turn_ipc = () => {
   handle("turn:hold_approval", (chat_id, request_id) =>
     hold_decision(chat_id_of(chat_id), require_string(request_id, "approval request id", 200)),
   );
-  handle("turn:full_window", (chat_id) => {
-    const id = chat_id_of(chat_id);
-    return { chat_id: id, until: full_window_until(id) };
-  });
-  handle("turn:open_full_window", (chat_id) => open_chat_window(chat_id_of(chat_id)));
-  handle("turn:end_full_window", (chat_id) => close_full_window(chat_id_of(chat_id)));
   handle("turn:context", (chat_id) => current_context(chat_id_of(chat_id)));
   handle("turn:compact", (chat_id) => compact_turn(chat_id_of(chat_id)));
 };

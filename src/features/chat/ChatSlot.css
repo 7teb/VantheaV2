@@ -47,6 +47,13 @@
     margin: 2px 0 14px;
   }
 
+  .chat-column > .chat-older-edge {
+    content-visibility: visible;
+    overflow-anchor: none;
+    height: 0;
+    margin-bottom: calc(-1 * var(--chat-gap));
+  }
+
   .chat-column > .compaction-row {
     margin: 0;
   }

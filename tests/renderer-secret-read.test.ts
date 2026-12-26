@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { secret_read_subject, skips_unanswered, full_mode_covers, type ApprovalRequest } from "../shared/approval.ts";
+import { secret_read_subject, skips_unanswered, type ApprovalRequest } from "../shared/approval.ts";
 import { approval_question, grant_options } from "../src/features/tools/approval-options.ts";
 import { approval_lines } from "../src/features/tools/review-notes.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
@@ -26,8 +26,7 @@ test("a secret_read card names the path in both languages, offers one approval a
   assert.deepEqual(approval_lines(t, request(true)).map((line) => line.text), ["Automatic review: Unclear whether the user allows reading the key."]);
 });
 
-test("a secret_read card is never covered by a full window and skips like other reviewed cards", () => {
-  assert.equal(full_mode_covers(request(true)), false);
+test("a secret_read card skips like other reviewed cards", () => {
   assert.equal(skips_unanswered(request(true)), true);
   assert.equal(skips_unanswered(request(false)), false);
   assert.equal(secret_read_subject({ tool: "read_file", path: ".env", query: null }), "path: .env");

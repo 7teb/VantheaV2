@@ -230,16 +230,6 @@ test("an answered approval moves the call back to running and clears the card", 
   assert.equal(step?.kind === "tool" && step.decisions?.length, 1);
 });
 
-test("an approval the full window granted runs the call and is recorded as a full-window decision", async () => {
-  const h = harness(gated_stream(), [gated]);
-  h.session.wait_decision = async () => ({ approved: true, grant: "full_window", feedback: "" });
-  await run_turn_loop(h.session, h.messages);
-  const step = transcript(h.events).steps.find((entry) => entry.kind === "tool");
-  assert.equal(step?.kind === "tool" && step.status, "done");
-  const decisions = step?.kind === "tool" ? (step.decisions ?? []) : [];
-  assert.deepEqual(decisions.map((entry) => [entry.approved, entry.grant]), [[true, "full_window"]]);
-});
-
 test("stopping during an approval cancels the call instead of recording a denial", async () => {
   const h = harness(gated_stream(), [gated]);
   h.session.wait_decision = async () => {

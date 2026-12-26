@@ -1,7 +1,7 @@
 import type { CompactionError, CompactionSource, ContextCalibration, TurnError } from "../../shared/chat.ts";
 import { calibration_scale, measure_request, output_budget } from "../context/calibration.ts";
 import { compacted_messages } from "../context/compact.ts";
-import { compaction_request, removed_output_line } from "../context/compact-text.ts";
+import { compaction_request, note_continuation_text, removed_output_line } from "../context/compact-text.ts";
 import { estimate_tokens } from "../context/estimate.ts";
 import { drop_oldest_outputs, fit_window, type RemovedOutput } from "../context/window.ts";
 import { is_retryable, ModelError } from "../model/errors.ts";
@@ -16,7 +16,7 @@ export type CompactOutcome = { status: "done"; tokens: number } | { status: "fai
 
 type NoteOutcome = { status: "written"; note: string } | { status: "failed"; error: CompactionError; retry: boolean } | { status: "stopped" };
 
-type NoteRequest = { messages: ApiMessage[]; ask: ApiUserMessage; removed: RemovedOutput[]; tool_choice?: "none"; cut: boolean };
+type NoteRequest = { messages: ApiMessage[]; ask: ApiUserMessage; removed: RemovedOutput[]; tool_choice?: "none"; cut: boolean; rejections: number; written: string; last_piece: string };
 
 type NoteReply = { text: string; finish_reason: string; called_tools: boolean; room_bound: boolean };
 
@@ -36,7 +36,7 @@ const round_specs = (session: TurnSession): ToolSpec[] => session.resolve_tools(
 
 const turn_scope = (session: TurnSession) => `turn ${session.call_scope ?? session.message_id} in chat ${session.chat_id}`;
 
-export const compaction_turn_error = (error: CompactionError): TurnError => ({ kind: error.kind === "empty_note" ? "internal" : error.kind, message: error.message });
+export const compaction_turn_error = (error: CompactionError): TurnError => ({ kind: error.kind === "empty_note" || error.kind === "note_cut_off" ? "internal" : error.kind, message: error.message });
 
 const failure_of = (error: unknown): CompactionError =>
   error instanceof ModelError ? { kind: error.kind, message: error.message } : { kind: "internal", message: error_text(error) };
@@ -62,18 +62,27 @@ const fit_note = (session: TurnSession, note: NoteRequest, tools: ToolSpec[], ca
 
 const note_request = (session: TurnSession, api_messages: ApiMessage[], tools: ToolSpec[], calibration: ContextCalibration | null): NoteRequest => {
   const ask: ApiUserMessage = { role: "user", steer: true, content: compaction_request(session.compaction.audience) };
-  const note: NoteRequest = { messages: [...api_messages.map(request_copy), ask], ask, removed: [], cut: false };
+  const note: NoteRequest = { messages: [...api_messages.map(request_copy), ask], ask, removed: [], cut: false, rejections: 0, written: "", last_piece: "" };
   fit_note(session, note, tools, calibration, 1);
   return note;
 };
 
-const drop_next_output = (session: TurnSession, note: NoteRequest): RemovedOutput | null => {
-  const [removed] = drop_oldest_outputs(note.messages, session.model, 1, listed_tokens);
-  if (!removed) {
-    return null;
-  }
-  list_removed(session, note, [removed]);
-  return removed;
+const rejected_step = 0.02;
+
+const steady_rejections = 6;
+
+const drop_after_rejection = (session: TurnSession, note: NoteRequest): number => {
+  note.rejections += 1;
+  const share = note.rejections === 1 ? 0 : rejected_step * 2 ** Math.max(0, note.rejections - steady_rejections);
+  const removed = drop_oldest_outputs(note.messages, session.model, Math.max(1, Math.round(session.model.context_length * share)), listed_tokens);
+  list_removed(session, note, removed);
+  return removed.length;
+};
+
+const continue_note = (note: NoteRequest, text: string) => {
+  note.written += text;
+  note.last_piece = text;
+  note.messages.push({ role: "assistant", content: text }, { role: "user", steer: true, content: note_continuation_text });
 };
 
 const write_note = async (session: TurnSession, note: NoteRequest, tools: ToolSpec[], calibration: ContextCalibration | null): Promise<NoteReply> => {
@@ -98,7 +107,7 @@ const write_note = async (session: TurnSession, note: NoteRequest, tools: ToolSp
   if (result.status !== "completed") {
     return { text: "", finish_reason: result.finish_reason, called_tools: false, room_bound };
   }
-  return { text: result.content.trim(), finish_reason: result.finish_reason, called_tools: result.tool_calls.length > 0, room_bound };
+  return { text: result.content, finish_reason: result.finish_reason, called_tools: result.tool_calls.length > 0, room_bound };
 };
 
 const attempt_note = async (session: TurnSession, round: number, note: NoteRequest, tools: ToolSpec[], calibration: ContextCalibration | null): Promise<NoteOutcome> => {
@@ -121,7 +130,17 @@ const attempt_note = async (session: TurnSession, round: number, note: NoteReque
           continue;
         }
       }
-      return reply.text ? { status: "written", note: reply.text } : { status: "failed", error: { kind: "empty_note", message: `${session.model.id} returned an empty compaction note` }, retry: true };
+      if (reply.finish_reason === "length" && (note.written || reply.text.trim())) {
+        if (!reply.text.trim() || reply.text === note.last_piece) {
+          return { status: "failed", error: { kind: "note_cut_off", message: `${session.model.id} did not finish the compaction note` }, retry: !reply.text.trim() };
+        }
+        console.warn(`[turn] compaction note in round ${round} of ${turn_scope(session)} was cut off after ${note.written.length + reply.text.length} characters, asking for the rest`);
+        continue_note(note, reply.text);
+        fit_note(session, note, tools, calibration, note_room_fill);
+        continue;
+      }
+      const text = (note.written + reply.text).trim();
+      return text ? { status: "written", note: text } : { status: "failed", error: { kind: "empty_note", message: `${session.model.id} returned an empty compaction note` }, retry: true };
     }
   } catch (error) {
     if (session.signal.aborted) {
@@ -137,11 +156,11 @@ const attempt_fitting_note = async (session: TurnSession, round: number, note: N
     if (outcome.status !== "failed" || outcome.error.kind !== "context_limit") {
       return outcome;
     }
-    const removed = drop_next_output(session, note);
+    const removed = drop_after_rejection(session, note);
     if (!removed) {
       return outcome;
     }
-    console.warn(`[turn] compaction request in round ${round} of ${turn_scope(session)} exceeded the context window (${outcome.error.message}), sending it again without the output of ${removed.tool} (${removed.call_id})`);
+    console.warn(`[turn] compaction request in round ${round} of ${turn_scope(session)} exceeded the context window (${outcome.error.message}), sending it again without ${removed} more of the oldest tool outputs`);
   }
 };
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { IconButton } from "../../components/Button.tsx";
-import { SmartphoneIcon } from "../../components/icons.tsx";
+import { NavPhoneIcon } from "../../components/icons.tsx";
 import { Popover } from "../../components/Popover.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { remote_store } from "../../state/remote.ts";
@@ -25,7 +25,7 @@ export const RemoteToggle = () => {
         className="titlebar-remote"
         onClick={() => set_open(!open)}
       >
-        <SmartphoneIcon plain />
+        <NavPhoneIcon plain />
         {on && <span className="remote-dot" aria-hidden="true" />}
       </IconButton>
       <Popover open={open} anchor={anchor} label={t("remote.title")} placement="bottom-end" min_width={320} className="remote-popover" on_close={() => set_open(false)}>

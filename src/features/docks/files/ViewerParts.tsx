@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { remote_client } from "../../../api/bridge.ts";
 import { IconButton } from "../../../components/Button.tsx";
-import { FolderOpenIcon } from "../../../components/icons.tsx";
+import { NavFolderOpenIcon } from "../../../components/icons.tsx";
 import { CopyButton } from "../../../components/MarkdownCopy.tsx";
 import { SkeletonLines } from "../../../components/Skeleton.tsx";
 import { use_t } from "../../../i18n/index.ts";
@@ -18,7 +18,7 @@ export const PathBar = ({ path, meta, on_disk = true }: PathBarProps) => {
       <CopyButton text={path} label={t("files.copy_path")} />
       {on_disk && !remote_client && (
         <IconButton label={t("files.reveal")} size="sm" onClick={() => void reveal_file(path)}>
-          <FolderOpenIcon />
+          <NavFolderOpenIcon />
         </IconButton>
       )}
     </div>

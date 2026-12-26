@@ -173,7 +173,7 @@ export type TurnErrorKind =
 
 export type TurnError = { kind: TurnErrorKind; message: string; resets_at?: string };
 
-export type CompactionErrorKind = Exclude<TurnErrorKind, "hook"> | "empty_note";
+export type CompactionErrorKind = Exclude<TurnErrorKind, "hook"> | "empty_note" | "note_cut_off";
 
 export type CompactionError = { kind: CompactionErrorKind; message: string };
 

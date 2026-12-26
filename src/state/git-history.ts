@@ -148,6 +148,9 @@ export const open_history = () => {
 
 export const close_history = () => {
   viewers -= 1;
+  if (viewers === 0) {
+    git_history_store.update((state) => ({ ...state, diffs: {} }));
+  }
   send_close();
 };
 
@@ -155,7 +158,7 @@ const write_commit = (key: string) => (load: GitLoad<CommitDetail> | null) =>
   git_history_store.update((state) => ({ ...state, commits: load ? { ...state.commits, [key]: load } : without(state.commits, key) }));
 
 const write_diff = (key: string) => (load: GitLoad<GitFileDiff> | null) =>
-  git_history_store.update((state) => ({ ...state, diffs: load ? { ...state.diffs, [key]: load } : without(state.diffs, key) }));
+  git_history_store.update((state) => ({ ...state, diffs: load && (viewers > 0 || load.status === "loading") ? { ...state.diffs, [key]: load } : without(state.diffs, key) }));
 
 const fetch_into = async <T>(root: string, key: string, write: (load: GitLoad<T> | null) => void, read: () => Promise<T>, label: string) => {
   if (inflight.has(key)) {

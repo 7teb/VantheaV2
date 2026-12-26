@@ -46,7 +46,7 @@ const parse_todos = (raw: Record<string, unknown>): Todo[] => {
 export const update_todos_tool = define_tool<Todo[]>({
   spec: {
     name: "update_todos",
-    description: `Show the user the step list for the current task. It stays visible above the input box until every item is done or the list is cleared. Call it before the first edit with the first step in_progress and the rest pending. Then keep it live: the moment a step is finished, call it with that step done and the next one in_progress, in the same response as the first tool call of the next step. Never finish several steps and mark them done together in one later call. Before your final answer, call it once more so finished items are done and unfinished ones are pending; never end a turn with an item in_progress. Pass the whole list each time, at most ${max_todos} steps.`,
+    description: `Show the user the step list for the current task. It stays visible at the end of the chat until every item is done or the list is cleared. Call it before the first edit with the first step in_progress and the rest pending. Then keep it live: the moment a step is finished, call it with that step done and the next one in_progress, in the same response as the first tool call of the next step. Never finish several steps and mark them done together in one later call. Before your final answer, call it once more so finished items are done and unfinished ones are pending; never end a turn with an item in_progress. Pass the whole list each time, at most ${max_todos} steps.`,
     parameters: {
       type: "object",
       properties: {

@@ -14,7 +14,7 @@ import { delegation_chain } from "./delegation.ts";
 import { inherited_tools, type InheritedPrefix } from "./fork.ts";
 import { agent_approval_key, keep_report, reachable_live, type LiveRun } from "./live.ts";
 import { send_peer } from "./peers.ts";
-import { inbox_note, peer_note, peer_status_note, roster_note, type Parent } from "./prompt.ts";
+import { inbox_note, peer_note, peer_status_note, roster_note, user_note, type Parent } from "./prompt.ts";
 import type { AgentRecord, RunRecord } from "./records.ts";
 import { deliver_update, has_team_notes, queue_digest, take_team_notes, wait_for_team } from "./reports.ts";
 import { overlap_notes, roster_delta, roster_entries, roster_facts, type RosterEntry } from "./roster.ts";
@@ -34,13 +34,20 @@ const parent_of = (agent: AgentRecord): Parent => (lead_of(agent) ? "lead" : "ma
 
 const inbox_notes = (taken: LiveRun["inbox"], parent: Parent): TurnNote[] => [
   ...taken.flatMap((entry) => (entry.from === "main" ? [inbox_note(entry.text, parent)] : [])),
+  ...taken.flatMap((entry) => (entry.from === "user" ? [user_note(entry, parent)] : [])),
   ...taken.flatMap((entry) => (entry.from === "peer" ? [peer_note(entry, Date.now(), parent)] : [])),
   ...taken.flatMap((entry) => (entry.from === "app" ? [peer_status_note(entry.text)] : [])),
 ];
 
-const workflow_notes = (live: LiveRun, link: WorkflowAgentLink): TurnNote[] => {
+const take_inbox = (live: LiveRun): LiveRun["inbox"] => {
   const taken = live.inbox;
   live.inbox = [];
+  live.interrupts.taken();
+  return taken;
+};
+
+const workflow_notes = (live: LiveRun, link: WorkflowAgentLink): TurnNote[] => {
+  const taken = take_inbox(live);
   return [...inbox_notes(taken, "main"), ...result_reminder(link)];
 };
 
@@ -55,8 +62,7 @@ const overlap_texts = (agent: AgentRecord, live: LiveRun, entries: RosterEntry[]
 };
 
 const take_notes = (agent: AgentRecord, live: LiveRun): TurnNote[] => {
-  const taken = live.inbox;
-  live.inbox = [];
+  const taken = take_inbox(live);
   const entries = roster_entries(live.chat_id);
   const roster = roster_delta(live, entries);
   return [
@@ -134,6 +140,7 @@ export const agent_session = (
     mode: request.mode,
     plan: false,
     signal: live.controller.signal,
+    interrupts: live.interrupts,
     emit: live.emit,
     stream: async (round_request, callbacks, signal, transport) => {
       const result = await stream(round_request, callbacks, signal, transport);

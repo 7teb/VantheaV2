@@ -24,6 +24,7 @@ type DraftReporter = ReturnType<typeof create_draft_reporter>;
 export type Round = {
   number: number;
   completed: boolean;
+  cut: boolean;
   retried: boolean;
   text: string;
   reasoning: string;
@@ -45,6 +46,7 @@ export type Rounds = {
   reasoning_to_text: () => void;
   complete: (stop_reason: string) => void;
   stop: () => void;
+  cut: () => void;
   retry: (round: number, attempt: number, max: number, reason: string, wait_ms: number) => void;
   flush: () => void;
   hold: (messages: ApiMessage[]) => void;
@@ -100,7 +102,7 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
       },
     };
     const drafts = create_draft_reporter({ tool: (index) => tools.get(index)?.call ?? null, draft: (index) => tools.get(index)?.decoder ?? null }, callbacks, Date.now);
-    const round: Round = { number, completed: false, retried: false, text: "", reasoning: "", tokens: start_tokens(usage), next_tool: 0, tools, callbacks, drafts, status, flushed: false };
+    const round: Round = { number, completed: false, cut: false, retried: false, text: "", reasoning: "", tokens: start_tokens(usage), next_tool: 0, tools, callbacks, drafts, status, flushed: false };
     return round;
   };
 
@@ -108,6 +110,10 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
     const round = current;
     if (round && !round.flushed) {
       round.flushed = true;
+      if (round.cut && !round.text.trim() && !calls.of_round(round.number).length) {
+        api_messages.push(...held.splice(0));
+        return;
+      }
       const entries = calls.of_round(round.number);
       const assistant: ApiAssistantMessage = { role: "assistant", content: round.text || null };
       if (entries.length) {
@@ -199,6 +205,22 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
       used = prompt + output;
       session.emit({ type: "usage", round: current.number, prompt_tokens: prompt, completion_tokens: output, reasoning_tokens: 0, cached_tokens: cache_read, cache_write_tokens: cache_creation });
       session.emit({ type: "context", usage: context_usage(used, session.model, null, 0) });
+    },
+    cut: () => {
+      if (!current || current.completed) {
+        return;
+      }
+      current.completed = true;
+      current.cut = true;
+      current.reasoning = "";
+      current.status?.close();
+      calls.forget_open(current.number);
+      for (const entry of calls.of_round(current.number)) {
+        if (!entry.result) {
+          calls.cut(entry, entry.claimed, "");
+        }
+      }
+      session.emit({ type: "response_cut", round: current.number });
     },
     retry: (round, attempt, max, reason, wait_ms) => {
       if (current && current.number === round) {

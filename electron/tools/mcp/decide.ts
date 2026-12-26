@@ -3,7 +3,6 @@ import { has_grant, type GrantTarget } from "../../mcp/grants.ts";
 import { shell_candidates } from "../../mcp/shell-tool.ts";
 import { review_and_record } from "../../permissions/command-review.ts";
 import type { CommandDecision } from "../../permissions/decide.ts";
-import { effective_mode } from "../../permissions/full-window.ts";
 import type { PinChange, ScriptPin } from "../../permissions/source-read.ts";
 import type { CallReview } from "../../permissions/tool-gate.ts";
 import type { ToolContext } from "../types.ts";
@@ -56,7 +55,7 @@ const model_verdict = async (call: McpCall, ctx: ToolContext, review: McpReview)
 };
 
 export const decide = async (call: McpCall, ctx: ToolContext, review: McpReview, changed: PinChange[] = []): Promise<Verdict> => {
-  const mode = call.skip_review ? "full" : effective_mode(ctx.chat_id, ctx.mode);
+  const mode = call.skip_review ? "full" : ctx.mode;
   const candidates = call.shell ? shell_candidates(call.args) : [];
   if (candidates.length) {
     return shell_verdict(candidates, { ...ctx, mode }, changed);

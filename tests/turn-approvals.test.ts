@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { skips_unanswered, type ApprovalRequest } from "../shared/approval.ts";
-import { cancel_chat, hold_decision, open_chat_window, resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
-import { close_full_window, effective_mode, full_window_until, on_full_window } from "../electron/permissions/full-window.ts";
+import { cancel_chat, hold_decision, resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
 
 const approve = { approved: true, grant: "chat", feedback: "" } as const;
 
 const command: ApprovalRequest = { kind: "command", command: "npm run build", cwd: ".", background: false, review: null, grant_prefix: null };
 
 const reviewer_down: ApprovalRequest = { ...command, review: { id: "r", source: "unavailable", reason: "", rule_source: "none", rule: "", failure: "timeout" } };
-
-const mcp_shell: ApprovalRequest = { kind: "mcp", server: "ce", tool: "run", shell: true, args_preview: "{}" };
 
 const memory: ApprovalRequest = { kind: "memory", action: "remember", text: "x" };
 
@@ -49,50 +46,6 @@ test("cancel_chat denies every pending wait of that chat", async () => {
   assert.equal((await one).approved, false);
   assert.equal((await two).approved, false);
   assert.equal(resolve_decision("chat-d", "call-a", { ...approve }), false);
-});
-
-test("opening the full window from the mode picker approves every covered wait of the chat, agents included", async () => {
-  const signal = new AbortController().signal;
-  const changes: (number | null)[] = [];
-  const stop = on_full_window((chat_id, until) => chat_id === "chat-e" && changes.push(until));
-  try {
-    const main = wait("chat-e", "call-1", signal, reviewer_down);
-    const agent = wait("agent:run-1", "c0_0", signal, command, "chat-e");
-    const asks_anyway = wait("agent:run-1", "c0_1", signal, memory, "chat-e");
-    const shell_tool = wait("agent:run-1", "c0_2", signal, mcp_shell, "chat-e");
-    const plan_card = wait("chat-e", "call-2", signal, { ...command, plan: true });
-    const other_chat = wait("chat-f", "call-1", signal);
-    open_chat_window("chat-e");
-    assert.deepEqual(await main, { approved: true, grant: "full_window", feedback: "" });
-    assert.deepEqual(await agent, { approved: true, grant: "full_window", feedback: "" });
-    assert.equal(effective_mode("chat-e", "auto"), "full");
-    assert.equal(effective_mode("chat-f", "auto"), "auto");
-    assert.equal(typeof full_window_until("chat-e"), "number");
-    assert.equal(resolve_decision("agent:run-1", "c0_1", { approved: false, grant: "once", feedback: "" }), true);
-    assert.equal((await asks_anyway).approved, false);
-    assert.deepEqual(await shell_tool, { approved: true, grant: "full_window", feedback: "" });
-    assert.equal(resolve_decision("chat-e", "call-2", { approved: false, grant: "once", feedback: "" }), true);
-    assert.equal((await plan_card).approved, false);
-    assert.equal(resolve_decision("chat-f", "call-1", { ...approve }), true);
-    assert.equal((await other_chat).approved, true);
-    const later = await wait("agent:run-2", "c1_0", signal, command, "chat-e");
-    assert.equal(later.grant, "full_window");
-  } finally {
-    close_full_window("chat-e");
-    stop();
-  }
-  assert.equal(effective_mode("chat-e", "auto"), "auto");
-  assert.equal(changes.length, 2);
-  assert.equal(changes[1], null);
-});
-
-test("answering a card never opens the full window, also when the review was unavailable", async () => {
-  const signal = new AbortController().signal;
-  const unavailable = wait("chat-g", "call-1", signal, reviewer_down);
-  assert.equal(resolve_decision("chat-g", "call-1", { approved: true, grant: "once", feedback: "" }), true);
-  assert.deepEqual(await unavailable, { approved: true, grant: "once", feedback: "" });
-  assert.equal(full_window_until("chat-g"), null);
-  assert.equal(effective_mode("chat-g", "auto"), "auto");
 });
 
 test("a reviewed card without an answer is skipped as expired at its deadline", async () => {

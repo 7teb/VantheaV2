@@ -150,11 +150,7 @@ const find_entry = (entries: DiffEntry[], path: string): DiffEntry => {
 const file_diff = async (reader: Reader, resolved: Resolved, path: string): Promise<GitFileDiff> => {
   if (resolved.kind === "none") throw new Error("no snapshot exists for this diff");
   if (resolved.kind === "recorded") {
-    const union = await read_recorded(reader, resolved);
-    const entry = find_entry(union.entries, path);
-    const pair = union.pairs.get(entry.path);
-    if (!pair) throw new Error(`${path} has no saved contents in this diff`);
-    return recorded_file_diff(pair);
+    return recorded_file_diff(reader.paths, resolved.records, () => chat_root(reader), resolved.end.kind === "live", path);
   }
   const read = await read_git(reader, resolved);
   return read_pair_file(read.target, reader.paths, read.pair, find_entry(read.summary.entries, path), reader.signal);

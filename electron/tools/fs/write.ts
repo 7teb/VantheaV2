@@ -1,5 +1,4 @@
 import type { ToolView } from "../../../shared/tool-view.ts";
-import { effective_mode } from "../../permissions/full-window.ts";
 import { is_instruction_file } from "../../permissions/instruction-files.ts";
 import { actor_label } from "../../permissions/script-retention.ts";
 import { stat_optional } from "../../permissions/source-read.ts";
@@ -42,7 +41,7 @@ const apply_edit = async (ctx: ToolContext, tool: string, prepared: PreparedEdit
     return failed(refusal);
   }
   const view = edit_view(prepared);
-  const mode = effective_mode(ctx.chat_id, ctx.mode);
+  const mode = ctx.mode;
   if (mode === "ask") {
     const decision = await ctx.approve({
       kind: "write",

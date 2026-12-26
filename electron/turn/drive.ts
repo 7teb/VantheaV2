@@ -32,6 +32,7 @@ import { review_call } from "../side/review.ts";
 import { start_title } from "../side/title.ts";
 import { describe_attachment_image } from "../side/vision.ts";
 import { error_text } from "../storage/coerce.ts";
+import { suggest_next_message, type FinishedTurn } from "../suggest/index.ts";
 import { defer_mcp, is_mcp_tool } from "../tools/mcp/deferred.ts";
 import { mcp_tools } from "../tools/mcp/tools.ts";
 import { tools_for } from "../tools/registry.ts";
@@ -135,6 +136,7 @@ const claude_turn = async (plan: TurnPlan, session: TurnSession, api_messages: A
 
 export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => {
   const signal = turn.controller.signal;
+  let finished: FinishedTurn | null = null;
   try {
     const loaded = await get_chat(plan.chat_id);
     if (!loaded) {
@@ -248,6 +250,9 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
     } else {
       await (plan.compact_only ? run_compaction_turn(session, api_messages) : run_turn_loop(session, api_messages));
     }
+    if (!plan.compact_only && !plan.plan && plan.origin !== "scheduled" && !run_options(plan.chat_id)) {
+      finished = { session, api_messages, claude };
+    }
   } catch (error) {
     if (signal.aborted) {
       turn.emit({ type: "end", status: "stopped", error: null });
@@ -268,5 +273,8 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
       console.error(`[turn] saving chat ${plan.chat_id} after turn ${plan.message_id} failed:`, error);
     }
     run_finished_hook(plan.chat_id, plan.message_id);
+    if (finished) {
+      void suggest_next_message(finished);
+    }
   }
 };

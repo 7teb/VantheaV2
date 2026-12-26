@@ -76,3 +76,41 @@ test("max_lines null returns every hunk line, the default still stops at 2000 li
   assert.equal(capped.lines.at(-1)?.kind, "gap");
   assert.deepEqual([full.added, full.removed, capped.added, capped.removed], [3000, 3000, 3000, 3000]);
 });
+
+test("two edits far apart in a large file show as two edits", () => {
+  const before = numbered(5000);
+  const after = numbered(5000, (index) => (index === 2 || index === 4999 ? `edit ${index}` : `line ${index}`));
+  const diff = line_diff(before, after);
+  assert.deepEqual([diff.added, diff.removed], [2, 2]);
+  assert.deepEqual(diff.lines.filter((row) => row.kind === "add").map((row) => row.new_line), [2, 4999]);
+  assert.deepEqual(diff.lines.filter((row) => row.kind === "remove").map((row) => row.old_line), [2, 4999]);
+});
+
+test("a diff of a large file rebuilds the new text for random edits, repeated lines included", () => {
+  let seed = 7;
+  const draw = (max: number) => (seed = (1_664_525 * seed + 1_013_904_223) >>> 0) % max;
+  for (let run = 0; run < 60; run += 1) {
+    const old_lines = Array.from({ length: 2200 + draw(1500) }, (_, index) => (run % 2 ? `line ${draw(18)}` : `line ${index}`));
+    const new_lines = ["first", ...old_lines.slice(1)];
+    for (let edit = 0; edit < 15; edit += 1) {
+      new_lines.splice(draw(new_lines.length), draw(4), ...Array.from({ length: draw(5) }, () => `new ${draw(100)}`));
+    }
+    new_lines.push("last");
+    const { lines, added, removed } = line_diff(old_lines.join("\n"), new_lines.join("\n"), null);
+    const rebuilt = [...old_lines];
+    let shift = 0;
+    for (const row of lines) {
+      if (row.kind === "remove") {
+        assert.equal(row.text, old_lines[(row.old_line ?? 0) - 1]);
+        rebuilt.splice((row.old_line ?? 0) - 1 + shift, 1);
+        shift -= 1;
+      }
+      if (row.kind === "add") {
+        rebuilt.splice((row.new_line ?? 0) - 1, 0, row.text);
+        shift += 1;
+      }
+    }
+    assert.equal(added - removed, new_lines.length - old_lines.length);
+    assert.deepEqual(rebuilt, new_lines);
+  }
+});

@@ -84,7 +84,7 @@ export const ui_store = create_store<UiState>({
   search_open: false,
   scheduled_open: false,
   collapsed_projects: remembered_strings(collapsed_projects_key),
-  collapsed_task_sections: remembered_strings(collapsed_task_sections_key).filter(is_task_section),
+  collapsed_task_sections: [...remembered_strings(collapsed_task_sections_key).filter((entry): entry is TaskSection => is_task_section(entry) && entry !== "finished"), "finished"],
   new_chat_pro: false,
   new_chat_tier: null,
 });

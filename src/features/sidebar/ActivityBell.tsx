@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { IconButton } from "../../components/Button.tsx";
-import { BellIcon } from "../../components/icons.tsx";
+import { NavBellIcon } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { chat_marks_store } from "../../state/chat-marks.ts";
 import { chats_store } from "../../state/chats.ts";
@@ -19,7 +19,7 @@ export const ActivityBell = () => {
 
   return (
     <IconButton className="activity-bell" label={label} active={showing} aria-pressed={showing} onClick={toggle_activity_view}>
-      <BellIcon />
+      <NavBellIcon />
       {attention && <span className="activity-bell-dot" />}
     </IconButton>
   );
