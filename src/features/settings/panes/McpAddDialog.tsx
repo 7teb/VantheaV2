@@ -31,7 +31,12 @@ export const McpAddDialog = ({ open, existing, on_close }: McpAddDialogProps) =>
     on_close();
   };
 
-  const field = (key: keyof McpDraft) => (value: string) => set_draft((current) => ({ ...current, [key]: value }));
+  const field = (key: "name" | "command" | "args" | "env" | "cwd") => (value: string) => set_draft((current) => {
+    const next = { ...current, [key]: value };
+    if (key === "args") delete next.imported_args;
+    if (key === "env") delete next.imported_env;
+    return next;
+  });
 
   const detect = async () => {
     set_note(null);

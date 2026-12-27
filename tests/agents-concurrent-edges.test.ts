@@ -115,7 +115,7 @@ test("cancelling an agent while one call waits for approval and one still runs k
     assert_tool_protocol(messages);
     assert.deepEqual(tool_contents(messages), [
       "[not executed: the run stopped before this call ran]",
-      "[not executed: the run stopped before this call ran]",
+      "[interrupted: the run stopped while this call was running. Part of its work may already be done, so check the current state before you rely on it or run it again.]",
       "mid result",
     ]);
   });

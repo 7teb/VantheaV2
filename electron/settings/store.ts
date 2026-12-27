@@ -21,6 +21,7 @@ let files: SettingsFiles | null = null;
 let codec: SecretCodec | null = null;
 let on_change: (view: SettingsView) => void = () => undefined;
 let current: Settings = default_settings();
+let unsaved = false;
 const empty_ciphers: Ciphers = { openrouter: null, tavily: null, remote_token: null, chatgpt_session: null };
 let ciphers: Ciphers = empty_ciphers;
 const decrypted = new Map<SecretName | InternalSecretName, string>();
@@ -72,6 +73,7 @@ const load_legacy = async (file: string) => {
 };
 
 export const init_settings = async (options: SettingsInit) => {
+  unsaved = false;
   files = options.files;
   codec = options.codec;
   on_change = options.on_change;
@@ -144,13 +146,15 @@ export const settings_view = (): SettingsView => ({
 
 export const update_settings = async (patch: SettingsPatch | Record<string, unknown>): Promise<SettingsView> => {
   const next = merge_settings(current, patch);
-  if (JSON.stringify(next) === JSON.stringify(current)) {
+  if (!unsaved && JSON.stringify(next) === JSON.stringify(current)) {
     return settings_view();
   }
   current = next;
   const view = settings_view();
   notify_change(view);
+  unsaved = true;
   await write_json(settings_files().settings, current);
+  unsaved = current !== next;
   return view;
 };
 

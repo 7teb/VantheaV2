@@ -233,6 +233,8 @@ export type ChatWorktree = { path: string; prefix: string; branch: string; base:
 
 export type AutoResume = { message_id: string; at: string };
 
+export type ChatSuggestion = { message_id: string; text: string };
+
 export type ChatMeta = {
   id: string;
   title: string;
@@ -241,6 +243,7 @@ export type ChatMeta = {
   worktree?: ChatWorktree;
   choice?: ModelChoice;
   auto_resume?: AutoResume;
+  suggestion?: ChatSuggestion;
   pinned: boolean;
   archived?: boolean;
   created_at: string;

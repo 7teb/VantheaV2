@@ -172,7 +172,7 @@ export const run_round = async (session: TurnSession, round: number, api_message
   const carried: CarrierItem[] = [];
   for (const batch of tool_batches(calls)) {
     if (session.signal.aborted) {
-      return aborted_outcome(result, estimate);
+      break;
     }
     if (work.signal.aborted) {
       batch.forEach((call) => close_cut(call, false, ""));
@@ -180,7 +180,6 @@ export const run_round = async (session: TurnSession, round: number, api_message
     }
     const image_count = sent_images + carried.length + batch.length;
     const settled = await Promise.allSettled(batch.map((call) => run_call(work, call, profile, image_count, readings)));
-    let aborted = false;
     let rejected: PromiseRejectedResult | null = null;
     for (const [at, entry] of settled.entries()) {
       if (entry.status === "rejected") {
@@ -188,10 +187,10 @@ export const run_round = async (session: TurnSession, round: number, api_message
         continue;
       }
       if (entry.value.aborted) {
-        if (session.signal.aborted) {
-          aborted = true;
-        } else {
+        if (!session.signal.aborted) {
           close_cut(batch[at], entry.value.started, entry.value.tail);
+        } else if (entry.value.started && profile !== "main" && profile !== "plan") {
+          api_messages.push({ role: "tool", tool_call_id: api_call_id(scope, batch[at].engine_id), content: interrupted_text(entry.value.tail, "run") });
         }
         continue;
       }
@@ -203,13 +202,13 @@ export const run_round = async (session: TurnSession, round: number, api_message
     if (rejected) {
       throw rejected.reason;
     }
-    if (aborted) {
-      return aborted_outcome(result, estimate);
-    }
   }
   if (carried.length) {
     api_messages.push(carrier(carried));
   }
-  const cut = work.signal.aborted && !session.signal.aborted ? { cut: { response: false, calls: cut_calls } } : {};
+  if (session.signal.aborted) {
+    return aborted_outcome(result, estimate);
+  }
+  const cut = work.signal.aborted ? { cut: { response: false, calls: cut_calls } } : {};
   return { ...cut, aborted: false, tool_calls: calls.length, finish_reason: result.finish_reason, usage: result.usage, estimate, plan_presented, text: result.content };
 };

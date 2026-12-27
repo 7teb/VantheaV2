@@ -291,3 +291,110 @@ test("read_skill returns a listed extra file and nothing outside the list", asyn
   const none = await read_skill.execute(ctx, { name: "Glow", file: "app.md" });
   assert.match(none.text, /It has no extra files\./);
 });
+
+test("an install cannot replace the install registry with a skill directory", async () => {
+  const roots = await fresh_roots();
+  await start(roots);
+  const registry = path.join(roots.user, "installed.json");
+  const original = await fs.readFile(registry);
+  const source = path.join(root, `source-${counter}`);
+  await write_skill(source, "Installed.json");
+  await assert.rejects(commit_skill(await prepare_path(source)));
+  assert.equal((await fs.stat(registry)).isFile(), true);
+  assert.deepEqual(await fs.readFile(registry), original);
+  await start(roots);
+});
+
+test("install preserves a group added after the last scan", async () => {
+  const roots = await fresh_roots();
+  await start(roots);
+  const source = path.join(root, `source-${counter}`);
+  await write_skill(source, "Reports");
+  const child = path.join(roots.user, "reports", "weekly");
+  await write_skill(child, "Weekly");
+  assert.equal(install_target("Reports").replaces, null);
+  await assert.rejects(commit_skill(await prepare_path(source)));
+  assert.equal(await fs.readFile(path.join(child, "SKILL.md"), "utf8"), skill_md("Weekly", "Use for Weekly."));
+});
+
+for (const action of ["remove", "replace"]) {
+  test(`${action} preserves a previously scanned skill that became a group`, async () => {
+    const roots = await fresh_roots();
+    const dir = path.join(roots.user, "reports");
+    await write_skill(dir, "Reports");
+    await start(roots);
+    const child = path.join(dir, "nested");
+    await fs.mkdir(child);
+    await fs.rename(path.join(dir, "SKILL.md"), path.join(child, "SKILL.md"));
+    if (action === "remove") {
+      await assert.rejects(remove_skill("reports"));
+    } else {
+      const source = path.join(root, `source-${counter}`);
+      await write_skill(source, "Reports");
+      assert.equal((await commit_skill(await prepare_path(source))).slug, "reports/nested");
+    }
+    await refresh_skills();
+    assert.equal(find_skill("Reports")?.slug, "reports/nested");
+  });
+}
+
+test("installation cannot replace a different skill discovered during approval", async () => {
+  const roots = await fresh_roots();
+  await start(roots);
+  const source = path.join(root, `source-${counter}`);
+  await write_skill(source, "Reports");
+  const install = skill_tools.find((tool) => tool.spec.name === "install_skill");
+  assert.ok(install);
+  const approve: ToolContext["approve"] = async () => {
+    await write_skill(path.join(roots.user, "reports"), "Weekly");
+    await refresh_skills();
+    return { approved: true, grant: "once", feedback: "" };
+  };
+  const ctx = { mode: "ask", signal: new AbortController().signal, approve } as ToolContext;
+  const result = await install.execute(ctx, { source });
+  assert.equal(result.status, "failed");
+  await refresh_skills();
+  assert.equal(find_skill("Weekly")?.slug, "reports");
+});
+
+test("removal keeps a different skill now occupying the confirmed slug", async () => {
+  const roots = await fresh_roots();
+  const dir = path.join(roots.user, "reports");
+  await write_skill(dir, "Reports");
+  await start(roots);
+  const confirmed = skill_entries()[0];
+  await write_skill(dir, "Weekly");
+  await refresh_skills();
+  await assert.rejects(remove_skill(confirmed.slug, confirmed.name));
+  assert.equal(await read_skill_raw("reports"), skill_md("Weekly", "Use for Weekly."));
+});
+
+test("removal keeps a broken entry that became a group and accepts it after the children move out", async () => {
+  const roots = await fresh_roots();
+  const dir = path.join(roots.user, "broken");
+  await fs.mkdir(dir);
+  await start(roots);
+  const child = path.join(dir, "weekly");
+  await write_skill(child, "Weekly");
+  await assert.rejects(remove_skill("broken"));
+  await fs.rename(child, path.join(roots.user, "weekly"));
+  await refresh_skills();
+  await remove_skill("broken");
+  assert.equal(await exists(dir), false);
+  assert.equal(find_skill("Weekly")?.slug, "weekly");
+});
+
+test("a skill edited by hand since the last scan can still be updated and removed", async () => {
+  const roots = await fresh_roots();
+  const dir = path.join(roots.user, "reports");
+  await write_skill(dir, "Reports");
+  await start(roots);
+  await fs.writeFile(path.join(dir, "SKILL.md"), skill_md("Reports", "Edited by hand."));
+  const source = path.join(root, `source-${counter}`);
+  await write_skill(source, "Reports");
+  const listed = install_target("Reports").replaces;
+  assert.equal((await commit_skill(await prepare_path(source), listed)).description, "Use for Reports.");
+  await fs.writeFile(path.join(dir, "SKILL.md"), skill_md("Reports", "Edited again."));
+  await remove_skill("reports", "Reports");
+  assert.equal(await exists(dir), false);
+});

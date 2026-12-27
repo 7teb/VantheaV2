@@ -4,12 +4,12 @@ import { attachment_ids, change_refs } from "./refs.ts";
 import { bodies, chat_events, metas } from "./state.ts";
 import { get_chat } from "./store.ts";
 
-export const append_turn_pair = async (chat_id: string, user: UserMessage, assistant: AssistantMessage, touch = true): Promise<void> => {
+export const append_turn_pair = async (chat_id: string, user: UserMessage | null, assistant: AssistantMessage, touch = true): Promise<void> => {
   await get_chat(chat_id);
   const body = bodies.get(chat_id);
   const stored = metas.get(chat_id);
   if (!body || !stored) throw new Error(`chat ${chat_id} not found`);
-  const pair = [user, assistant];
+  const pair = user ? [user, assistant] : [assistant];
   const taken = body.messages.find((message) => pair.some((entry) => entry.id === message.id));
   if (taken) throw new Error(`message ${taken.id} already exists in chat ${chat_id}`);
   const messages = [...body.messages, ...pair];
@@ -27,6 +27,6 @@ export const append_turn_pair = async (chat_id: string, user: UserMessage, assis
   if (meta) {
     chat_events().changed({ ...meta });
   }
-  chat_events().appended(chat_id, user);
+  if (user) chat_events().appended(chat_id, user);
   chat_events().appended(chat_id, assistant);
 };

@@ -157,6 +157,7 @@ const run_attempt = async (
     }
     drafts.note(outcome.drafted);
     finished ||= Boolean(outcome.finish_reason);
+    done = outcome.finish_reason === "error";
   };
   watchdog.arm(transport.first_byte_ms, "first_byte");
   try {
@@ -211,6 +212,9 @@ const run_attempt = async (
       "empty_answer",
       `The model returned an empty answer (finish reason ${assembly.finish_reason || "none"}, provider reason ${assembly.native_finish_reason || "none"}).`,
     );
+  }
+  if (assembly.finish_reason === "error") {
+    throw new ModelError("stream_interrupted", "The model reported an error before completing the answer.");
   }
   if (assembly.flushed_reasoning) {
     callbacks.on_reasoning(assembly.flushed_reasoning);

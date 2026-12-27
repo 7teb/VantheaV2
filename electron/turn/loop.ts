@@ -94,11 +94,23 @@ export type StopState = { active: boolean };
 
 export const stop_continues = async (session: TurnSession, round: number, last_text: string, api_messages: ApiMessage[], state: StopState, filtered = false): Promise<boolean> => {
   const gate = session.hooks ? await session.hooks.stop(round, last_text, state.active) : null;
-  if (gate?.kind !== "continue" || filtered) {
+  if (!gate || filtered || gate.kind === "aborted" || session.signal.aborted) {
     return false;
   }
-  push_notes(session.emit, [gate.note], round + 1, api_messages);
-  state.active = true;
+  const profile = round_profile(session);
+  const waiting = profile !== "main" && profile !== "plan" && (await session.idle?.());
+  if (session.signal.aborted) {
+    return false;
+  }
+  const notes = gate.kind === "continue" ? [gate.note] : [];
+  if (waiting) {
+    notes.push(...(session.take_notes?.() ?? []));
+  }
+  if (!notes.length) {
+    return false;
+  }
+  push_notes(session.emit, notes, round + 1, api_messages);
+  state.active = gate.kind === "continue";
   return true;
 };
 

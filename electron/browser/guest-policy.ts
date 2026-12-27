@@ -57,5 +57,5 @@ export const normalize_browser_target = (value: string): string | null => {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     return null;
   }
-  return url.toString().replace(/\/$/, "");
+  return url.href === `${url.origin}/` ? url.origin : url.href;
 };

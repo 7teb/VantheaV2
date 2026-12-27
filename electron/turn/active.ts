@@ -20,7 +20,7 @@ export type ActiveTurn = {
 
 const active = new Map<string, ActiveTurn>();
 
-const reserved = new Set<string>();
+const reserved = new Map<string, AbortController>();
 
 const stopped_by_user = new Set<string>();
 
@@ -47,7 +47,7 @@ export const reserve_chat = (chat_id: string): boolean => {
   if (is_active(chat_id)) {
     return false;
   }
-  reserved.add(chat_id);
+  reserved.set(chat_id, new AbortController());
   return true;
 };
 
@@ -90,7 +90,7 @@ export const register_active = (chat_id: string, message_id: string, emit: Emitt
   const visible: { round: number; text: string }[] = [];
   let last_text = false;
   const turn: ActiveTurn = {
-    controller: new AbortController(),
+    controller: reserved.get(chat_id) ?? new AbortController(),
     message_id,
     steers: [],
     admissions: new Map(),
@@ -119,7 +119,11 @@ export const register_active = (chat_id: string, message_id: string, emit: Emitt
       emit(body);
     },
   };
-  stopped_by_user.delete(chat_id);
+  if (turn.controller.signal.aborted) {
+    mark_user_stop(chat_id);
+  } else {
+    forget_user_stop(chat_id);
+  }
   active.set(chat_id, turn);
   announce_change();
   return turn;
@@ -198,11 +202,11 @@ export const take_steer_active = (chat_id: string, steer_id: string): SteerMessa
 };
 
 export const abort_turn = (chat_id: string, reason: Error): boolean => {
-  const turn = active.get(chat_id);
-  if (!turn) {
+  const controller = active.get(chat_id)?.controller ?? reserved.get(chat_id);
+  if (!controller) {
     return false;
   }
-  turn.controller.abort(reason);
+  controller.abort(reason);
   return true;
 };
 

@@ -1,6 +1,6 @@
 import type { McpServerConfig } from "../../../../shared/settings.ts";
 
-export type McpDraft = { name: string; command: string; args: string; env: string; cwd: string };
+export type McpDraft = { name: string; command: string; args: string; env: string; cwd: string; imported_args?: string[]; imported_env?: Record<string, string> };
 
 export const empty_draft: McpDraft = { name: "", command: "", args: "", env: "", cwd: "" };
 
@@ -17,15 +17,26 @@ export const clean_server_name = (value: string) =>
 
 export const valid_server_name = (value: string) => server_name_pattern.test(value);
 
-export const config_draft = (name: string, config: McpServerConfig): McpDraft => ({
-  name: clean_server_name(name),
-  command: config.command,
-  args: config.args.join("\n"),
-  env: Object.entries(config.env)
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n"),
-  cwd: config.cwd,
-});
+const env_text = (env: Record<string, string>) => Object.entries(env)
+  .map(([key, value]) => `${key}=${value}`)
+  .join("\n");
+
+export const config_draft = (name: string, config: McpServerConfig): McpDraft => {
+  const draft: McpDraft = {
+    name: clean_server_name(name),
+    command: config.command,
+    args: config.args.join("\n"),
+    env: env_text(config.env),
+    cwd: config.cwd,
+  };
+  if (config.args.some((arg) => !arg || arg !== arg.trim() || arg.includes("\n"))) {
+    draft.imported_args = config.args;
+  }
+  if (Object.entries(config.env).some(([key, value]) => key !== key.trim() || key.includes("\n") || value !== value.trim() || value.includes("\n"))) {
+    draft.imported_env = config.env;
+  }
+  return draft;
+};
 
 const lines = (text: string) =>
   text
@@ -41,7 +52,9 @@ export const draft_config = (draft: McpDraft): McpServerConfig => {
       env[line.slice(0, split).trim()] = line.slice(split + 1).trim();
     }
   }
-  return { command: draft.command.trim(), args: lines(draft.args), cwd: draft.cwd.trim(), env, enabled: true, skip_review: false };
+  const args = draft.imported_args && draft.args === draft.imported_args.join("\n") ? draft.imported_args : lines(draft.args);
+  const values = draft.imported_env && draft.env === env_text(draft.imported_env) ? draft.imported_env : env;
+  return { command: draft.command.trim(), args, cwd: draft.cwd.trim(), env: values, enabled: true, skip_review: false };
 };
 
 const entry_draft = (name: string, entry: unknown): McpDraft | null => {

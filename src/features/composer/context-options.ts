@@ -6,7 +6,7 @@ import type { CommandOption } from "./command-menu.ts";
 
 export type ContextOption = { id: string; label: string; hint: string; selected: boolean };
 
-export type CompactOption = ContextOption & { percent: number };
+export type CompactOption = ContextOption & { percent: number; tokens: string };
 
 export type LimitOption = ContextOption & { limit: number | null };
 
@@ -26,13 +26,17 @@ export const auto_compact_options = (t: Translate, model: ModelEntry, setting: M
   const limit = with_context_setting(model, setting).context_length;
   return with_current(compact_percents, current)
     .toSorted((a, b) => a - b)
-    .map((percent) => ({
-      id: `compact:${percent}`,
-      percent,
-      label: t("context.compact_percent", { percent }),
-      hint: t("context.compact_hint", { tokens: compact_tokens(Math.round((limit * percent) / 100)) }),
-      selected: percent === current,
-    }));
+    .map((percent) => {
+      const tokens = compact_tokens(Math.round((limit * percent) / 100));
+      return {
+        id: `compact:${percent}`,
+        percent,
+        tokens,
+        label: t("context.compact_percent", { percent }),
+        hint: t("context.compact_hint", { tokens }),
+        selected: percent === current,
+      };
+    });
 };
 
 export const context_limit_options = (t: Translate, model: ModelEntry, setting: ModelContext | undefined): LimitOption[] => {

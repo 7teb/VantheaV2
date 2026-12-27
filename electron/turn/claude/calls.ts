@@ -101,10 +101,13 @@ export const create_call_registry = (emit: Emitter, turn_signal: AbortSignal): C
   };
 
   const cut = (entry: CallEntry, started: boolean, tail: string): string => {
-    const text = started ? interrupted_text(tail) : not_started_text;
+    const ended = released || turn_signal.aborted;
+    const text = started ? interrupted_text(tail, ended ? "run" : "message") : not_started_text;
     entry.result = { text, carried: [] };
     entry.state = started ? "interrupted" : "not_started";
-    emit({ type: "tool_end", call_id: entry.call_id, status: "cancelled", view: null, error: null, result_text: text });
+    if (!ended) {
+      emit({ type: "tool_end", call_id: entry.call_id, status: "cancelled", view: null, error: null, result_text: text });
+    }
     return text;
   };
 

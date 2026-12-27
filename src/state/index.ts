@@ -28,7 +28,6 @@ import { init_remote_connection } from "./remote-connection.ts";
 import { init_remote } from "./remote.ts";
 import { init_scheduled } from "./scheduled.ts";
 import { init_settings } from "./settings.ts";
-import { init_suggestions } from "./suggestions.ts";
 import { init_terminal } from "./terminal.ts";
 import { init_turn_diff_ui } from "./turn-diff-ui.ts";
 import { init_turn_diff } from "./turn-diff.ts";
@@ -39,7 +38,6 @@ import { init_worktree } from "./worktree.ts";
 export const init_state = (): void => {
   void load_keep_awake();
   init_settings();
-  init_suggestions();
   init_agent_messages();
   init_chats();
   init_window();

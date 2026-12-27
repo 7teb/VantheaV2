@@ -12,6 +12,8 @@ export type McpServerStatus = {
   stderr_tail: string;
 };
 
+export const skill_target_changed = "The skill folder changed or is already in use.";
+
 export type SkillEntry = { slug: string; name: string; description: string; enabled: boolean; files: string[]; source: string; error: string; builtin: boolean; group: string };
 
 export type MemoryRecord = { id: string; text: string; project_path: string; created_at: string };
@@ -29,7 +31,7 @@ export const extensions_channels = {
   "skills:list": invoke<[], SkillEntry[]>(),
   "skills:body": invoke<[slug: string], string>(),
   "skills:set_enabled": invoke<[slug: string, enabled: boolean], SkillEntry[]>(),
-  "skills:remove": invoke<[slug: string], SkillEntry[]>(),
+  "skills:remove": invoke<[slug: string, name: string], SkillEntry[]>(),
   "skills:open_folder": invoke<[], void>(),
   "memory:list": invoke<[], MemoryRecord[]>(),
   "memory:review": invoke<[], MemoryReviewItem[]>(),

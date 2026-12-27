@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { test } from "node:test";
+import { create_chat } from "../electron/chats/store.ts";
+import { chat_root, is_worktree_missing } from "../electron/chats/workspace.ts";
+import { target_work } from "../electron/worktrees/work.ts";
+import { git, skip_without_git, write } from "./git-kit.ts";
+import { project_repo, worktree_env } from "./worktree-kit.ts";
+
+test("deletion still counts work in the checkout when its project subfolder has moved", { skip: skip_without_git }, async () => {
+  const { worktrees } = await worktree_env();
+  const project = await project_repo("wt-prefix", { "packages/app/main.ts": "export {};\n", "packages/app/view.ts": "export {};\n" });
+  const checkout = path.join(worktrees, "1234abcd", "checkout");
+  const branch = "vx/subfolder";
+  const prefix = "packages/app";
+  const base = git(project, "rev-parse", "HEAD").trim();
+  git(project, "worktree", "add", "-q", "-b", branch, checkout, "HEAD");
+  const meta = await create_chat(path.join(project, prefix), { path: checkout, branch, prefix, base, created_at: new Date().toISOString() });
+  const inspect = async () => (await target_work({ kind: "chats", chat_ids: [meta.id] }))[0];
+  await write(checkout, { "README.md": "unsaved change\n" });
+  assert.equal((await inspect())?.changed, 1);
+  await fs.rename(path.join(checkout, prefix), path.join(checkout, "moved"));
+  await assert.rejects(chat_root(meta), is_worktree_missing);
+  const work = await inspect();
+  assert.ok(work);
+  assert.equal(work.missing, false);
+  assert.ok(work.changed > 1);
+  assert.equal(work.branch, branch);
+  await fs.rm(checkout, { recursive: true, force: true });
+  assert.equal((await inspect())?.missing, true);
+});

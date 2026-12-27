@@ -167,7 +167,7 @@ const parse_agent = (value: unknown, now: string): AgentRecord | null => {
     ...parse_workflow_link(raw.workflow),
     ...parse_lead_link(raw, agent_id, profile),
     ...(claude_session ? { claude_session } : {}),
-    ...(raw.interrupt_notice === true || was_running(raw) ? { interrupt_notice: true as const } : {}),
+    ...(runs.at(-1)?.status === "interrupted" && (raw.interrupt_notice === true || was_running(raw)) ? { interrupt_notice: true as const } : {}),
   };
 };
 

@@ -68,6 +68,7 @@ before(async () => {
 });
 
 after(async () => {
+  await writes_settled(data_file);
   await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
@@ -129,6 +130,49 @@ test("cancel kills the process tree and a later exit does not change the status"
   assert.throws(() => cancel_background("bg_missing"), /not found/);
 });
 
+test("late output cannot publish a cancelled task after clearing it", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const task = await start("chat-clear", "Cancel", "job");
+  const child = children.at(-1);
+  assert.ok(child);
+  cancel_background(task.id);
+  const changed: BackgroundTask[] = [];
+  t.after(on_background_changed((entry) => changed.push(entry)));
+  child.stdout.emit("data", "after cancel");
+  t.mock.timers.tick(1001);
+  assert.deepEqual(changed.map((entry) => [entry.status, entry.output_tail]), [["cancelled", "after cancel"]]);
+  changed.length = 0;
+  child.stdout.emit("data", "queued before clear");
+  clear_background(task.chat_id);
+  child.stderr.emit("data", "after clear");
+  child.emit("close", 1);
+  t.mock.timers.tick(1001);
+  assert.deepEqual(list_background(task.chat_id), []);
+  assert.deepEqual(changed, []);
+});
+
+test("post-exit output is visible until removal and removal revokes throttled changes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const task = await start("chat-late", "Detached", "job");
+  const child = children.at(-1);
+  assert.ok(child);
+  child.emit("exit", 0, null);
+  t.mock.timers.tick(exit_grace_ms);
+  const changed: BackgroundTask[] = [];
+  t.after(on_background_changed((entry) => changed.push(entry)));
+  child.stdout.emit("data", "kept");
+  t.mock.timers.tick(1001);
+  assert.deepEqual(changed.map((entry) => [entry.status, entry.output_tail]), [["completed", "kept"]]);
+  child.stderr.emit("data", "queued");
+  remove_chat_background(task.chat_id);
+  t.mock.timers.tick(1001);
+  child.stdout.emit("data", "late");
+  child.emit("close", 0, null);
+  t.mock.timers.tick(1001);
+  assert.equal(changed.length, 1);
+  assert.deepEqual(list_background(task.chat_id), []);
+});
+
 test("the running count of a chat follows starts, exits and cancels and ignores other chats", async () => {
   const first = await start("chat-count", "First", "npm run a");
   const first_child = children.at(-1);
@@ -179,6 +223,44 @@ test("the running limit holds when starts race across the cwd lookup", async () 
   remove_chat_background("chat-limit");
   remove_chat_background("chat-b");
   assert.deepEqual(list_background("chat-limit"), []);
+});
+
+test("removing a chat cancels only its pending launches before spawning", async () => {
+  const count = spawned.length;
+  const removed = start("chat-delete", "Removed", "first");
+  const kept = start("chat-other", "Kept", "second");
+  remove_chat_background("chat-delete");
+  await assert.rejects(removed, /cancelled/);
+  const task = await kept;
+  assert.equal(task.status, "running");
+  assert.deepEqual(spawned.slice(count).map((entry) => entry.command), ["second"]);
+  assert.deepEqual(list_background("chat-delete"), []);
+  remove_chat_background("chat-other");
+});
+
+test("stopping the turn prevents a pending launch but keeps an already running task", async () => {
+  const controller = new AbortController();
+  const input = { chat_id: "chat-stop", turn_id: "turn", project_root: root, cwd: ".", name: "Job", command: "job", shell: "powershell" as const, signal: controller.signal };
+  const launched = await start_background(input);
+  const count = spawned.length;
+  const stopped = start_background(input);
+  controller.abort(new Error("turn stopped"));
+  await assert.rejects(stopped, /turn stopped/);
+  assert.equal(spawned.length, count);
+  assert.deepEqual(list_background(input.chat_id), [launched]);
+  remove_chat_background(input.chat_id);
+});
+
+test("shutdown cancels pending starts before writing the last snapshot", async () => {
+  const count = spawned.length;
+  const pending = start("chat-quit", "Quit", "job");
+  shutdown_background_sync();
+  await assert.rejects(pending, /cancelled/);
+  assert.equal(spawned.length, count);
+  assert.deepEqual(list_background("chat-quit"), []);
+  await writes_settled(data_file);
+  await init_background(options());
+  assert.deepEqual(list_background("chat-quit"), []);
 });
 
 test("shutdown interrupts running tasks atomically and a reload keeps them stopped", async () => {

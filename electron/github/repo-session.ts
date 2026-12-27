@@ -163,7 +163,7 @@ export const create_repo_session = (first: GithubTarget, deps: RepoSessionDeps, 
     if (signal.aborted) return null;
     const { host } = target.repo;
     cli = cli_of(status, host);
-    if (chain && chain.login !== (host_account(status, host)?.login ?? null)) chain = null;
+    if (cause === "refresh" || (chain && chain.login !== (host_account(status, host)?.login ?? null))) chain = null;
     if (!chain) {
       const resolved = await resolve(status, signal, tally);
       if (signal.aborted) return null;

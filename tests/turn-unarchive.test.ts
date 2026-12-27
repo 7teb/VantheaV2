@@ -108,6 +108,12 @@ test("Initialize, Continue, accepting a plan and an agent report turn unarchive 
   }
 });
 
+test("a turn that continues by itself after the Claude limit leaves an archived chat archived", async () => {
+  const chat_id = await archived_chat("worked");
+  assert.ok(await main.start_internal_turn(chat_id, "auto_resume", "go on"));
+  assert.equal(main.chat_meta(chat_id)?.archived, true);
+});
+
 test("editing a message and compacting start turns that unarchive the chat too", async () => {
   const edited = await archived_chat("worked");
   await main.edit_turn(edited, "u1", "look again");

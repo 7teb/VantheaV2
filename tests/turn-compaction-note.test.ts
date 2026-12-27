@@ -7,7 +7,7 @@ import { ModelError } from "../electron/model/errors.ts";
 import type { ApiMessage } from "../electron/model/types.ts";
 import { run_compaction_turn } from "../electron/turn/loop.ts";
 import { compaction_steps, recording, setup, small } from "./turn-compaction-harness.ts";
-import { completed } from "./turn-loop-harness.ts";
+import { completed, ends, tool_call } from "./turn-loop-harness.ts";
 
 const output = (index: number, chars: number): ApiMessage[] => [
   { role: "assistant", content: null, tool_calls: [{ id: `t${index}`, type: "function", function: { name: "read_file", arguments: "{}" } }] },
@@ -15,6 +15,48 @@ const output = (index: number, chars: number): ApiMessage[] => [
 ];
 
 const removed_in = (messages: ApiMessage[] | undefined) => (messages ?? []).filter((message) => message.role === "tool" && message.content === removed_output_stub).length;
+
+for (const scenario of ["refusal", "empty continuation"] as const) {
+  test(`compaction leaves the original context intact after ${scenario}`, async () => {
+    const { stream, calls } = recording((request) => {
+      if (scenario === "refusal") {
+        return completed({ content: "I can't help with that.", finish_reason: "content_filter" });
+      }
+      return request.messages.at(-1)?.content === note_continuation_text ? completed({ content: "  " }) : completed({ content: "Partial note", finish_reason: "length" });
+    });
+    const { h, saved } = setup(stream, "");
+    for (let index = 0; index < 20; index += 1) {
+      h.messages.push({ role: "assistant", content: `fact-${index}` });
+    }
+    const before = structuredClone(h.messages);
+    await run_compaction_turn(h.session, h.messages);
+    assert.deepEqual(saved, []);
+    assert.deepEqual(h.messages, before);
+    assert.deepEqual(ends(h.events).map((end) => end.status), ["failed"]);
+    assert.equal(compaction_steps(h)[0]?.error?.kind, scenario === "refusal" ? "policy" : "note_cut_off");
+    assert.equal(calls.length, scenario === "refusal" ? 1 : 2);
+  });
+}
+
+for (const content of ["", "Checking"]) {
+  test(`a tool call with tools off ${content ? "and text next to it is never saved as the note" : "and no text is asked again"}`, async () => {
+    const { stream, calls } = recording((_request, call) =>
+      call < 3 ? completed({ content, tool_calls: [tool_call("read_file")], finish_reason: "tool_calls" }) : completed({ content: "TASK: fix the parser" }),
+    );
+    const { h, saved } = setup(stream, "");
+    await run_compaction_turn(h.session, h.messages);
+    assert.equal(calls.length, content ? 2 : 3);
+    assert.equal(saved.length, content ? 0 : 1);
+    assert.doesNotMatch(JSON.stringify(saved), /Checking/);
+  });
+}
+
+test("a finished note counts whatever other reason the provider names", async () => {
+  const { stream } = recording(() => completed({ content: "TASK: fix the parser", finish_reason: "tool_calls" }));
+  const { h, saved } = setup(stream, "");
+  await run_compaction_turn(h.session, h.messages);
+  assert.equal(saved.length, 1);
+});
 
 test("a note that is cut off is finished piece by piece and saved whole", async () => {
   const pieces = ["TASK: fix the par", "ser\nSTATE: half", " done\nNEXT: tests"];

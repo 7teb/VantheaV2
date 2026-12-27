@@ -1,6 +1,6 @@
-import { call_on, cdp, ensure_debugger, evaluate_value, type CallResult } from "./cdp.ts";
+import { call_for_object, call_on, cdp, ensure_debugger, evaluate_value, type CallResult } from "./cdp.ts";
 import { resolve_ref } from "./refs.ts";
-import { invalidate_tab, type BrowserTab } from "./state.ts";
+import { error_text, invalidate_tab, type BrowserTab } from "./state.ts";
 import { live_node, resolve_object } from "./target.ts";
 
 export const allowed_keys = new Map<string, number>([
@@ -26,7 +26,23 @@ export const allowed_modifiers = new Map<string, number>([
   ["Shift", 8],
 ]);
 
-const focus_self = `function(){if(this.nodeType!==1)return false;this.focus({preventScroll:true});return document.activeElement===this||this.contains(document.activeElement)}`;
+const focused_field = `function(){
+  const node=this.nodeType===3?this.parentElement:this;
+  const takes_text=(element)=>Boolean(element)&&(element.isContentEditable||/^(input|textarea|select)$/i.test(element.tagName));
+  const focused=()=>{let active=document.activeElement;while(active&&active.shadowRoot&&active.shadowRoot.activeElement)active=active.shadowRoot.activeElement;return active};
+  const own=()=>{
+    if(!node||!node.isConnected)return null;
+    const active=node.getRootNode().activeElement;
+    return active&&(node.contains(active)||(active.isContentEditable&&active.contains(node)))?active:null;
+  };
+  let field=own();
+  if(!field&&node&&(takes_text(node)||!takes_text(focused()))){node.focus({preventScroll:true});field=own()}
+  if(field||takes_text(node))return field;
+  const other=focused();
+  return takes_text(other)?other:null;
+}`;
+
+const still_focused = `function(){return this.isConnected&&this.getRootNode().activeElement===this}`;
 
 const scroll_container = `function(direction,amount){let target=this.nodeType===3?this.parentElement:this;while(target&&target!==document.documentElement){const s=getComputedStyle(target);if(/(auto|scroll)/.test(s.overflowY)&&target.scrollHeight>target.clientHeight)break;target=target.parentElement}const root=target&&target!==document.documentElement?target:document.scrollingElement;const step=amount==="page"?Math.max(1,root.clientHeight*.85):320;if(direction==="start")root.scrollTo({top:0,behavior:"instant"});else if(direction==="end")root.scrollTo({top:root.scrollHeight,behavior:"instant"});else root.scrollBy({top:direction==="up"?-step:step,behavior:"instant"});return true}`;
 
@@ -46,10 +62,12 @@ const dispatch_key = (tab: BrowserTab, key: string, modifiers: string[], session
   return key_event(tab, key, key, virtual_key, modifier_mask(modifiers), session_id, signal);
 };
 
-export const click_point = async (tab: BrowserTab, x: number, y: number, double: boolean, session_id: string, signal: AbortSignal) => {
+export const click_point = async (tab: BrowserTab, x: number, y: number, double: boolean, session_id: string, signal: AbortSignal, check_page?: () => void) => {
+  check_page?.();
   await cdp(tab, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" }, session_id, signal);
   const clicks = double ? [1, 2] : [1];
   for (const count of clicks) {
+    check_page?.();
     await cdp(tab, "Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: count }, session_id, signal);
     await cdp(tab, "Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: count }, session_id, signal);
   }
@@ -87,17 +105,42 @@ export type TypeRequest = { snapshot_id: string; ref: string; text: string; clea
 export const type_ref = async (tab: BrowserTab, request: TypeRequest, signal: AbortSignal) => {
   const target = await ref_target(tab, request.snapshot_id, request.ref, signal);
   const { live } = target;
-  await click_point(tab, live.x, live.y, false, live.session_id, signal);
-  await call_on(tab, live.session_id, live.object_id, focus_self, [], signal);
-  if (request.clear) {
-    await key_event(tab, "a", "KeyA", 65, allowed_modifiers.get("Control") ?? 0, live.session_id, signal);
-    await dispatch_key(tab, "Backspace", [], live.session_id, signal);
+  try {
+    await click_point(tab, live.x, live.y, false, live.session_id, signal);
+    const field = await call_for_object(tab, live.session_id, live.object_id, focused_field, [], signal);
+    if (!field) {
+      throw new Error("The requested field did not get the focus, so nothing was typed. Call browser_snapshot again.");
+    }
+    const has_focus = async () => {
+      try {
+        return evaluate_value(await call_on(tab, live.session_id, field, still_focused, [], signal)) === true;
+      } catch (error) {
+        if (signal.aborted) {
+          throw error;
+        }
+        console.warn(`[browser] checking the focus while typing in tab ${tab.tab_id} failed: ${error_text(error)}`);
+        return false;
+      }
+    };
+    const keep_focus = async (lost: string) => {
+      if (!(await has_focus())) {
+        throw new Error(`${lost} Call browser_snapshot again.`);
+      }
+    };
+    if (request.clear) {
+      await key_event(tab, "a", "KeyA", 65, allowed_modifiers.get("Control") ?? 0, live.session_id, signal);
+      await keep_focus("The field lost the focus, so nothing was typed.");
+      await dispatch_key(tab, "Backspace", [], live.session_id, signal);
+      await keep_focus("The field was cleared and then lost the focus, so the text was not typed.");
+    }
+    await cdp(tab, "Input.insertText", { text: request.text }, live.session_id, signal);
+    if (request.submit) {
+      await keep_focus("The text was typed, but then the focus moved or the page changed, so Enter was not pressed.");
+      await dispatch_key(tab, "Enter", [], live.session_id, signal);
+    }
+  } finally {
+    invalidate_tab(tab, false);
   }
-  await cdp(tab, "Input.insertText", { text: request.text }, live.session_id, signal);
-  if (request.submit) {
-    await dispatch_key(tab, "Enter", [], live.session_id, signal);
-  }
-  invalidate_tab(tab, false);
   return { ref_name: target.ref_name, label: target.ref.name || target.ref.role, protected: live.protected };
 };
 

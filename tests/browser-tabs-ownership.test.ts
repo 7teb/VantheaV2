@@ -239,3 +239,31 @@ test("a visual click runs on the tab its screenshot came from, even after anothe
   assert.equal(other_chat.status, "failed");
   assert.match(other_chat.text, /is not open in this chat/);
 });
+
+for (const event of ["did-fail-load", "render-process-gone"]) {
+  test(`a load wait rejects ${event} and succeeds on the next navigation`, async () => {
+    const tab = browser.open_user_tab("load", "https://a.example/");
+    const wait = () => tool("browser_wait").execute({ chat_id: "load", signal: never, profile: "main" }, { condition: "load" });
+    tab.guest.emit("did-start-loading");
+    const result = wait();
+    await flushed();
+    tab.guest.emit("did-fail-load", {}, -105, "frame error", "https://a.example/frame", false);
+    await flushed();
+    assert.equal(tab.waiters.size, 1);
+    if (event === "did-fail-load") {
+      tab.guest.emit(event, {}, -105, "page error", "https://a.example/", true);
+    } else {
+      tab.guest.emit(event, {}, { reason: "crashed" });
+    }
+    const failed = await result;
+    assert.equal(failed.status, "failed");
+    assert.match(failed.text, event === "did-fail-load" ? /page error/ : /crash/);
+    assert.equal(tab.waiters.size, 0);
+    tab.guest.emit("did-start-loading");
+    const next = wait();
+    await flushed();
+    tab.guest.emit("did-navigate", {}, "https://a.example/ok");
+    tab.guest.emit("did-stop-loading");
+    assert.equal((await next).status, "done");
+  });
+}

@@ -5,7 +5,7 @@ import { parse_hook_fields } from "../../hooks/validate.ts";
 import { find_project } from "../../settings/store.ts";
 import { error_text } from "../../storage/coerce.ts";
 import { define_tool, ToolArgumentError, type ToolContext, type ToolResult } from "../types.ts";
-import { approval_rule, approve_change, card_scope, chat_hook, failed, hook_line, hook_reference, hooks_result, unknown_hook } from "./common.ts";
+import { approval_rule, approve_change, card_scope, chat_hook, failed, hook_conflict, hook_line, hook_reference, hooks_result, unknown_hook } from "./common.ts";
 
 type ScopeKind = HookScope["kind"];
 
@@ -37,7 +37,8 @@ const checked_fields = (raw: Record<string, unknown>): HookFields | string => {
 
 const approve_and_save = async (ctx: ToolContext, action: HookAction, scope: HookScope, fields: HookFields, existing: ScopedHook | null): Promise<ToolResult> => {
   const previous = existing && action === "change" ? hook_fields(existing) : null;
-  const refused = await approve_change(ctx, { kind: "hook", action, scope: card_scope(scope), hook: fields, previous });
+  const decision = await approve_change(ctx, { kind: "hook", action, scope: card_scope(scope), hook: fields, previous });
+  const refused = decision ?? hook_conflict(ctx, existing);
   if (refused) {
     return refused;
   }

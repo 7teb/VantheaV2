@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import type { SteerStep } from "../shared/chat.ts";
+import type { NoticeStep, SteerStep } from "../shared/chat.ts";
 import { bundle, install_dom, quiet_vx, stub_components, type FakeElement } from "./dom-kit.ts";
 
 let client: any;
@@ -20,7 +20,7 @@ before(async () => {
       'export { createElement } from "react";',
       'export { flushSync } from "react-dom";',
       'export { createRoot } from "react-dom/client";',
-      'export { SteerRow } from "./src/features/chat/StepRows.tsx";',
+      'export { NoticeRow, SteerRow } from "./src/features/chat/StepRows.tsx";',
     ],
     [stub_components("StepRows.tsx", {})],
   );
@@ -48,3 +48,15 @@ test("a steer with only attachments shows no empty bubble", () => {
   render(client.createElement(client.SteerRow, { step }));
   assert.equal(with_class("user-bubble").length, 0);
 });
+
+for (const [text, shown] of [
+  ["Rico#1a2b3c4d ended before it read your message msg_1 (info, about lexer.ts).", "Message not read, Rico had finished"],
+  ["Rico#1a2b3c4d ended without an answer to your question msg_1 about lexer.ts; get_agent_status with agent_id agent_1a2b3c4d gives its report.", "Question not answered, Rico had finished"],
+  ["You and Rico#1a2b3c4d are messaging each other without working in between. Continue with your task; an open disagreement belongs in your report.", ""],
+] as const) {
+  test(`a note about messages between agents reads "${shown}"`, () => {
+    const step: NoticeStep = { id: "notice:1", round: 1, kind: "notice", notice: "peer_status", text };
+    render(client.createElement(client.NoticeRow, { step }));
+    assert.equal(container.textContent, shown);
+  });
+}

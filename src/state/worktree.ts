@@ -11,17 +11,16 @@ import { window_store } from "./window.ts";
 
 export type EligibilityLoad = { status: "loading" } | { status: "ready"; value: WorktreeEligibility };
 
-export type WorkLoad = { status: "loading" } | { status: "ready"; work: WorktreeWork[] } | { status: "failed" };
+export type WorkLoad = { status: "ready"; work: WorktreeWork[] } | { status: "failed" };
 
 export type WorktreeState = {
   choices: Record<string, true>;
   eligibility: Record<string, EligibilityLoad>;
-  work: Record<string, WorkLoad>;
   restoring: Record<string, true>;
   restore_errors: Record<string, string>;
 };
 
-export const worktree_store = create_store<WorktreeState>({ choices: {}, eligibility: {}, work: {}, restoring: {}, restore_errors: {} });
+export const worktree_store = create_store<WorktreeState>({ choices: {}, eligibility: {}, restoring: {}, restore_errors: {} });
 
 export const worktree_choice = (key: string): boolean => worktree_store.get().choices[key] === true;
 
@@ -50,15 +49,13 @@ export const load_eligibility = async (project_path: string) => {
 
 export const work_key = (target: WorktreeTarget): string => JSON.stringify(target);
 
-export const load_work = async (target: WorktreeTarget) => {
-  const key = work_key(target);
-  worktree_store.update((state) => ({ ...state, work: { ...state.work, [key]: { status: "loading" } } }));
+export const load_work = async (target: WorktreeTarget): Promise<WorkLoad> => {
   try {
     const work = await api.invoke("worktrees:work", target);
-    worktree_store.update((state) => ({ ...state, work: { ...state.work, [key]: { status: "ready", work } } }));
+    return { status: "ready", work };
   } catch (error) {
-    console.error(`[worktree] worktrees:work failed for ${key}`, error);
-    worktree_store.update((state) => ({ ...state, work: { ...state.work, [key]: { status: "failed" } } }));
+    console.error(`[worktree] worktrees:work failed for ${work_key(target)}`, error);
+    return { status: "failed" };
   }
 };
 

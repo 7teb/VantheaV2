@@ -46,17 +46,20 @@ export const open_pr = async () => {
   if (!at) return;
   const github = github_view_of(github_store.get(), at.root);
   patch(at.root, { ...closed, open: true, branch: branch_of(at.root), base: github.kind === "data" ? github.default_branch : null, writing: true });
+  const pending = pr_of(git_pr_store.get(), at.root);
+  let change: Partial<PrDraft>;
   try {
     const result = await api.invoke("github:write_pr", at.scope);
-    if (result.kind === "text") patch(at.root, { title: result.title, body: result.body, base: result.base, push_first: result.push_first });
-    else if (result.kind === "cli") patch(at.root, { cli: result });
-    else if (result.kind === "no_commits") patch(at.root, { issue: result });
-    else patch(at.root, { issue: { kind: "write_failed", error: result.error } });
+    if (result.kind === "text") change = { title: result.title, body: result.body, base: result.base, push_first: result.push_first };
+    else if (result.kind === "cli") change = { cli: result };
+    else if (result.kind === "no_commits") change = { issue: result };
+    else change = { issue: { kind: "write_failed", error: result.error } };
   } catch (error) {
     console.error(`[github] github:write_pr failed for ${at.root}`, error);
-    patch(at.root, { issue: { kind: "write_failed", error: ipc_error_text(error) } });
-  } finally {
-    patch(at.root, { writing: false });
+    change = { issue: { kind: "write_failed", error: ipc_error_text(error) } };
+  }
+  if (pr_of(git_pr_store.get(), at.root) === pending) {
+    patch(at.root, { ...change, writing: false });
   }
 };
 
@@ -66,20 +69,23 @@ export const create_pr = async () => {
   const draft = pr_of(git_pr_store.get(), at.root);
   if (draft.base === null) return;
   patch(at.root, { creating: true, issue: null });
+  const pending = pr_of(git_pr_store.get(), at.root);
+  let change: Partial<PrDraft>;
   try {
     const result = await api.invoke("github:create_pr", at.scope, { title: draft.title, body: draft.body, base: draft.base });
     if (result.kind === "done") {
-      close_pr(at.root);
+      if (pr_of(git_pr_store.get(), at.root) === pending) close_pr(at.root);
       return;
     }
-    if (result.kind === "cli") patch(at.root, { cli: result });
-    else if (result.kind === "push") patch(at.root, { issue: result.result.kind === "done" ? null : { kind: "push", result: result.result } });
-    else patch(at.root, { issue: result });
+    if (result.kind === "cli") change = { cli: result };
+    else if (result.kind === "push") change = { issue: result.result.kind === "done" ? null : { kind: "push", result: result.result } };
+    else change = { issue: result };
   } catch (error) {
     console.error(`[github] github:create_pr failed for ${at.root}`, error);
-    patch(at.root, { issue: { kind: "failed", error: ipc_error_text(error) } });
-  } finally {
-    git_pr_store.update((state) => (state.drafts[at.root]?.creating ? { drafts: { ...state.drafts, [at.root]: { ...pr_of(state, at.root), creating: false } } } : state));
+    change = { issue: { kind: "failed", error: ipc_error_text(error) } };
+  }
+  if (pr_of(git_pr_store.get(), at.root) === pending) {
+    patch(at.root, { ...change, creating: false });
   }
 };
 

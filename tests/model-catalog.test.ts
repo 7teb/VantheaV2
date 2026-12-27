@@ -111,7 +111,7 @@ test("an effort stored as major maps to the model's Major effort and unknown eff
   assert.equal(find_model(catalog, "missing/model"), null);
 });
 
-test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6, Gemini, DeepSeek, Kimi K3.1 Pro and MiniMax M4 models", () => {
+test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6, Gemini, DeepSeek, Kimi and MiniMax M4 models", () => {
   assert.equal(parse_catalog(minimal()).models[0]?.reasoning_passback, false);
   const catalog = parse_catalog(shipped());
   const passback = catalog.models.filter((model) => model.reasoning_passback).map((model) => model.id);
@@ -135,6 +135,7 @@ test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6
     "google/gemini-4-neon",
     "google/gemini-helium",
     "moonshotai/kimi-k3.1-pro",
+    "moonshotai/kimi-k3.2-flash",
     "deepseek/deepseek-v4.1-flash-1214",
     "minimax/minimax-m4",
   ]);

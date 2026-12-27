@@ -5,8 +5,8 @@ import { use_t } from "../../i18n/index.ts";
 import { open_agent_transcript } from "../../state/agent-team.ts";
 import { background_store } from "../../state/background.ts";
 import { use_store } from "../../state/use-store.ts";
-import { background_status_label } from "./background-status.ts";
-import type { BodyProps } from "./body-types.ts";
+import { background_status_label, row_status_label } from "./background-status.ts";
+import type { BodyProps, ChatBodyProps } from "./body-types.ts";
 import { CommandCard } from "./CommandCard.tsx";
 import { step_outcome } from "./review-notes.ts";
 import { ReviewNotice } from "./ReviewNote.tsx";
@@ -54,9 +54,11 @@ export const CommandBody = ({ view, step }: BodyProps<"command">) => {
   );
 };
 
-export const BackgroundBody = ({ view }: BodyProps<"background">) => {
+export const BackgroundBody = ({ view, chat_id }: ChatBodyProps<"background">) => {
   const t = use_t();
-  const task = use_store(background_store, (state) => state.tasks.find((entry) => entry.id === view.task_id) ?? null);
+  const task = use_store(background_store, (state) => state.chat_id === chat_id ? state.tasks.find((entry) => entry.id === view.task_id) ?? null : null);
+  const listed = use_store(background_store, (state) => state.chat_id === chat_id && state.status === "ready");
+  const status = row_status_label(t, background_status_label, view.status, { status: task?.status ?? null, listed });
   return (
     <CommandCard
       shell={view.shell}
@@ -65,7 +67,7 @@ export const BackgroundBody = ({ view }: BodyProps<"background">) => {
       footer={
         <>
           <span className="command-card-lead">{view.task_id}</span>
-          <span>{background_status_label(t, task?.status ?? view.status)}</span>
+          {status && <span>{status}</span>}
         </>
       }
     />

@@ -16,6 +16,8 @@ Folder: SKILL_DIR, the absolute skill folder that the read_skill result names (`
 
 Run every command with run_command from the project root, so OUT lands in the project. Put SKILL_DIR paths in double quotes, the install path can contain spaces. scaffold.py and check.py need python. The syntax check needs node. The browser check is the check_page tool of VantheaX and needs nothing installed. To read pixels from the shots you need Pillow (`pip install pillow`).
 
+For both modes, scaffold.py stops if any file it would create already exists. When revising a build, keep the existing files and skip scaffolding. For a separate build, choose a fresh output folder.
+
 ## Procedure for Mode A (do all steps in this order)
 
 1. Read the card `styles/<name>.md` for your style (read_skill, file `styles/<name>.md`). Read it fully. The code in it works, start from it.

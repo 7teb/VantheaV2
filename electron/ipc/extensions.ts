@@ -47,8 +47,8 @@ export const register_extensions_ipc = () => {
     await set_skill_enabled(require_string(slug, "skill slug", 200), enabled);
     return skill_entries();
   });
-  handle("skills:remove", async (slug) => {
-    await remove_skill(require_string(slug, "skill slug", 200));
+  handle("skills:remove", async (slug, name) => {
+    await remove_skill(require_string(slug, "skill slug", 200), require_string(name, "skill name", 200));
     return skill_entries();
   });
   handle("skills:open_folder", async () => {

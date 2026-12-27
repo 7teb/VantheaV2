@@ -15,7 +15,7 @@ Stage: `<canvas class="fill" id="h_canvas">` in `.stage.h_lg`, set `background: 
 const canvas = $('#h_canvas'), c = fit_canvas(canvas, size_source), ptr = pointer_in(canvas);
 const src = document.createElement('canvas'), sctx = src.getContext('2d', { willReadFrequently: true });
 const K = 3;                     // source pixels are 3 css pixels
-let SW = 1, SH = 1, gap = 9, mode = 'cmyk';
+let SW = 1, SH = 1, gap = 9, mode = 'cmyk', pr = .22;
 function size_source() { SW = Math.max(8, Math.floor(c.w / K)); SH = Math.max(8, Math.floor(c.h / K)); src.width = SW; src.height = SH; }
 size_source();
 
@@ -46,13 +46,15 @@ function layer(ink, data) {
   for (let v = -R; v < R; v += gap) for (let u = -R; u < R; u += gap) {
     const x = c.w / 2 + u * cs - v * sn, y = c.h / 2 + u * sn + v * cs;
     if (x < 0 || y < 0 || x >= c.w || y >= c.h) continue;
-    const i = (Math.min(SH - 1, Math.floor(y / K)) * SW + Math.min(SW - 1, Math.floor(x / K))) * 4,    // clamp, or the right edge reads the next row cov = clamp(ink.cov(data[i], data[i + 1], data[i + 2]), 0, 1);
+    const i = (Math.min(SH - 1, Math.floor(y / K)) * SW + Math.min(SW - 1, Math.floor(x / K))) * 4;
+    const cov = clamp(ink.cov(data[i], data[i + 1], data[i + 2]), 0, 1);
     const r = Math.sqrt(cov) * gap * .72; if (r < .35) continue;
     ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
   }
   ctx.fill();
 }
-animate_when_visible(canvas, (t) => {
+animate_when_visible(canvas, (t, dt) => {
+  pr = damp(pr, ptr.down ? .34 : .22, 8, dt);
   draw_source(t / 1000);
   const data = sctx.getImageData(0, 0, SW, SH).data, ctx = c.ctx;
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#f4efe4'; ctx.fillRect(0, 0, c.w, c.h);
@@ -64,7 +66,7 @@ seg($('#mode'), (b) => { mode = b.dataset.mode; });
 slider($('#gap'), $('#gap_out'), (v) => { gap = v; });
 ```
 Dot size slider 6 to 18 (it is the grid gap), default 9. At 6 the page draws roughly 86 thousand arcs per frame across four inks, so keep the batching (one path per ink).
-The pointer blob radius must be smoothed, not switched: keep `let pr = .22;` in the state and in the frame `pr = damp(pr, ptr.down ? .34 : .22, 8, dt);` before `draw_source`, then use `pr` as above (pass `dt` into `draw_source`).
+Smooth the pointer radius with `damp` before drawing the source each frame.
 Optional: a Paper grain overlay `<div class="grain">` using an SVG `feTurbulence` data URI with `mix-blend-mode: multiply; opacity: .25`. Optional: tiny registration marks in the corners drawn as 2 thin crossing lines.
 
 ## Controls

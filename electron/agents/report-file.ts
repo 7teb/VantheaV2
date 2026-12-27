@@ -44,8 +44,11 @@ export const ensure_report_file = async (agent: AgentRecord, run: RunRecord): Pr
     ended_at: null,
   };
   const original = report_text(apply_events(state, events));
+  if (!original || run.report.includes(original)) {
+    return write_report_file(agent.agent_id, run.run_id, run.report);
+  }
   const marker = "\n\nLast output:\n";
   const at = run.report.indexOf(marker);
-  const report = original ? (at >= 0 ? `${run.report.slice(0, at)}${marker}${original}` : original) : run.report;
+  const report = at >= 0 ? `${run.report.slice(0, at)}${marker}${original}` : original;
   return write_report_file(agent.agent_id, run.run_id, report);
 };

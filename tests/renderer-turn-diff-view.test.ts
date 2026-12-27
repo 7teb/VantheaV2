@@ -76,6 +76,7 @@ before(async () => {
       'export { init_turn_diff_ui, pick_surface, turn_diff_ui_of, turn_diff_ui_store } from "./src/state/turn-diff-ui.ts";',
       'export { FileChanges } from "./src/features/chat/FileChanges.tsx";',
       'export { TurnDiffList } from "./src/features/docks/files/diff/TurnDiffList.tsx";',
+      'export { TurnDiffRow } from "./src/features/docks/files/diff/TurnDiffRow.tsx";',
       'export { TurnDiffViewer } from "./src/features/docks/files/diff/TurnDiffViewer.tsx";',
     ],
     [stub_components("none", {})],
@@ -262,4 +263,17 @@ test("the viewer loads one file of the shown diff and names binary, missing and 
   await show(async () => ({ kind: "text", lines: [{ kind: "add", text: "hello", old_line: null, new_line: 1 }] }), "new.txt");
   assert.equal(container.matching((element) => element.className === "git-diff").length, 1);
   assert.match(text(), /\+1/);
+});
+
+test("an unreadable text diff is not labeled binary", () => {
+  const row = (binary: boolean) => mount("TurnDiffRow", {
+    entry: diff_entry("notes.txt", "modified", { added: null, removed: null, binary }),
+    active: false,
+    on_open: () => undefined,
+  });
+  row(true);
+  assert.match(text(), /binary/);
+  row(false);
+  assert.match(text(), /notes\.txt/);
+  assert.doesNotMatch(text(), /binary/);
 });

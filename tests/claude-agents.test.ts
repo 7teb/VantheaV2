@@ -8,7 +8,7 @@ import type { Settings } from "../shared/settings.ts";
 import { parse_index } from "../electron/agents/records.ts";
 import { set_agent_continuation, type AgentReport } from "../electron/agents/reports.ts";
 import { clear_chat_agents, continue_agent, deploy_agent, init_agents, type DeployRequest, type RunContext } from "../electron/agents/runner.ts";
-import { get_agent } from "../electron/agents/store.ts";
+import { get_agent, load_context, set_agent_claude_session } from "../electron/agents/store.ts";
 import { claude_runtime, set_claude_runtime, type ClaudeRuntime } from "../electron/claude/runtime.ts";
 import type { ApiMessage, RoundResult } from "../electron/model/types.ts";
 import { run_claude_turn } from "../electron/turn/claude/drive.ts";
@@ -16,7 +16,7 @@ import { init_settings, update_settings } from "../electron/settings/store.ts";
 import type { SecretCodec } from "../electron/storage/secrets.ts";
 import { writes_settled } from "../electron/storage/json-file.ts";
 import { claude_model, fake_runtime, type FakeRuntime } from "./claude-turn-kit.ts";
-import { init, result, text_response } from "./claude-frames.ts";
+import { assistant, delta, init, result, start, stop, text_response } from "./claude-frames.ts";
 import { review_stub } from "./review-stub.ts";
 
 const plain_model: ModelEntry = { ...claude_model, id: "test/plain", claude_code: undefined, label: "Plain" };
@@ -192,6 +192,39 @@ test("an agent whose stored session does not cover its previous run starts a new
   assert.deepEqual(get_agent(agent.agent_id)?.claude_session, { session_id: "sess-new", cwd: project, through_message_id: third.run.run_id });
   await clear_chat_agents(chat_id);
   assert.deepEqual(fake.deleted.at(-1), { session_id: "sess-new", cwd: project });
+});
+
+test("the saved agent context and a fresh session both omit the superseded answer", async () => {
+  fake = fake_runtime();
+  set_claude_runtime(fake.runtime);
+  const first = deploy_agent(deploy("Map the modules."));
+  const opening = await fake.opened();
+  await opening.next_push();
+  opening.send(
+    init("sess-original"),
+    ...text_response("attempt", "Refused attempt", "refusal"),
+    start("replacement"),
+    assistant("replacement", [{ type: "text", text: "Three modules." }], { supersedes: ["u-attempt-1"] }),
+    delta("end_turn"),
+    stop(),
+    result(),
+  );
+  await reported(first.run.run_id);
+  const agent = get_agent(first.agent.agent_id);
+  assert.ok(agent);
+  const saved = await load_context(agent);
+  set_agent_claude_session(agent.agent_id, null);
+  const second = await continue_agent(agent, context("List them."));
+  const seeded = await fake.opened(2);
+  const sent = block_texts((await seeded.next_push()).message.content);
+  seeded.send(init("sess-replacement"), ...text_response("next", "Listed."), result());
+  await reported(second.run.run_id);
+  await clear_chat_agents(chat_id);
+  assert.equal(seeded.options.resume, undefined);
+  assert.match(sent[0], /Three modules\./);
+  assert.doesNotMatch(sent[0], /Refused attempt/);
+  assert.equal(saved[0]?.content, "Map the modules.");
+  assert.deepEqual(texts(saved.filter((entry) => entry.role === "assistant")), ["Three modules."]);
 });
 
 test("the agent index keeps a complete Claude Code session pointer and drops a malformed one", () => {

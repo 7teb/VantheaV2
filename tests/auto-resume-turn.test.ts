@@ -6,7 +6,10 @@ import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build, type Plugin } from "esbuild";
 import type { SDKControlGetUsageResponse } from "@anthropic-ai/claude-agent-sdk";
-import { chat_dirs_in } from "./fixtures/legacy/harness.ts";
+import { hook } from "./hooks-kit.ts";
+import { assistant_message, chat_dirs_in, user_message } from "./fixtures/legacy/harness.ts";
+
+const choice = { model: "anthropic/claude-opus-5.5", effort: "", pro: false };
 
 const stubs: Record<string, string> = {
   electron:
@@ -25,9 +28,10 @@ const main_stubs: Plugin = {
 
 const exports = [
   'export { auto_resume_turn_ended, start_auto_resume, stop_auto_resume } from "./electron/auto-resume/index.ts";',
-  'export { launch_internal_turn } from "./electron/turn/run.ts";',
+  'export { edit_turn, launch_internal_turn, stop_turn } from "./electron/turn/run.ts";',
+  'export { is_active, user_stopped } from "./electron/turn/active.ts";',
   'export { set_turn_finished_hook } from "./electron/turn/drive.ts";',
-  'export { chat_meta, create_chat, flush_all_sync, get_chat, init_chats } from "./electron/chats/store.ts";',
+  'export { append_message, update_meta, chat_meta, create_chat, flush_all_sync, get_chat, init_chats } from "./electron/chats/store.ts";',
   'export { set_storage_root } from "./electron/storage/paths.ts";',
   'export { init_media } from "./electron/media/files.ts";',
   'export { init_settings, update_settings } from "./electron/settings/store.ts";',
@@ -90,7 +94,7 @@ test("a turn stopped by the Claude limit goes on by itself in the same Claude se
   main.set_turn_finished_hook(main.auto_resume_turn_ended);
   main.start_auto_resume(Promise.resolve());
   const chat = await main.create_chat(project);
-  const launched = await main.launch_internal_turn(chat.id, "user", "build the parser", { choice: { model: "anthropic/claude-opus-5.5", effort: "", pro: false }, plan: true });
+  const launched = await main.launch_internal_turn(chat.id, "user", "build the parser", { choice, plan: true });
   const resets = Math.ceil(Date.now() / 1000) + 1;
   (await fake.opened(1)).send(main.init("sess-limit"), main.rate_limit({ status: "rejected", rateLimitType: "five_hour", resetsAt: resets }));
   await launched.finished;
@@ -116,3 +120,53 @@ test("a turn stopped by the Claude limit goes on by itself in the same Claude se
   assert.equal(messages[3].plan, true);
   assert.equal(messages[3].status, "done");
 });
+
+for (const configured of [false, true]) {
+  test(`Stop during removal of the edited tail prevents a query, prompt hook = ${configured}`, async (t) => {
+    const fake = main.fake_runtime();
+    main.set_claude_runtime(fake.runtime);
+    const chat = await main.create_chat(project);
+    const id = chat.id;
+    const attachment = { id: "att_edit_stop.txt", name: "tail.txt", kind: "file" as const, size: 3, mime: "text/plain", vision_note: null };
+    const full = path.join(root, "v2", "media", "attachments", attachment.id);
+    await fs.writeFile(full, "old");
+    for (const message of [user_message("u1", "first"), { ...assistant_message("a1", "old"), plan: true }, user_message("u2", "next", [attachment]), assistant_message("a2", "tail")]) {
+      await main.append_message(id, message);
+    }
+    await main.update_meta(id, { choice });
+    const unlink = fs.unlink;
+    let observed = "";
+    t.mock.method(fs, "unlink", async (file: Parameters<typeof unlink>[0]) => {
+      if (String(file) === full) {
+        observed = (await main.get_chat(id)).messages.at(-1).status;
+        main.stop_turn(id);
+      }
+      await unlink(file);
+    });
+    const hooks = configured ? [hook({ event: "UserPromptSubmit" })] : [];
+    await main.update_settings({ hooks: { global: hooks, projects: {} } });
+    const started = await main.edit_turn(id, "u1", "edited private request");
+    assert.equal(observed, "streaming");
+    await main.until(() => !main.is_active(id) || fake.queries.length > 0, "edit termination or unexpected query");
+    if (fake.queries.length) {
+      main.stop_turn(id);
+    }
+    assert.equal(fake.queries.length, 0);
+    assert.equal(main.user_stopped(id), true);
+    const edited = await main.get_chat(id);
+    const last = edited.messages.at(-1);
+    assert.deepEqual([last.id, last.status, last.last_seq, edited.streaming], [started.message_id, "stopped", 1, false]);
+    await assert.rejects(fs.access(full), { code: "ENOENT" });
+    assert.equal(last.error?.kind, configured ? "hook" : undefined);
+    await main.update_settings({ hooks: { global: [], projects: {} } });
+    const next = await main.launch_internal_turn(id, "user", "new turn", { choice, plan: true });
+    const fresh = await fake.opened(1);
+    assert.equal(main.user_stopped(id), false);
+    const opening = JSON.stringify((await fresh.next_push()).message.content);
+    assert.match(opening, /new turn/);
+    if (configured) assert.doesNotMatch(opening, /edited private request/);
+    fresh.send(main.init("sess-edit"), ...main.text_response("m3", "Ready."), main.result());
+    await next.finished;
+    assert.equal((await main.get_chat(id)).messages.at(-1).status, "done");
+  });
+}

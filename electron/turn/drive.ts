@@ -106,7 +106,7 @@ const opening_hooks = async (plan: TurnPlan, identity: HookIdentity, messages: M
     identity.emit({ type: "end", status: "blocked", error: gate.error });
     return null;
   }
-  if (passed_prompts(messages).length === 1) {
+  if (!identity.signal.aborted && passed_prompts(messages).length === 1) {
     start_title(plan.chat_id, plan.user_request);
   }
   return gate.notes;
@@ -158,6 +158,7 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
     if (!prompt_notes) {
       return;
     }
+    signal.throwIfAborted();
     const settings = get_settings();
     const noted = await note_newest_user(
       loaded.messages.filter((message) => message.id !== plan.message_id),

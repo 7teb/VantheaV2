@@ -54,8 +54,8 @@ export const set_skill_enabled = async (slug: string, enabled: boolean) => {
   skills_store.set(ready(await api.invoke("skills:set_enabled", slug, enabled)));
 };
 
-export const remove_skill = async (slug: string) => {
-  skills_store.set(ready(await api.invoke("skills:remove", slug)));
+export const remove_skill = async (slug: string, name: string) => {
+  skills_store.set(ready(await api.invoke("skills:remove", slug, name)));
 };
 
 export const skill_body = (slug: string) => api.invoke("skills:body", slug);

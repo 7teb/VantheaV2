@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import type { ApprovalDecision, ApprovalRequest } from "../shared/approval.ts";
 import type { HookFields } from "../shared/hooks.ts";
 import { create_chat } from "../electron/chats/store.ts";
+import { find_hook, save_hook } from "../electron/hooks/store.ts";
 import { resolve_decision, wait_for_decision } from "../electron/permissions/approvals.ts";
 import { add_project, get_settings } from "../electron/settings/store.ts";
 import { delete_hook_tool } from "../electron/tools/hooks/delete.ts";
@@ -205,4 +206,44 @@ test("identical fields are done without a card and invalid fields fail without o
 
 test("the review model is never asked about hook changes", () => {
   assert.equal(reviewer.calls.length, 0);
+});
+
+for (const tool of [save_hook_tool, delete_hook_tool]) {
+  test(`${tool.spec.name} preserves an edit made while approval was pending`, async () => {
+    const existing = hook({ command: "Write-Output first" });
+    await set_hooks({ global: [existing], projects: {} });
+    const { ctx } = context(project_chat, yes);
+    const scope = { kind: "global" } as const;
+    const updated = { ...existing, command: "Write-Output second" };
+    ctx.approve = async () => {
+      await save_hook(scope, updated, existing.id);
+      return yes;
+    };
+    const args = tool === save_hook_tool ? { id: existing.id, enabled: false } : { id: existing.id };
+    const result = await tool.execute(ctx, args);
+    assert.deepEqual(find_hook(existing.id), { ...updated, scope });
+    assert.equal(result.status, "failed");
+  });
+}
+
+test("a pending toggle rejects a scope change but tolerates a change to another hook", async () => {
+  const existing = hook();
+  const sibling = hook();
+  await set_hooks({ global: [existing, sibling], projects: {} });
+  const { ctx } = context(project_chat, yes);
+  const scope = { kind: "project", path: project } as const;
+  const toggle = () => save_hook_tool.execute(ctx, { id: existing.id, enabled: false });
+  ctx.approve = async () => {
+    await save_hook(scope, existing, existing.id);
+    return yes;
+  };
+  assert.equal((await toggle()).status, "failed");
+  assert.deepEqual(find_hook(existing.id), { ...existing, scope });
+  ctx.approve = async () => {
+    await save_hook(scope, sibling, sibling.id);
+    return yes;
+  };
+  assert.equal((await toggle()).status, "done");
+  assert.deepEqual(find_hook(existing.id), { ...existing, scope, enabled: false });
+  assert.deepEqual(find_hook(sibling.id), { ...sibling, scope });
 });

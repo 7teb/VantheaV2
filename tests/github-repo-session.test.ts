@@ -262,3 +262,27 @@ test("refresh after a new gh login reads the repository through that account", a
     rig.session.stop();
   }
 });
+
+test("explicit refresh rereads repository metadata when the login stays the same", async () => {
+  let archived = false;
+  const rig = start(routed_client({
+    "repos/7teb/VantheaX": () => reply(200, {
+      full_name: "7teb/VantheaX",
+      default_branch: archived ? "production" : "main",
+      archived,
+    }),
+    "repos/7teb/VantheaX/branches/main": () => reply(200, { commit: { sha: archived ? sha("b") : sha("a") } }),
+  }), { kind: "missing" });
+  try {
+    await wait_until("initial data", () => rig.last()?.kind === "data");
+    assert.equal(last_data(rig).default_branch, "main");
+    assert.equal(last_data(rig).archived, false);
+    archived = true;
+    rig.session.refresh();
+    await wait_until("changed remote head", () => rig.heads.length === 1);
+    assert.equal(last_data(rig).default_branch, "production");
+    assert.equal(last_data(rig).archived, true);
+  } finally {
+    rig.session.stop();
+  }
+});

@@ -3,8 +3,8 @@ import type { Chat, ChatMeta, ChatSummary, ChatWorktree, Message } from "../../s
 import { delete_attachment } from "../media/files.ts";
 import { path_key } from "../storage/paths.ts";
 import { load_chat_index } from "./boot.ts";
-import { compose_chat, delete_chat_files, open_chat_file } from "./files.ts";
-import { flush_chat, forget_saves, persist_index, reset_saves, save_now, save_pending, schedule_save } from "./persist.ts";
+import { compose_chat, delete_search_file, open_chat_file } from "./files.ts";
+import { delete_saved_chat, flush_chat, persist_index, reset_saves, save_edit, save_now, save_pending, schedule_save } from "./persist.ts";
 import { stored_question_states } from "./question-coerce.ts";
 import { attachment_ids, change_refs, same_ids } from "./refs.ts";
 import { settle_streaming } from "./settle.ts";
@@ -21,7 +21,7 @@ const max_cached_chats = 16;
 
 const loading = new Map<string, Promise<ChatBody | null>>();
 
-const deleting = new Set<string>();
+const deleting = new Map<string, Promise<void>>();
 
 export const init_chats = async (options: ChatsInit) => {
   reset_saves();
@@ -185,7 +185,7 @@ export const update_meta = async (chat_id: string, patch: MetaPatch): Promise<Ch
   }
   await persist_index();
   announce(chat_id);
-  return { ...next };
+  return { ...require_meta(chat_id) };
 };
 
 export const archive_all_chats = async (): Promise<{ archived: number; skipped: number }> => {
@@ -227,15 +227,12 @@ export const unarchive_chat = async (chat_id: string): Promise<void> => {
 };
 
 export const delete_chat = async (chat_id: string): Promise<void> => {
-  if (!metas.has(chat_id) || deleting.has(chat_id)) {
-    return;
-  }
-  deleting.add(chat_id);
-  try {
-    await remove_chat(chat_id);
-  } finally {
-    deleting.delete(chat_id);
-  }
+  const pending = deleting.get(chat_id);
+  if (pending) return pending;
+  if (!metas.has(chat_id)) return;
+  const removal = remove_chat(chat_id).finally(() => deleting.delete(chat_id));
+  deleting.set(chat_id, removal);
+  return removal;
 };
 
 const delete_media = async (chat_id: string, ids: Iterable<string>) => {
@@ -253,27 +250,29 @@ export const delete_released = async (chat_id: string, ids: string[]) => {
 };
 
 const remove_chat = async (chat_id: string): Promise<void> => {
-  const meta = require_meta(chat_id);
   const loaded = await ensure_body(chat_id);
-  await forget_saves(chat_id);
-  const body = bodies.get(chat_id) ?? loaded;
-  metas.delete(chat_id);
-  bodies.delete(chat_id);
-  const released = body ? change_refs(attachment_ids(body.messages), new Set()) : [];
-  if (!body) {
-    console.error(`[chats] chat ${chat_id} was unreadable, its attachment references could not be released`);
-  }
-  await delete_chat_files(chat_id);
-  await persist_index();
-  await delete_media(chat_id, released);
-  chat_events().removed(chat_id);
-  for (const listener of removed_listeners) {
-    try {
-      listener(chat_id, meta, body?.claude_session);
-    } catch (error) {
-      console.error(`[chats] cleanup after deleting chat ${chat_id} failed:`, error);
+  let released: string[] = [];
+  await delete_saved_chat(chat_id, () => {
+    const meta = require_meta(chat_id);
+    const body = bodies.get(chat_id) ?? loaded;
+    metas.delete(chat_id);
+    bodies.delete(chat_id);
+    if (body) released = change_refs(attachment_ids(body.messages), new Set());
+    else console.error(`[chats] chat ${chat_id} was unreadable, its attachment references could not be released`);
+    for (const listener of [chat_events().removed, ...removed_listeners]) {
+      try {
+        listener(chat_id, meta, body?.claude_session);
+      } catch (error) {
+        console.error(`[chats] cleanup after deleting chat ${chat_id} failed:`, error);
+      }
     }
+  });
+  const cleanup = await Promise.allSettled([delete_search_file(chat_id), persist_index(), delete_released(chat_id, released)]);
+  for (const result of cleanup) {
+    if (result.status === "rejected") console.error(`[chats] cleanup after deleting chat ${chat_id} failed:`, result.reason);
   }
+  const failed = cleanup.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
 };
 
 const removed_listeners = new Set<ChatRemovedListener>();
@@ -292,7 +291,7 @@ export const project_chat_ids = (project_path: string): string[] => {
 
 export const fork_chat = async (chat_id: string, message_id: string): Promise<ChatMeta> => {
   const body = await require_body(chat_id);
-  const { archived, auto_resume, ...meta } = require_meta(chat_id);
+  const { archived, auto_resume, suggestion, ...meta } = require_meta(chat_id);
   const at = body.messages.findIndex((message) => message.id === message_id);
   if (at < 0) {
     throw new Error(`message ${message_id} not found in chat ${chat_id}`);
@@ -385,8 +384,8 @@ export const truncate_after = async (chat_id: string, message_id: string): Promi
 
 export const set_summary = async (chat_id: string, summary: ChatSummary | null): Promise<void> => {
   const body = await require_body(chat_id);
-  bodies.set(chat_id, { ...body, summary });
-  await save_now(chat_id);
+  await save_edit(require_meta(chat_id), { ...body, summary }, () => bodies.set(chat_id, { ...(bodies.get(chat_id) ?? body), summary }));
+  schedule_save(chat_id);
 };
 
 export const set_streaming = (chat_id: string, streaming: boolean): void => {

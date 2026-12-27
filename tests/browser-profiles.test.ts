@@ -14,7 +14,7 @@ const flushed = () => new Promise((resolve) => setImmediate(resolve));
 const never = new AbortController().signal;
 
 before(async () => {
-  const entry = ['export * from "./electron/browser/tabs.ts";', 'export { sessions } from "./tests/browser-electron-stub.ts";'].join("\n");
+  const entry = ['export { wait_for } from "./electron/browser/wait.ts";', 'export * from "./electron/browser/tabs.ts";', 'export { sessions } from "./tests/browser-electron-stub.ts";'].join("\n");
   const result = await build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: "ts" }, bundle: true, platform: "node", format: "esm", write: false, logLevel: "silent", plugins: [electron_stub] });
   browser = await import("data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64"));
 });
@@ -145,4 +145,40 @@ test("a popup opens in the profile of its opener's chat", () => {
   const popup = browser.active_tab("chat-a");
   assert.notEqual(popup, opener);
   assert.equal(partition_of(popup), partition_of(opener));
+});
+
+for (const pending of ["opening", "queued"]) {
+  test(`closing a tab while ${pending} during profile cleanup refuses the operation`, async () => {
+    const id = "close-" + pending;
+    const old = browser.open_user_tab(id, "about:blank");
+    let release = () => {};
+    session_of(old).wipe_gate = new Promise<void>((resolve) => { release = resolve; });
+    browser.close_tab(id, old.tab_id);
+    const url = "https://a.example/";
+    let ran = false;
+    const work = pending === "opening"
+      ? browser.open_tab(id, url, never)
+      : browser.run_on_tab(id, browser.open_user_tab(id, url).tab_id, never, async () => { ran = true; });
+    const tab = browser.active_tab(id);
+    browser.close_tab(id, tab.tab_id);
+    release();
+    await assert.rejects(work, /closed/);
+    assert.equal(ran, false);
+    assert.equal(tab.waiters.size, 0);
+    assert.equal(tab.busy, 0);
+    assert.deepEqual(tab.guest.loads, []);
+  });
+}
+
+test("closing a tab during an active wait releases it without another poll", async () => {
+  const tab = browser.open_user_tab("close-live", "about:blank");
+  tab.guest.emit("did-start-loading");
+  const pending = browser.run_on_tab("close-live", tab.tab_id, never, () => browser.wait_for(tab, "load", "", 500, never));
+  const result = assert.rejects(pending, /closed/);
+  await flushed();
+  assert.equal(tab.waiters.size, 1);
+  browser.close_tab("close-live", tab.tab_id);
+  await result;
+  assert.equal(tab.waiters.size, 0);
+  assert.equal(tab.busy, 0);
 });

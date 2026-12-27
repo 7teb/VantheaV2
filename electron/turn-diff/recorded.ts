@@ -74,7 +74,8 @@ export const capture_after = async (paths: ChatPaths, record: TurnRecord): Promi
 const load = async (paths: ChatPaths, root: () => Promise<string>, file: string, side: Side, which: "before" | "after"): Promise<Bytes> => {
   if (side === "disk") return read_bytes(path.join(await root(), file), "the current file");
   if (side.slot === null || side.slot === "unread") return side.slot;
-  return read_bytes(slot_file(paths, side.message_id, side.slot, which), `the saved ${which} copy`);
+  const saved = await read_bytes(slot_file(paths, side.message_id, side.slot, which), `the saved ${which} copy`);
+  return saved ?? "unread";
 };
 
 type Texts = { before: string | null; after: string | null; binary: boolean };

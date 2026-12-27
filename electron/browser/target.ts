@@ -54,7 +54,7 @@ const probe_node = `function(){
   };
 }`;
 
-export const hit_test = `function(x,y){const hit=this.ownerDocument.elementFromPoint(x,y);if(!hit)return{ok:false,by:""};const own=this===hit||this.contains(hit)||hit.contains(this)||this.control===hit;return{ok:own,by:own?"":hit.localName}}`;
+export const hit_test = `function(x,y){const hit=(this.isConnected?this.getRootNode():this.ownerDocument).elementFromPoint(x,y);if(!hit)return{ok:false,by:""};const own=this===hit||this.contains(hit)||hit.contains(this)||this.control===hit;return{ok:own,by:own?"":hit.localName}}`;
 
 const visible_label = `function(){for(const label of this.labels||[]){const style=getComputedStyle(label);const box=label.getBoundingClientRect();if(box.width>0&&box.height>0&&style.display!=="none"&&style.visibility==="visible"&&Number(style.opacity)!==0&&style.pointerEvents!=="none")return label}return null}`;
 

@@ -7,7 +7,7 @@ export const mcp: Record<keyof typeof en, string> = {
   "mcp.env_label": "Umgebung",
   "mcp.name_example": "ida-pro-mcp",
   "mcp.command_example": "uvx",
-  "mcp.args_example": "ida-pro-mcp\n--port 8744",
+  "mcp.args_example": "ida-pro-mcp\n--port\n8744",
   "mcp.env_example": "KEY=value",
   "mcp.add": "Server hinzufügen",
   "mcp.save": "Server speichern",

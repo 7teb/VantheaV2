@@ -335,7 +335,7 @@ class FakeMutationObserver {
   takeRecords() { return []; }
 }
 
-export const install_dom = (vx: Vx) => {
+export const install_dom = (vx?: Vx) => {
   const saved = new Map(global_names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   const document = new FakeDocument();
   const window = fake_window(document, { vx });

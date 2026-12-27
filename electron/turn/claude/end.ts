@@ -7,12 +7,12 @@ export type TurnEnd = {
   closing: () => boolean;
   finish: (status: FinalStatus, error?: TurnError | null) => void;
   fail: (error: unknown) => Promise<void>;
-  watch: (shutdown: () => void) => () => void;
+  watch: (shutdown: () => Promise<void>) => () => void;
   done: Promise<void>;
 };
 
 export const create_turn_end = (session: TurnSession, round: () => number, auth_failed: () => void): TurnEnd => {
-  const shutdowns = new Set<() => void>();
+  const shutdowns = new Set<() => Promise<void>>();
   let settled: () => void = () => undefined;
   const done = new Promise<void>((resolve) => {
     settled = resolve;
@@ -21,9 +21,7 @@ export const create_turn_end = (session: TurnSession, round: () => number, auth_
 
   const close = () => {
     closing = true;
-    for (const shutdown of [...shutdowns]) {
-      shutdown();
-    }
+    return Promise.all([...shutdowns].map((shutdown) => shutdown()));
   };
 
   const emit_end = (status: FinalStatus, error: TurnError | null) => {
@@ -40,14 +38,13 @@ export const create_turn_end = (session: TurnSession, round: () => number, auth_
       if (closing) {
         return;
       }
-      close();
-      emit_end(status, error);
+      void close().then(() => emit_end(status, error));
     },
     fail: async (error) => {
       if (closing) {
         return;
       }
-      close();
+      await close();
       const turn_error = end_error(error);
       try {
         await session.hooks?.stop_failure(Math.max(round(), 0), turn_error);
@@ -59,7 +56,7 @@ export const create_turn_end = (session: TurnSession, round: () => number, auth_
     watch: (shutdown) => {
       shutdowns.add(shutdown);
       if (closing) {
-        shutdown();
+        void shutdown();
       }
       return () => {
         shutdowns.delete(shutdown);

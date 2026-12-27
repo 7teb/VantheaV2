@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Chat } from "../shared/chat.ts";
-import type { OpenQuestion } from "../shared/questions.ts";
+import type { OpenQuestion, QuestionStates } from "../shared/questions.ts";
 import { begin_load, empty_chat_view, finish_load, set_questions } from "../src/state/chat-view-reduce.ts";
 import { after_send, current_index, empty_draft, shown_answer, submission, with_answer, with_text, type QuestionDraft } from "../src/state/question-drafts.ts";
+import { bundle, install_dom, quiet_vx } from "./dom-kit.ts";
 
 const open_question = (index: number, options: string[] = ["yes", "no"]): OpenQuestion => ({
   id: `a1:c0_0:${index}`,
@@ -108,4 +109,64 @@ test("question states for an unknown chat or a first load without a chat change 
   assert.equal(set_questions(loading, "c2", { "a1:c0_0:0": "dismissed" }), loading);
   const failed = finish_load(loading, "c1", null);
   assert.equal(set_questions(failed, "c1", { "a1:c0_0:0": "dismissed" }), failed);
+});
+
+test("the newest complete question map survives a delayed first chat snapshot, reload or answer release", async (t) => {
+  const listeners = new Map<string, (payload: unknown) => void>();
+  const replies: { resolve: (value: Chat) => void; reject: (error: Error) => void }[] = [];
+  const dom = install_dom({
+    ...quiet_vx,
+    invoke: () => new Promise<Chat>((resolve, reject) => replies.push({ resolve, reject })),
+    on: (name, listener) => {
+      listeners.set(name, listener);
+      return () => listeners.delete(name);
+    },
+  });
+  const client = await bundle(['export * from "./src/state/chat-view.ts";'], []);
+  t.after(client.init_chat_view());
+  t.after(dom.restore);
+  const updated = (chat_id: string, questions: QuestionStates) => listeners.get("questions:changed")?.({ chat_id, questions });
+  const questions_of = (id: string) => client.chat_view_store.get().entries[id]?.chat?.questions;
+  const closed: QuestionStates = { "a1:c0_0:0": "dismissed" };
+  const sending: QuestionStates = { "a1:c0_0:0": "sending" };
+  const read = (id: string) => {
+    const done = client.load_chat(id);
+    const reply = replies.shift();
+    assert.ok(reply);
+    return { done, ...reply };
+  };
+  const first = read("first");
+  const other = read("other");
+  updated("first", closed);
+  first.resolve(chat("first"));
+  other.resolve({ ...chat("other"), questions: sending });
+  await Promise.all([first.done, other.done]);
+  assert.deepEqual(questions_of("first"), closed);
+  assert.deepEqual(questions_of("other"), sending);
+
+  const reload = read("other");
+  updated("other", {});
+  assert.deepEqual(questions_of("other"), {});
+  reload.resolve({ ...chat("other"), questions: sending });
+  await reload.done;
+  assert.deepEqual(questions_of("other"), {});
+
+  const released = read("released");
+  updated("released", sending);
+  updated("released", {});
+  released.resolve({ ...chat("released"), questions: sending });
+  await released.done;
+  assert.deepEqual(questions_of("released"), {});
+
+  const failed = read("released");
+  updated("released", closed);
+  const logs = t.mock.method(console, "error", () => {});
+  failed.reject(new Error("offline"));
+  await failed.done;
+  assert.equal(logs.mock.callCount(), 1);
+  assert.deepEqual(questions_of("released"), closed);
+  const retry = read("released");
+  retry.resolve(chat("released"));
+  await retry.done;
+  assert.deepEqual(questions_of("released"), {});
 });

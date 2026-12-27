@@ -62,7 +62,7 @@ const BulkRow = ({ name, danger, warning, run }: BulkRowProps) => {
         on_confirm={() => void confirm()}
         on_close={() => set_confirming(false)}
       >
-        {warning && <WorktreeWarning target={warning} />}
+        {(actions) => warning ? <WorktreeWarning open={confirming} target={warning}>{actions}</WorktreeWarning> : actions(false)}
       </ConfirmDialog>
     </SettingsRow>
   );

@@ -43,6 +43,7 @@ export const billing = {
   "billing.key_hint_plan": "Used for image generation, dictation and models outside your plans",
   "billing.error_cancelled": "Sign-in was cancelled",
   "billing.error_declined": "Sign-in was declined in the browser",
+  "billing.wrong_account_remote": "Different account. Switch accounts on the PC.",
   "billing.error_wrong_account": "You signed in with a different account than {email}. Choose Use another account to switch.",
   "billing.error_registration_incomplete": "ChatGPT did not finish registering this app. Try again.",
   "billing.error_token_invalid": "ChatGPT returned a sign-in that could not be verified. Try again.",

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { is_record } from "../storage/coerce.ts";
 
 type Schema = Record<string, unknown>;
@@ -155,8 +156,6 @@ const type_of = (value: unknown): TypeName => {
 
 const type_matches = (wanted: TypeName, actual: TypeName): boolean => wanted === actual || (wanted === "number" && actual === "integer");
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-
 const pointer_part = (key: string | number): string => `/${String(key).replaceAll("~", "~0").replaceAll("/", "~1")}`;
 
 const where = (pointer: string): string => pointer || "the result";
@@ -168,15 +167,16 @@ const validate_node = (schema: Schema, value: unknown, pointer: string, errors: 
     errors.push(`${where(pointer)} must be ${listed.join(" or ")}, got ${actual}`);
     return;
   }
-  if (schema.const !== undefined && !same(schema.const, value)) {
+  if (schema.const !== undefined && !isDeepStrictEqual(schema.const, value)) {
     errors.push(`${where(pointer)} must be ${JSON.stringify(schema.const)}`);
   }
-  if (Array.isArray(schema.enum) && !schema.enum.some((entry) => same(entry, value))) {
+  if (Array.isArray(schema.enum) && !schema.enum.some((entry) => isDeepStrictEqual(entry, value))) {
     errors.push(`${where(pointer)} must be one of ${schema.enum.map((entry) => JSON.stringify(entry)).join(", ")}`);
   }
   if (typeof value === "string") {
-    if (count(schema.minLength) && value.length < (schema.minLength as number)) errors.push(`${where(pointer)} must have at least ${schema.minLength} characters`);
-    if (count(schema.maxLength) && value.length > (schema.maxLength as number)) errors.push(`${where(pointer)} must have at most ${schema.maxLength} characters`);
+    const length = [...value].length;
+    if (count(schema.minLength) && length < (schema.minLength as number)) errors.push(`${where(pointer)} must have at least ${schema.minLength} characters`);
+    if (count(schema.maxLength) && length > (schema.maxLength as number)) errors.push(`${where(pointer)} must have at most ${schema.maxLength} characters`);
     if (typeof schema.pattern === "string" && !new RegExp(schema.pattern, "u").test(value)) errors.push(`${where(pointer)} must match the pattern ${schema.pattern}`);
   }
   if (typeof value === "number") {

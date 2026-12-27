@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { bundle, install_dom, quiet_vx, stub_components } from "./dom-kit.ts";
 import { pane_search, type PaneId } from "../src/features/settings/pane-keywords.ts";
 import { filter_sections } from "../src/features/settings/settings-search.ts";
 import { tables, translate, type Translate } from "../src/i18n/translate.ts";
@@ -42,4 +43,19 @@ test("german queries land on the same panes", () => {
 
 test("a query that matches nothing hides every pane", () => {
   assert.deepEqual(search("en", "zzz-no-such-setting"), []);
+});
+
+test("visible General labels find their real section in both languages", async (t) => {
+  const dom = install_dom(quiet_vx);
+  t.after(() => dom.restore());
+  const client = await bundle(['export { settings_sections } from "./src/features/settings/registry.ts";'], [stub_components("none", {})]);
+  const missing: string[] = [];
+  for (const language of ["en", "de"] as const) {
+    const label: Translate = (key, vars) => translate(language, key, vars);
+    for (const key of ["settings.notifications", "settings.notify_sound", "billing.auto_resume"] as const) {
+      const results = filter_sections(client.settings_sections, label(key), label);
+      if (!results.some((section) => section.id === "general")) missing.push(label(key));
+    }
+  }
+  assert.deepEqual(missing, []);
 });

@@ -2,7 +2,7 @@ import { hook_fields } from "../../../shared/hooks.ts";
 import { chat_project, remove_hook } from "../../hooks/store.ts";
 import { require_string } from "../browser/common.ts";
 import { define_tool } from "../types.ts";
-import { approve_change, card_scope, chat_hook, hook_line, hooks_result, unknown_hook } from "./common.ts";
+import { approve_change, card_scope, chat_hook, hook_conflict, hook_line, hooks_result, unknown_hook } from "./common.ts";
 
 export const delete_hook_tool = define_tool<{ id: string }>({
   spec: {
@@ -22,7 +22,8 @@ export const delete_hook_tool = define_tool<{ id: string }>({
     if (!existing) {
       return unknown_hook(args.id);
     }
-    const refused = await approve_change(ctx, { kind: "hook", action: "delete", scope: card_scope(existing.scope), hook: hook_fields(existing), previous: null });
+    const decision = await approve_change(ctx, { kind: "hook", action: "delete", scope: card_scope(existing.scope), hook: hook_fields(existing), previous: null });
+    const refused = decision ?? hook_conflict(ctx, existing);
     if (refused) {
       return refused;
     }

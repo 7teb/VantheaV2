@@ -5,6 +5,7 @@ import { click_point, viewport, type Viewport } from "./input.ts";
 import { sweep_stores } from "./refs.ts";
 import { error_text, invalidate_tab, random_id, settle_within, tab_url, type Box, type BrowserTab, type SnapshotRef, type Visual, type VisualRegion } from "./state.ts";
 import { describe, live_node } from "./target.ts";
+import type { LiveNode } from "./target.ts";
 
 export type VisionReply = { text: string; finish_reason: string | null };
 
@@ -175,19 +176,21 @@ const region_bitmap = (image: NativeImage, visual: Visual, crop: Box) => {
   return image.crop({ x, y, width, height }).resize({ width: 96, height: 96 }).toBitmap();
 };
 
-export const verify_region = async (tab: BrowserTab, visual: Visual, crop: Box, changed_text: string, signal: AbortSignal): Promise<void> => {
+export const verify_region = async (tab: BrowserTab, visual: Visual, crop: Box, changed_text: string, signal: AbortSignal) => {
   const changed = new Error(`${changed_text} Call ${visual.retake_tool} again.`);
-  if (visual.epoch !== tab.epoch || visual.url !== tab_url(tab) || visual.zoom_factor !== tab.guest.getZoomFactor()) {
-    throw changed;
-  }
+  const check_page = () => {
+    signal.throwIfAborted();
+    if (visual.epoch !== tab.epoch || visual.url !== tab_url(tab) || visual.zoom_factor !== tab.guest.getZoomFactor()) {
+      throw changed;
+    }
+  };
+  check_page();
   const view = await viewport(tab, signal);
   if (view.x !== visual.scroll_x || view.y !== visual.scroll_y) {
     throw changed;
   }
   const current = await capture(tab, signal);
-  if (visual.epoch !== tab.epoch || visual.url !== tab_url(tab) || visual.zoom_factor !== tab.guest.getZoomFactor()) {
-    throw changed;
-  }
+  check_page();
   const size = current.getSize();
   if (size.width !== visual.capture_width || size.height !== visual.capture_height) {
     throw changed;
@@ -195,9 +198,12 @@ export const verify_region = async (tab: BrowserTab, visual: Visual, crop: Box, 
   if (bitmap_difference(region_bitmap(visual.image, visual, crop), region_bitmap(current, visual, crop)) > max_bitmap_difference) {
     throw changed;
   }
+  return check_page;
 };
 
-const semantic_click = async (tab: BrowserTab, point: { x: number; y: number }, signal: AbortSignal): Promise<SemanticClick> => {
+type ClickTarget = { live: LiveNode | null; target: string };
+
+const resolve_click = async (tab: BrowserTab, point: { x: number; y: number }, signal: AbortSignal): Promise<ClickTarget> => {
   await ensure_debugger(tab, signal);
   const hit = await cdp<{ backendNodeId?: number; frameId?: string }>(
     tab,
@@ -207,7 +213,7 @@ const semantic_click = async (tab: BrowserTab, point: { x: number; y: number }, 
     signal,
   );
   if (!hit.backendNodeId) {
-    return { clicked: false, target: "" };
+    return { live: null, target: "" };
   }
   const frames = await read_frames(tab, signal);
   const session_id = frame_session(String(hit.frameId ?? ""), frames, tab.sessions);
@@ -215,29 +221,32 @@ const semantic_click = async (tab: BrowserTab, point: { x: number; y: number }, 
   const node = (partial.nodes ?? []).find((entry) => Number(entry.backendDOMNodeId) === hit.backendNodeId);
   const entry = node ? read_ax_node(node) : null;
   if (!entry || !clickable_roles.has(entry.role)) {
-    return { clicked: false, target: entry?.role ?? "" };
+    return { live: null, target: entry?.role ?? "" };
   }
   const ref: SnapshotRef = { ...entry, frame_id: entry.frame_id || String(hit.frameId ?? ""), session_id, epoch: tab.epoch };
   const live = await live_node(tab, frames, ref, false, signal);
-  await click_point(tab, live.x, live.y, false, live.session_id, signal);
-  return { clicked: true, target: describe(entry) };
+  return { live, target: describe(entry) };
 };
 
-export const click_with_fallback = async (tab: BrowserTab, point: { x: number; y: number }, what: string, signal: AbortSignal): Promise<SemanticClick> => {
-  let semantic: SemanticClick = { clicked: false, target: "" };
+export const click_with_fallback = async (tab: BrowserTab, point: { x: number; y: number }, what: string, signal: AbortSignal, check_page: () => void): Promise<SemanticClick> => {
+  let resolved: ClickTarget = { live: null, target: "" };
   try {
-    semantic = await semantic_click(tab, point, signal);
+    resolved = await resolve_click(tab, point, signal);
   } catch (error) {
     if (signal.aborted) {
       throw error;
     }
-    console.warn(`[browser] semantic click on ${what} in tab ${tab.tab_id} failed, using raw coordinates: ${error_text(error)}`);
+    check_page();
+    console.warn(`[browser] target lookup for ${what} in tab ${tab.tab_id} failed, using raw coordinates: ${error_text(error)}`);
   }
-  if (!semantic.clicked) {
-    await click_point(tab, point.x, point.y, false, "", signal);
+  const { live, target } = resolved;
+  const { x, y } = live ?? point;
+  try {
+    await click_point(tab, x, y, false, live?.session_id ?? "", signal, check_page);
+    return { clicked: live !== null, target };
+  } finally {
+    invalidate_tab(tab, false);
   }
-  invalidate_tab(tab, false);
-  return semantic;
 };
 
 export const visual_click = async (tab: BrowserTab, screenshot_id: string, ref: string, signal: AbortSignal) => {
@@ -249,9 +258,9 @@ export const visual_click = async (tab: BrowserTab, screenshot_id: string, ref: 
   }
   const [top, left, bottom, right] = region.box;
   const crop = { left: left * visual.capture_width, top: top * visual.capture_height, right: right * visual.capture_width, bottom: bottom * visual.capture_height };
-  await verify_region(tab, visual, crop, `Visual target ${region.ref} changed.`, signal);
+  const check_page = await verify_region(tab, visual, crop, `Visual target ${region.ref} changed.`, signal);
   visual.consumed = true;
   const point = { x: ((left + right) / 2) * visual.viewport_width, y: ((top + bottom) / 2) * visual.viewport_height };
-  const semantic = await click_with_fallback(tab, point, `visual target ${ref}`, signal);
+  const semantic = await click_with_fallback(tab, point, `visual target ${ref}`, signal, check_page);
   return { label: region.label, semantic: semantic.clicked };
 };

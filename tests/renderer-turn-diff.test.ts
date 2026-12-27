@@ -113,7 +113,7 @@ test("note sentences name the reason, the detail, every unreadable path and the 
     "The end snapshot of this turn failed (fatal: x), compared with the folder as of @14:09",
   ]);
   assert.deepEqual(texts([{ kind: "unreadable", paths: ["a.txt", "b/c.txt", "d.txt"] }]), ["Git could not read 3 files when the snapshot was taken: a.txt, b/c.txt, d.txt"]);
-  assert.deepEqual(texts([{ kind: "unreadable", paths: ["a.txt"] }], "snapshot", "recorded"), ["1 file could not be read when its content was saved: a.txt"]);
+  assert.deepEqual(texts([{ kind: "unreadable", paths: ["a.txt"] }], "snapshot", "recorded"), ["1 file could not be read: a.txt"]);
   assert.deepEqual(texts([{ kind: "earlier_turns_missing", before: "2026-10-26T09:15:00.000Z" }], "live"), [
     "Turns before @09:15 ran without a snapshot and are not included",
     "Compared with the folder as of @14:09",

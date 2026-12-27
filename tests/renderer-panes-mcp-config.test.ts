@@ -73,3 +73,27 @@ test("server names follow the main-side sanitizer", () => {
   assert.equal(valid_server_name(""), false);
   assert.equal(valid_server_name("x".repeat(41)), false);
 });
+
+test("imported arguments preserve empty, padded and multiline values independently of env edits", () => {
+  const args = ["", " padded ", "line one\nline two", "end\r\n", "ok"];
+  const draft = parse_pasted_config(JSON.stringify({ command: "node", args, env: { FORMAT: "a\nb" } }), "test");
+  assert.ok(draft);
+  assert.deepEqual(draft_config({ ...draft, name: "renamed", env: "NEW= changed " }).args, args);
+  assert.deepEqual(draft_config({ ...draft, args: " one \n two " }).args, ["one", "two"]);
+});
+
+test("imported environment values preserve line breaks and spaces without adding keys", () => {
+  const env = { FORMAT: "a\nOTHER=b", SUFFIX: " pad ", EMPTY: "" };
+  const draft = parse_pasted_config(JSON.stringify({ command: "node", args: [""], env }), "test");
+  assert.ok(draft);
+  assert.deepEqual(draft_config({ ...draft, args: "other" }).env, env);
+  assert.deepEqual(draft_config({ ...draft, env: "KEY= ok " }).env, { KEY: "ok" });
+  assert.deepEqual(draft_config(draft).args, [""]);
+});
+
+test("imported environment keys containing line breaks survive an unrelated edit", () => {
+  const env = { "a\nb": "value" };
+  const draft = parse_pasted_config(JSON.stringify({ command: "node", env }), "test");
+  assert.ok(draft);
+  assert.deepEqual(draft_config({ ...draft, name: "new" }).env, env);
+});

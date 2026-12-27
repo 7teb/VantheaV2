@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { SkillEntry } from "../../shared/ipc/extensions.ts";
+import { skill_target_changed, type SkillEntry } from "../../shared/ipc/extensions.ts";
 import { get_settings, update_settings } from "../settings/store.ts";
 import { as_record, error_code, error_text } from "../storage/coerce.ts";
 import { keep_corrupt, read_json, write_json } from "../storage/json-file.ts";
@@ -196,6 +196,9 @@ export const install_target = (name: string): InstallTarget => {
     return { slug: same.slug, dir: same.dir, replaces: same };
   }
   const slug = skill_slug(name);
+  if (slug === path.basename(registry_file())) {
+    throw new Error(`${slug} is reserved for the skill registry`);
+  }
   if (entries.some((entry) => !entry.builtin && entry.group.toLowerCase() === slug)) {
     throw new Error(`the skills folder has a group folder named ${slug}, a skill named "${name.slice(0, 120)}" cannot be installed over it`);
   }
@@ -203,9 +206,11 @@ export const install_target = (name: string): InstallTarget => {
   return { slug: replaces?.slug ?? slug, dir: replaces?.dir ?? path.join(skills_root(), slug), replaces };
 };
 
-const move_aside = async (from: string, to: string): Promise<boolean> => {
+const changed_target = () => new Error(skill_target_changed);
+
+const folder_exists = async (dir: string): Promise<boolean> => {
   try {
-    await fs.rename(from, to);
+    await fs.lstat(dir);
     return true;
   } catch (error) {
     if (error_code(error) === "ENOENT") {
@@ -214,6 +219,8 @@ const move_aside = async (from: string, to: string): Promise<boolean> => {
     throw error;
   }
 };
+
+const same_skill = (a: SkillRecord | null, b: SkillRecord | null) => a?.dir === b?.dir && a?.name === b?.name;
 
 const staged_file = (staging: string, name: string): string => {
   const file = path.join(staging, name);
@@ -224,8 +231,12 @@ const staged_file = (staging: string, name: string): string => {
   return file;
 };
 
-const install = async (prepared: PreparedSkill): Promise<SkillRecord> => {
-  const { slug, dir: target } = install_target(prepared.name);
+const install = async (prepared: PreparedSkill, reviewed?: SkillRecord | null): Promise<SkillRecord> => {
+  await rescan();
+  const { slug, dir: target, replaces } = install_target(prepared.name);
+  if (reviewed !== undefined && !same_skill(replaces, reviewed)) {
+    throw changed_target();
+  }
   const dir = skills_root();
   const token = skill_slug(prepared.name);
   sequence += 1;
@@ -239,7 +250,13 @@ const install = async (prepared: PreparedSkill): Promise<SkillRecord> => {
     for (const extra of prepared.extras) {
       await fs.writeFile(staged_file(staging, extra.name), extra.content, "utf8");
     }
-    backed_up = await move_aside(target, backup);
+    if (await folder_exists(target)) {
+      if (!replaces) {
+        throw changed_target();
+      }
+      await fs.rename(target, backup);
+      backed_up = true;
+    }
     await fs.rename(staging, target);
   } catch (error) {
     if (backed_up) {
@@ -267,7 +284,7 @@ const install = async (prepared: PreparedSkill): Promise<SkillRecord> => {
   return installed;
 };
 
-export const commit_skill = (prepared: PreparedSkill): Promise<SkillRecord> => exclusive(() => install(prepared));
+export const commit_skill = (prepared: PreparedSkill, reviewed?: SkillRecord | null): Promise<SkillRecord> => exclusive(() => install(prepared, reviewed));
 
 const remove_empty_group = async (dir: string) => {
   if ((await fs.readdir(dir)).length === 0) {
@@ -275,11 +292,16 @@ const remove_empty_group = async (dir: string) => {
   }
 };
 
-export const remove_skill = (slug: string): Promise<void> =>
+export const remove_skill = (slug: string, confirmed_name?: string): Promise<void> =>
   exclusive(async () => {
     const skill = known_skill(slug);
     if (skill.builtin) {
       throw new Error(`${skill.name} is a built-in skill that ships with VantheaX and cannot be removed, disable it instead`);
+    }
+    await rescan();
+    const current = installed_skill(slug);
+    if (current ? current.name !== (confirmed_name ?? skill.name) : await folder_exists(skill.dir)) {
+      throw changed_target();
     }
     await fs.rm(skill.dir, { recursive: true, force: true });
     if (skill.group) {

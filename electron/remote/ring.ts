@@ -43,6 +43,7 @@ export const create_ring = <T>(limit_bytes: number): Ring<T> => {
       bytes += size;
       while (bytes > limit_bytes && head < entries.length) {
         bytes -= entries[head].size;
+        delete entries[head];
         head += 1;
       }
       if (head > 4096 && head * 2 > entries.length) {

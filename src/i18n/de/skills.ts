@@ -4,6 +4,7 @@ export const skills: Record<keyof typeof en, string> = {
   "skills.folder": "Skill-Ordner",
   "skills.open": "Ordner öffnen",
   "skills.reload": "Neu einlesen",
+  "skills.folder_changed": "Skill-Ordner geändert oder belegt",
   "skills.remove": "Entfernen",
   "skills.remove_confirm": "Skill \"{x}\" entfernen? Der Ordner wird gelöscht.",
   "skills.view": "SKILL.md anzeigen",

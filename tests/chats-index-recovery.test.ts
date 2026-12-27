@@ -85,3 +85,19 @@ test("a corrupt index recovers valid files and leaves malformed files untouched"
   assert.deepEqual(list_chats().map((entry) => entry.id), [chat.id]);
   assert.equal(await fs.readFile(damaged, "utf8"), "damaged");
 });
+
+test("a JSON index with no chat list is backed up and recovered from modern files", async () => {
+  const root = await fresh();
+  const chat = await create_chat("");
+  await append_message(chat.id, user_message("current", "Keep this chat"));
+  const index = chat_dirs_in(root).index_file;
+  const original = JSON.stringify({ chats: {}, refs: {} });
+  await fs.writeFile(index, original);
+  await boot_chats(root, await legacy(root, chat.id));
+  assert.equal((await get_chat(chat.id))?.messages[0]?.id, "current");
+  const backup = (await fs.readdir(path.dirname(index))).find((file) => file.startsWith("index.json.corrupt-"));
+  assert.ok(backup);
+  assert.equal(await fs.readFile(path.join(path.dirname(index), backup), "utf8"), original);
+  await boot_chats(root);
+  assert.deepEqual(list_chats().map((entry) => entry.id), [chat.id]);
+});

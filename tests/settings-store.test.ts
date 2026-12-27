@@ -218,3 +218,20 @@ test("update_settings emits once per real change and projects are managed throug
   const stored = JSON.parse(await fs.readFile(files.settings, "utf8"));
   assert.equal(stored.projects.length, 1);
 });
+
+test("a setting that could not be saved is written when the same change is sent again", async () => {
+  const files = await files_in("retry-settings");
+  const options = { files, codec: fake_codec(), on_change: () => undefined };
+  await init_settings(options);
+  const original = files.settings + ".original";
+  await fs.rename(files.settings, original);
+  await fs.mkdir(files.settings);
+  const change = () => update_settings({ language: "de" });
+  await assert.rejects(change(), /writing/);
+  await assert.rejects(change(), /writing/);
+  await fs.rmdir(files.settings);
+  await fs.rename(original, files.settings);
+  await change();
+  await init_settings(options);
+  assert.equal(get_settings().language, "de");
+});

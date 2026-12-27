@@ -111,7 +111,7 @@ export const ProjectGroup = ({ group, chat_total, collapsed, selected, children 
         on_confirm={() => remove_project(project.path).catch(report("remove", project.path))}
         on_close={() => set_confirming(false)}
       >
-        <WorktreeWarning target={{ kind: "project", project_path: project.path }} />
+        {(actions) => <WorktreeWarning open={confirming} target={{ kind: "project", project_path: project.path }}>{actions}</WorktreeWarning>}
       </ConfirmDialog>
     </section>
   );

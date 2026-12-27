@@ -250,7 +250,7 @@ The `#scenes` control needs exactly one button per scene.
 7. All three formats (16:9, 1:1, 9:16) still read. Use the Format control to test. Positions come from fractions of the ad size, never fixed pixels.
 
 ## Pitfalls
-- A fourth layer, or a layer that is not in `brief.md`. check.py compares them.
+- Check the code yourself for extra layers. `check.py` counts layers in `brief.md` and looks for each declared name in the code.
 - Hard coded hex colors inside layers. Use `pal`.
 - The hero hidden behind the text on `left` layout. Move `cx` to the right side.
 - `backdrop-filter` (glass_copy) over a flat background looks like a grey box. Keep a colorful mesh or goo layer behind it.

@@ -11,7 +11,7 @@ export type GitDiffState = { diffs: Record<string, GitLoad<GitFileDiff>>; counts
 
 export const git_diff_store = create_store<GitDiffState>({ diffs: {}, counts: {} });
 
-const inflight = new Set<string>();
+const inflight = new Map<string, symbol>();
 
 const diff_key = (root: string, path: string) => `${root}\n${path}`;
 
@@ -36,7 +36,8 @@ export const load_diff = async (root: string, path: string) => {
   if (inflight.has(key)) {
     return;
   }
-  inflight.add(key);
+  const request = Symbol();
+  inflight.set(key, request);
   set_diff(key, starting);
   let finish: (load: GitLoad<GitFileDiff> | undefined) => GitLoad<GitFileDiff>;
   try {
@@ -45,6 +46,9 @@ export const load_diff = async (root: string, path: string) => {
   } catch (error) {
     console.error(`[git] git:diff failed for ${path} in ${root}`, error);
     finish = (load) => settled(load, "failed", load?.value ?? null);
+  }
+  if (inflight.get(key) !== request) {
+    return;
   }
   inflight.delete(key);
   set_diff(key, finish);
@@ -55,7 +59,7 @@ export const load_counts = async (root: string) => {
   if (inflight.has(key)) {
     return;
   }
-  inflight.add(key);
+  inflight.set(key, Symbol());
   set_counts(root, starting);
   let finish: (load: GitLoad<LineCount[]> | undefined) => GitLoad<LineCount[]>;
   try {
@@ -84,6 +88,7 @@ const mark_stale = (state: GitDiffState, root: string, hit: (path: string) => bo
   for (const [key, load] of Object.entries(state.diffs)) {
     const path = key.startsWith(prefix) ? key.slice(prefix.length) : null;
     if (path !== null && !kept(path)) {
+      inflight.delete(key);
       touched_any = true;
       continue;
     }

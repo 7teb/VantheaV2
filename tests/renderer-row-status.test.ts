@@ -7,6 +7,7 @@ import { agent_status_label, background_status_label } from "../src/features/too
 import { has_body, opens_by_itself } from "../src/features/tools/tool-body.ts";
 import { step_detail } from "../src/features/tools/tool-summary.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
+import { bundle, install_dom, stub_components } from "./dom-kit.ts";
 
 const t: Translate = (key, vars) => translate("en", key, vars);
 
@@ -127,4 +128,49 @@ test("the todo panel keeps an open list, plays out a finished one and forgets it
   assert.equal(shown_todos(null, null), null);
   const reopened = [todo("c", "pending")];
   assert.deepEqual(shown_todos(reopened, leaving), { todos: reopened, leaving: false });
+});
+
+test("expanded background and handed-off command cards follow live status and clearing finished tasks", async (context) => {
+  const calls: unknown[][] = [];
+  const dom = install_dom({ invoke: async (...args) => { calls.push(args); }, on: () => () => {}, send: () => {} });
+  const client = await bundle([
+    'export { createElement } from "react";',
+    'export { flushSync } from "react-dom";',
+    'export { createRoot } from "react-dom/client";',
+    'export { ToolRow } from "./src/features/tools/ToolRow.tsx";',
+    'export { background_store, clear_finished_tasks } from "./src/state/background.ts";',
+  ], [stub_components("none", {})]);
+  const root = client.createRoot(dom.document.body);
+  context.after(() => {
+    root.unmount();
+    dom.restore();
+  });
+  const find = (name: string) => dom.document.body.matching((item) => item.className.split(" ").includes(name))[0];
+  const footer = () => find("command-card-footer").textContent;
+  const list = (chat_id: string, status: string, tasks: unknown[]) => client.flushSync(() => client.background_store.set({ chat_id, status, tasks }));
+  for (const name of ["start_background_task", "run_command"]) {
+    const row = (stored: string) => client.flushSync(() => root.render(client.createElement(client.ToolRow, { key: name, chat_id: "chat", step: step(name, background(stored)) })));
+    list("chat", "ready", [{ id: "bg_1", status: "running", output_tail: "live" }]);
+    row("running");
+    const button = find("tool-row-head");
+    const key = Object.keys(button).find((field) => field.startsWith("__reactProps$"));
+    assert.ok(key);
+    client.flushSync(() => Reflect.get(button, key).onClick());
+    assert.equal(footer(), "bg_1Running");
+    list("chat", "ready", [{ id: "bg_1", status: "completed", output_tail: "done" }]);
+    assert.equal(footer(), "bg_1Completed");
+    assert.equal(find("output-block-pre").textContent, "done");
+    await client.clear_finished_tasks("chat");
+    client.flushSync(() => {});
+    assert.equal(find("tool-row-detail")?.textContent, name === "run_command" ? undefined : "Ended");
+    assert.equal(footer(), "bg_1Ended");
+    list("chat", "loading", []);
+    assert.equal(footer(), "bg_1");
+    list("other", "ready", []);
+    assert.equal(footer(), "bg_1");
+    list("chat", "ready", []);
+    row("failed");
+    assert.equal(footer(), "bg_1Failed");
+  }
+  assert.deepEqual(calls, [["background:clear", "chat"], ["background:clear", "chat"]]);
 });

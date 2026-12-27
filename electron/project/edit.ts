@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { error_code } from "../storage/coerce.ts";
-import { write_file_atomic } from "../storage/json-file.ts";
+import { write_checked_file } from "../storage/json-file.ts";
 import { decode_text, encode_text, looks_binary, plain_utf8, type TextEncoding } from "../storage/text-codec.ts";
 import { ToolFailureError } from "../tools/types.ts";
 import { line_diff, type LineDiff } from "./diff.ts";
@@ -75,6 +75,9 @@ export const prepare_replace = async (
   if (existing === null) {
     throw new ToolFailureError(`${target.relative} does not exist; use write_file to create it`, { kind: "not_in_project", path: target.relative });
   }
+  if (sha256_of(encode_text(existing.text, existing.encoding)) !== existing.sha256) {
+    throw new Error(`${target.relative} has invalid text encoding. A replacement would change other bytes in the file.`);
+  }
   const replacement = apply_replacement(existing.text, old_string, new_string, expected, target.relative);
   check_size(replacement.updated, "The edited file");
   return {
@@ -112,23 +115,28 @@ export const with_dir_lock = async <T>(dir: string, work: () => Promise<T>): Pro
 const stale_edit = (prepared: PreparedEdit, cause?: unknown) =>
   new Error(`${prepared.target.relative} changed on disk after this edit was prepared; read it again and redo the edit`, { cause });
 
-const publish_edit = async (prepared: PreparedEdit): Promise<string> => {
+const check_version = async (prepared: PreparedEdit) => {
   const current = await read_text(prepared.target.target);
   if ((current?.sha256 ?? null) !== prepared.previous_sha256) {
     throw stale_edit(prepared);
   }
-  await write_file_atomic(prepared.target.target, prepared.bytes);
+};
+
+const publish_edit = async (prepared: PreparedEdit, signal?: AbortSignal): Promise<string> => {
+  signal?.throwIfAborted();
+  await write_checked_file(prepared.target.target, prepared.bytes, { signal, check: () => check_version(prepared) });
   invalidate_index(prepared.project_root);
   return sha256_of(prepared.bytes);
 };
 
-export const commit_edit = async (prepared: PreparedEdit): Promise<string> => {
+export const commit_edit = async (prepared: PreparedEdit, signal?: AbortSignal): Promise<string> => {
+  signal?.throwIfAborted();
   const dir = path.dirname(prepared.target.target);
   if (prepared.previous_sha256 === null) {
     await fs.mkdir(dir, { recursive: true });
   }
   try {
-    return await with_dir_lock(dir, () => publish_edit(prepared));
+    return await with_dir_lock(dir, () => publish_edit(prepared, signal));
   } catch (error) {
     if (error_code(error) === "ENOENT") {
       throw stale_edit(prepared, error);

@@ -251,3 +251,58 @@ test("a branch switch clears the commit box and the push notice", async () => {
   assert.equal(actions().commit.message, "");
   assert.equal(actions().push_issue, null);
 });
+
+for (const stage of ["write", "error", "create", "retry"]) {
+  test(`an old pull request ${stage} cannot change a reopened composer`, async () => {
+    const next = { kind: "text", title: "Next", body: "New body", base: "main", push_first: 1 };
+    const creating = stage === "create" || stage === "retry";
+    answers.set("github:write_pr", next);
+    if (creating) await client.open_pr();
+    let finish: (value: unknown) => void = () => undefined;
+    answers.set(creating ? "github:create_pr" : "github:write_pr", new Promise((resolve) => { finish = resolve; }));
+    const first = creating ? client.create_pr() : client.open_pr();
+    if (creating) {
+      client.close_pr(project.path);
+    } else {
+      emit_view(repo({}, { name: "next" }));
+    }
+    answers.set("github:write_pr", next);
+    await client.open_pr();
+    client.set_pr_text(project.path, { title: "My draft" });
+    let complete: (value: unknown) => void = () => undefined;
+    if (stage === "retry") {
+      answers.set("github:create_pr", new Promise((resolve) => { complete = resolve; }));
+    }
+    const second = stage === "retry" ? client.create_pr() : null;
+    const before = draft();
+    if (creating) finish({ kind: "done", number: 2, url: "https://example.test/2" });
+    else if (stage === "error") finish(Promise.reject(new Error("old error")));
+    else finish({ ...next, title: "Stale", push_first: 5 });
+    await first;
+    const after = draft();
+    complete({ kind: "done", number: 3, url: "https://example.test/3" });
+    await second;
+    assert.deepEqual(after, before);
+    if (second) assert.equal(draft().open, false);
+  });
+}
+
+for (const operation of ["write", "commit", "push", "error"]) {
+  test(`a delayed git ${operation} cannot affect the new branch after switching away and back`, async () => {
+    const command = operation === "commit" ? "git:commit_changes" : operation === "push" ? "git:push" : "git:write_message";
+    let finish: (value: unknown) => void = () => undefined;
+    answers.set(command, new Promise((resolve) => { finish = resolve; }));
+    client.set_commit_message(project.path, "First");
+    const pending = operation === "commit" ? client.commit_changes() : operation === "push" ? client.push_branch() : client.write_commit_message();
+    emit_view(repo({}, { name: "next" }));
+    emit_view(changed);
+    client.set_commit_message(project.path, "User message");
+    if (operation === "commit") finish({ kind: "done", hash: "a".repeat(40), left_out: ["x"] });
+    else if (operation === "push") finish({ kind: "rejected", remote: "origin" });
+    else if (operation === "error") finish(Promise.reject(new Error("old failure")));
+    else finish({ kind: "text", text: "Stale" });
+    await pending;
+    assert.equal(actions().push_issue, null);
+    assert.deepEqual(actions().commit, { message: "User message", writing: false, committing: false, issue: null, left_out: [] });
+  });
+}

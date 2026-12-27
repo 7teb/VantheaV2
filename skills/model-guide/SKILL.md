@@ -5,7 +5,7 @@ description: How to choose a model and effort in VantheaX, above all for deploy_
 
 # Model guide
 
-Prices and ids: call `list_models`. It returns the exact model ids that `deploy_agent` and `deploy_agents` take and the current OpenRouter price per 1M input and output tokens of the route each model uses. Prices change, so this skill names none; its benchmark numbers are a snapshot from 2026-12-26 and only show how models compare.
+Prices and ids: call `list_models`. It returns the exact model ids that `deploy_agent` and `deploy_agents` take and the current OpenRouter price per 1M input and output tokens of the route each model uses. Prices change, so this skill names none; its benchmark numbers are a snapshot from 2026-12-26 (Kimi K3.2 Flash from 2026-12-27) and only show how models compare.
 
 A sub-agent on another model or effort than yours has to be deployed with `fork_turns` `none`: by default a new agent starts on a copy of your conversation, and that copy only runs on your model and effort. Without the copy it knows nothing of the chat, so write its prompt as a complete standalone task.
 
@@ -21,7 +21,7 @@ When GPT models is set to ChatGPT plan (Settings > General), list_models still l
 
 ## Benchmarks
 
-Public numbers, read on 2026-12-26. All in percent except the AA Index (0 to 100). A dash means the source has no result for that model. Each column comes from one source with one harness, so compare within a column, not across columns.
+Public numbers, read on 2026-12-26, for Kimi K3.2 Flash on 2026-12-27. All in percent except the AA Index (0 to 100). A dash means the source has no result for that model. Each column comes from one source with one harness, so compare within a column, not across columns.
 
 | Model | AA Index | FrontierCode 2.0 | Terminal-Bench 4.1 | Vibe Code Bench | SWE-bench Multimodal | AutomationBench 1.5 | HLE-Diamond |
 |---|---|---|---|---|---|---|---|
@@ -36,6 +36,7 @@ Public numbers, read on 2026-12-26. All in percent except the AA Index (0 to 100
 | GPT 6.2 Sol | 53.8 | 44.4 | 58.1 | 79.5 | - | - | 64.0 |
 | Claude Sonnet 5.5 | 52.2 | - | 63.6 | 80.9 | 58.3 | 35 | - |
 | GPT 6.1 Terra | 47.1 | 42.1 | 51.0 | 75.5 | - | 24 | 47.3 |
+| Kimi K3.2 Flash | 43.7 | 30.3 | - | - | - | - | 39.3 |
 | MiniMax M4 | 43.4 | 32.9 | 45.0 | 76.4 | 58.5 | - | 43.7 |
 | Kimi K3.1 Pro | 43.2 | 25.5 | 64.1 | 71.5 | - | 45 | 37.3 |
 | DeepSeek V4.1 Flash | 39.6 | 28.4 | 45.0 | 72.9 | - | 14 | 33.1 |
@@ -60,7 +61,7 @@ What the columns measure:
 - AutomationBench 1.5: business tasks across many apps. A task counts only when all five attempts succeed, so it shows how reliably a model chains tool calls. Run by Zapier. zapier.com/benchmarks
 - HLE-Diamond: very hard expert questions, run by Artificial Analysis. Knowledge and reasoning, not coding.
 
-The official Terminal-Bench 4.0 board (tbench.ai) uses each vendor's own agent, so its numbers do not compare with the column above. It has models that column lacks: GPT 6 Astra 58.2, Claude Opus 5 53.9, MiMo V2.6 Pro 27.0, GPT 6 Luna 16.4. Claude Opus 4.6 has no current result on any of these boards.
+The official Terminal-Bench 4.0 board (tbench.ai) uses each vendor's own agent, so its numbers do not compare with the column above. It has models that column lacks: GPT 6 Astra 58.2, Claude Opus 5 53.9, MiMo V2.6 Pro 27.0, GPT 6 Luna 16.4. Claude Opus 4.6 has no current result on any of these boards. Kimi K3.2 Flash came out in the last days before this snapshot, so Vals AI and Zapier have no result for it yet; in the Terminal-Bench 4.1 run of Artificial Analysis it scores 58.6, the same as MiniMax M4, ahead of DeepSeek V4.1 Flash (55.6) and behind Kimi K3.1 Pro (69.2).
 
 ## Score and cost by effort
 
@@ -77,6 +78,7 @@ AA Index and the average cost in USD of one task of that index, at list prices, 
 | Gemini Helium | 25.1 / 0.21 | 39.9 / 0.91 | 50.1 / 2.25 | 55.3 / 3.80 | - |
 | GPT 6.2 Sol | 35.9 / 0.22 | 47.9 / 0.47 | 51.1 / 0.65 | 51.8 / 0.73 | 53.8 / 1.14 |
 | GPT 6.1 Terra | 25.0 / 0.08 | 33.7 / 0.20 | 37.9 / 0.31 | 41.1 / 0.46 | 47.1 / 1.08 |
+| Kimi K3.2 Flash | - | - | - | - | 43.7 / 1.64 |
 | MiniMax M4 | 37.8 / 1.19 | - | - | - | 43.4 / 1.80 |
 | Kimi K3.1 Pro | - | - | - | - | 43.2 / 4.55 |
 | DeepSeek V4.1 Flash | - | - | 37.4 / 1.14 | - | 39.6 / 1.17 |
@@ -108,13 +110,14 @@ Based on the tables above. On a plan the cost column does not apply, but a model
 
 - Hardest work (architecture, a tricky bug, long multi-step changes, a final review): Claude Opus 5.6. It leads the AA Index, and at medium or high it costs far less than at max for a few points less. GPT 6.3 Astra is close behind and leads Terminal-Bench and Vibe Code Bench. Claude Fable 5.2 is as strong and leads HLE-Diamond, but costs about three times as much as Claude Opus 5.6 at max.
 - Strong work at low cost: GPT 6.2 Sol. At high it scores 51.1 for 0.65 USD per task, the best value among the strong models. Good default for demanding workers and reviews.
-- Ordinary coding workers: GPT 6.2 Sol at medium, Claude Sonnet 5.6 at medium or high, or GPT 6.1 Terra at max. DeepSeek V4.1 Flash is an open model for the same kind of job.
+- Ordinary coding workers: GPT 6.2 Sol at medium, Claude Sonnet 5.6 at medium or high, or GPT 6.1 Terra at max. DeepSeek V4.1 Flash is an open model for the same kind of job, and Kimi K3.2 Flash does it too, at a similar low cost.
 - Web interfaces and whole small apps: GPT 6.3 Astra, Claude Fable 5.2, Claude Sonnet 5.6, then Claude Opus 5.6 and Gemini 4 Neon.
 - Long chains of tool calls (many services, MCP servers, forms): Gemini 4 Neon at xhigh, then Claude Opus 5.6, then Gemini Helium at xhigh for half the cost of Neon. They finish the same task five times in a row more often than the rest.
 - Long terminal work: GPT 6.3 Astra, Claude Opus 5.6 and Claude Fable 5.2. Kimi K3.1 Pro is far better here than its AA Index suggests.
 - Cheap helpers for simple jobs (read-only exploration, collecting facts, summaries, small edits): GPT 6 Luna, or GPT 6.1 Terra at medium for a clearly stronger result that is still cheap. Keep GPT 6 Luna away from long terminal work.
 - Claude Haiku 5.5: fast and good at small web apps, but weak in long terminal work and tool chains. At max it costs more than GPT 6.2 Sol, which is much stronger.
-- MiniMax M4, Kimi K3.1 Pro, Qwen 4 Max and GLM 5.4: open or cheaper models in the middle of the table. MiniMax M4 is the best of them on the AA Index and in SWE-bench Multimodal. Take one of them when the user asks for it or when many agents should not run on the same provider.
+- Kimi K3.2 Flash: many parallel helpers with a clear task, such as exploring code, implementing a described change, running tests or extracting data. On the AA Index it is level with Kimi K3.1 Pro at about a third of the cost per task. It writes a lot, about 300,000 output tokens per AA Index task at max, so its low price per token says less than it seems. Moonshot names three weak spots: it overthinks at max, so use low, medium or high for ordinary work; it explains too much, so state the length and form of the report; and it sometimes looks at files outside its task, so name the exact files and folders. Moonshot itself keeps Kimi K3.1 Pro for complex planning and code review.
+- MiniMax M4, Kimi K3.1 Pro, Qwen 4 Max and GLM 5.4: open or cheaper models in the middle of the table. MiniMax M4 is the best of these four on the AA Index and in SWE-bench Multimodal. Take one of them when the user asks for it or when many agents should not run on the same provider.
 - Gemini Helium: quick and strong for its price from high effort on, weak at low. Gemini 4 Carbon scores the same on the AA Index, but costs about 8 USD per task at every effort.
 - MiMo V2.6 Pro: cheap, near the end of the table. Fine for simple work with a clear result.
 - Older versions: Claude Opus 5.5, Claude Sonnet 5.5, GPT 6.1 Sol, GPT 6 Astra, Claude Opus 5, 4.7 and 4.6. Each has a newer or cheaper model above. Use them when the user asks for one; GPT 6.1 Sol on Flex stays a cheap choice for long background work.

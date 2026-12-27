@@ -5,7 +5,7 @@ import { api } from "../api/bridge.ts";
 import type { Delivery } from "../api/smoother.ts";
 import { start_stream } from "../api/stream.ts";
 import { taken_steer_id } from "./chat-drafts.ts";
-import { begin_load, empty_chat_view, fail_load, finish_load, open_entry, receive, set_context, set_questions, stale_chats, type ChatViewState } from "./chat-view-reduce.ts";
+import { begin_load, empty_chat_view, fail_load, finish_load, open_entry, receive, receive_questions, set_context, stale_chats, type ChatViewState } from "./chat-view-reduce.ts";
 import { create_store } from "./create-store.ts";
 import { without } from "./record.ts";
 import { refold_turns } from "./turn-folds.ts";
@@ -41,15 +41,24 @@ const reload_stale = () => {
   }
 };
 
+const chat_requests = new Map<string, symbol>();
+
 export const load_chat = async (chat_id: string) => {
+  const request = Symbol();
+  chat_requests.set(chat_id, request);
   chat_view_store.update((state) => begin_load(state, chat_id));
   try {
     const chat = await api.invoke("chats:get", chat_id);
+    if (chat_requests.get(chat_id) !== request) return;
     chat_view_store.update((state) => finish_load(state, chat_id, chat));
   } catch (error) {
     console.error(`[chat-view] chats:get failed for chat ${chat_id}`, error);
-    chat_view_store.update((state) => fail_load(state, chat_id));
+    if (chat_requests.get(chat_id) === request) {
+      chat_view_store.update((state) => fail_load(state, chat_id));
+    }
     return;
+  } finally {
+    if (chat_requests.get(chat_id) === request) chat_requests.delete(chat_id);
   }
   reload_stale();
 };
@@ -129,7 +138,7 @@ export const init_chat_view = (): (() => void) => {
     api.on("chats:removed", ({ chat_id }) =>
       chat_view_store.update((state) => ({ entries: without(state.entries, chat_id), recent: state.recent.filter((id) => id !== chat_id) })),
     ),
-    api.on("questions:changed", ({ chat_id, questions }) => chat_view_store.update((state) => set_questions(state, chat_id, questions))),
+    api.on("questions:changed", ({ chat_id, questions }) => chat_view_store.update((state) => receive_questions(state, chat_id, questions))),
   ];
   return () => {
     for (const stop of stops) {

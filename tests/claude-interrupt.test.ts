@@ -199,3 +199,30 @@ test("an interrupt stops every tool that runs at the same time", async () => {
   await done;
   assert.deepEqual(ends(h.events), [{ type: "end", status: "done", error: null }]);
 });
+
+for (const status of ["stopped", "failed"] as const) {
+  test(`an executing agent tool keeps its last output in the saved history when the turn ends ${status}`, async () => {
+    const work = make_tool("work", async ({ ctx }) => {
+      ctx.progress({ label: "", lines: 1, output_tail: "first step done" });
+      return until_stopped(ctx);
+    });
+    const { fake, h, done } = begin([work]);
+    const query = await opened(fake);
+    query.send(...tool_response("m1", [{ id: "a", name: "work", input: {} }]));
+    const running = query.call("work", {}, "a");
+    await until(() => h.events.some((event) => event.type === "tool_progress"), "the first step");
+    if (status === "stopped") {
+      h.controller.abort();
+    } else {
+      query.crash(new Error("process exited"));
+    }
+    await done;
+    assert.equal((await running).text, "The turn was stopped.");
+    const error = status === "stopped" ? null : { kind: "claude_process", message: "Claude Code did not start or exited early: process exited" };
+    assert.deepEqual(ends(h.events), [{ type: "end", status, error }]);
+    assert.deepEqual(h.late, []);
+    const replies = h.api_messages.filter((message) => message.role === "tool");
+    assert.equal(replies.length, 1);
+    assert.match(replies[0].content, /^\[interrupted: the run stopped[\s\S]*first step done$/);
+  });
+}

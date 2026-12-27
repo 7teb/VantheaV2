@@ -76,6 +76,7 @@ export const start_background_task_tool = define_tool<StartArgs>({
       }
       const task = await start_background({
         chat_id: ctx.chat_id,
+        signal: ctx.signal,
         turn_id: ctx.turn_id,
         project_root: ctx.project_root,
         cwd: dir.relative,

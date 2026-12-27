@@ -8,6 +8,8 @@ export type JsonRead = { status: "ok"; value: unknown } | { status: "missing" } 
 
 type FileData = string | Uint8Array;
 
+type PublishGuard = { signal?: AbortSignal; check: () => Promise<void> };
+
 type Waiter = { resolve: () => void; reject: (error: unknown) => void };
 
 type FileQueue = { running: boolean; drained: Promise<void>; active: FileData | null; pending: { data: FileData; waiters: Waiter[] } | null };
@@ -32,12 +34,14 @@ const sleep_sync = (ms: number) => {
 
 const strip_bom = (text: string): string => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
 
-const rename_with_retry = async (from: string, to: string, superseded: () => boolean): Promise<boolean> => {
+const rename_with_retry = async (from: string, to: string, superseded: () => boolean, guard?: PublishGuard): Promise<boolean> => {
   for (let attempt = 0; ; attempt += 1) {
-    if (superseded()) {
-      return false;
-    }
     try {
+      await guard?.check();
+      guard?.signal?.throwIfAborted();
+      if (superseded()) {
+        return false;
+      }
       fs.renameSync(from, to);
       return true;
     } catch (error) {
@@ -83,14 +87,17 @@ const write_to_disk_sync = (file: string, data: FileData) => {
   }
 };
 
-const write_once = async (file: string, data: FileData) => {
+const write_once = async (file: string, data: FileData, guard?: PublishGuard) => {
   const generation = generations.get(file) ?? 0;
   const superseded = () => (generations.get(file) ?? 0) !== generation;
   const temp = temp_path(file);
-  await fsp.mkdir(path.dirname(file), { recursive: true });
+  if (!guard) await fsp.mkdir(path.dirname(file), { recursive: true });
   try {
     await write_to_disk(temp, data);
-    const renamed = await rename_with_retry(temp, file, superseded);
+    const renamed = await rename_with_retry(temp, file, superseded, guard);
+    if (!renamed && guard) {
+      throw new Error(`Another write superseded the edit to ${file}`);
+    }
     if (!renamed) {
       await fsp.rm(temp, { force: true });
     }
@@ -99,6 +106,8 @@ const write_once = async (file: string, data: FileData) => {
     throw error;
   }
 };
+
+export const write_checked_file = (file: string, data: FileData, guard: PublishGuard) => write_once(file, data, guard);
 
 const drain = async (file: string, queue: FileQueue) => {
   queue.running = true;

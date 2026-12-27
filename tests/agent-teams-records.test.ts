@@ -125,3 +125,9 @@ test("a run still marked running loads as interrupted with a notice flag that st
     await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
+
+test("a stale interruption flag on a cancelled lead is ignored during recovery", () => {
+  const [lead] = parsed([record("agent_cancelled", { profile: "lead", runs: [run("run_cancelled", "cancelled")], interrupt_notice: true })]);
+  assert.equal(lead.runs.at(-1)?.status, "cancelled");
+  assert.equal(lead.interrupt_notice, undefined);
+});

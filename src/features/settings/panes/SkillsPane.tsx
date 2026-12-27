@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { SkillEntry } from "../../../../shared/ipc/extensions.ts";
+import { skill_target_changed, type SkillEntry } from "../../../../shared/ipc/extensions.ts";
 import { remote_client } from "../../../api/bridge.ts";
 import { Button, IconButton } from "../../../components/Button.tsx";
 import { CollapsibleBody } from "../../../components/Collapsible.tsx";
@@ -44,7 +44,8 @@ const SkillRow = ({ skill }: { skill: SkillEntry }) => {
       await action();
     } catch (failure) {
       console.error(`[settings] ${label} failed for skill ${skill.slug}`, failure);
-      set_error(ipc_error_text(failure));
+      const message = ipc_error_text(failure);
+      set_error(message === skill_target_changed ? t("skills.folder_changed") : message);
     }
   };
 
@@ -113,7 +114,7 @@ const SkillRow = ({ skill }: { skill: SkillEntry }) => {
         confirm_label={t("skills.remove")}
         cancel_label={t("common.cancel")}
         danger
-        on_confirm={() => void run("skills:remove", () => remove_skill(skill.slug))}
+        on_confirm={() => void run("skills:remove", () => remove_skill(skill.slug, skill.name))}
         on_close={() => set_confirming(false)}
       />
     </div>

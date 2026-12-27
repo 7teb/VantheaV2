@@ -4,12 +4,12 @@ A workflow is a JavaScript script the main agent writes and starts with run_work
 
 ## When the agent runs one
 
-There is no switch to turn workflows on; when the main agent runs one depends on Major. With Major off it runs a workflow only when the user explicitly asks for one or names a saved workflow, and splits multi-part work over sub-agents with deploy_agent instead. With Major on it starts workflows and agents on its own whenever parallel work could save time or improve quality.
+There is no switch to turn workflows on; when the main agent runs one depends on Major. With Major off it runs a workflow only when the user explicitly asks for one or names a saved workflow, and starts two or more independent sub-agents together with deploy_agents. With Major on it starts workflows and agents on its own whenever parallel work could save time or improve quality.
 
 ## What runs where
 
 - The script runs in an isolated sandbox (QuickJS compiled to WebAssembly, in its own worker thread). It has no file system, network, Node or Electron access and cannot reach the permission system; only its agents touch the project.
-- Every agent the script starts is an ordinary sub-agent of the chat. It runs under the chat's permission mode at the time the workflow started, asks for approvals like any agent, passes the automatic review, and appears in the agents panel with its transcript. Workflow agents do not count against the limit of 20 agents that deploy_agent can run at once.
+- Every agent the script starts is an ordinary sub-agent of the chat. It runs under the chat's permission mode at the time the workflow started, asks for approvals like any agent, passes the automatic review, and appears in the agents panel with its transcript. Runs started by the workflow do not count against the configurable per-chat agent limit (20 by default). A later run started with continue_agent counts against that limit.
 - Roles: explore (read-only), worker (reads, edits, runs commands; the default), roles defined in the script, and saved roles in `.vantheax\roles\<name>.md` of the project or `%APPDATA%\VantheaX\v2\workflows\roles\`.
 - An agent with `isolation: 'worktree'` works in its own git worktree on its own branch under `%APPDATA%\VantheaX\v2\worktrees`. An unchanged worktree is removed after the agent ends; a changed one is kept. When the app closes while such an agent runs, the next start applies the same rule to its worktree.
 - No limits: no cap on agents, concurrency, rounds or run time. Many agents at once can wait on the provider's rate limit, which the normal retry handles.

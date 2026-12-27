@@ -106,6 +106,7 @@ const dispose = (tab: BrowserTab) => {
   const siblings = chat_tabs(tab.chat_id);
   const index = siblings.indexOf(tab);
   tabs.delete(tab.tab_id);
+  tab.closed.abort(new Error(`Browser tab ${tab.tab_id} was closed.`));
   if (active_ids.get(tab.chat_id) === tab.tab_id) {
     const remaining = siblings.filter((entry) => entry !== tab);
     const next = remaining[Math.min(index, remaining.length - 1)];
@@ -173,6 +174,7 @@ const create_tab = (chat_id: string): BrowserTab => {
     title: "",
     error: "",
     epoch: 1,
+    closed: new AbortController(),
     queue: pending_wipe(partition) ?? Promise.resolve(),
     debugger_attached: false,
     sessions: new Map(),
@@ -231,6 +233,7 @@ export const open_tab = async (chat_id: string, url: string, signal: AbortSignal
       await pause(tab, deadline - Date.now(), signal);
     }
   });
+  tab.closed.signal.throwIfAborted();
   return tab;
 };
 
@@ -289,6 +292,7 @@ export const adopt_tabs = (from: string, to: string) => {
 const queue_tab = <T>(tab: BrowserTab, signal: AbortSignal, work: () => Promise<T>): Promise<T> => {
   const run = tab.queue.then(() => {
     signal.throwIfAborted();
+    tab.closed.signal.throwIfAborted();
     return work();
   });
   tab.queue = Promise.allSettled([run]);

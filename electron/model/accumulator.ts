@@ -129,11 +129,12 @@ export const create_accumulator = (): Accumulator => {
     if (!body) {
       return out;
     }
-    if (body.error !== undefined && body.error !== null) {
-      out.error = read_provider_error(body.error) ?? read_provider_error({ message: JSON.stringify(body.error).slice(0, 300) });
+    const choice = as_record(Array.isArray(body.choices) ? body.choices[0] : null);
+    const error = body.error ?? choice?.error;
+    if (error !== undefined && error !== null) {
+      out.error = read_provider_error(error) ?? read_provider_error({ message: JSON.stringify(error).slice(0, 300) });
     }
     usage = read_usage(body.usage) ?? usage;
-    const choice = as_record(Array.isArray(body.choices) ? body.choices[0] : null);
     if (!choice) {
       return out;
     }
@@ -154,7 +155,8 @@ export const create_accumulator = (): Accumulator => {
       }
     }
     const native = as_string(choice.native_finish_reason);
-    out.finish_reason = native === "refusal" ? "content_filter" : as_string(choice.finish_reason);
+    const reason = as_string(choice.finish_reason);
+    out.finish_reason = native === "refusal" && reason !== "error" ? "content_filter" : reason;
     finish_reason = out.finish_reason || finish_reason;
     native_finish_reason = native || native_finish_reason;
     return out;

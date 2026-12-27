@@ -62,7 +62,16 @@ export const decision_feed = (source: FeedSource, self: ReviewActor, mark: strin
   const records = dedupe(source.records);
   const decisions = dedupe(source.decisions);
   const answers = new Map(decisions.flatMap((decision) => (decision.review_id ? [[decision.review_id, decision] as const] : [])));
-  const merged = new Set(records.map((record) => record.id));
+  const merged = new Map(records.map((record) => [record.id, record]));
+  const expired = new Map<string, string | null>();
+  const human_anchor = (id: string | null) => id !== null && expired.has(id) ? expired.get(id) ?? null : id;
+  for (const decision of decisions) {
+    if (decision.expired) {
+      const record = decision.review_id ? merged.get(decision.review_id) : null;
+      const previous = decision.last_human_id === undefined ? record?.last_human_id ?? null : decision.last_human_id;
+      expired.set(decision.id, human_anchor(previous));
+    }
+  }
   const items = [
     ...records.map((record) => ({ at: record.at, record, decision: answers.get(record.id) ?? null, line: true })),
     ...decisions.map((decision) => ({ at: decision.at, record: null, decision, line: !decision.review_id || !merged.has(decision.review_id) })),
@@ -77,7 +86,7 @@ export const decision_feed = (source: FeedSource, self: ReviewActor, mark: strin
     const { record, decision } = entry;
     if (record && !visible_to(record, self)) continue;
     const status = record ? record_status(record, decision ?? undefined, source.steps) : decision ? answer_status(decision) : review_statuses.user_denied;
-    const anchor = decision ? decision.id : (record?.last_human_id ?? null);
+    const anchor = human_anchor(decision?.id ?? record?.last_human_id ?? null);
     const human_spoke_since = spoke_since(mark, anchor);
     const tool = record?.tool ?? decision?.tool ?? "";
     const action = record?.subject ?? decision?.subject ?? "";

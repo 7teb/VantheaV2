@@ -85,15 +85,20 @@ export const create_resumer = (deps: ResumeDeps): Resumer => {
     }
   };
 
-  const resume = async (chat_id: string, entry: AutoResume) => {
+  const resumable = async (chat_id: string, message_id: string) => {
     const chat = await deps.chat(chat_id);
-    const message = chat?.archived ? null : limited_message(chat, entry.message_id);
+    const message = chat?.archived ? null : limited_message(chat, message_id);
     const model = message ? await deps.plan_model(chat_id) : null;
-    if (!message || !model) {
+    return message && model ? { message, model } : null;
+  };
+
+  const resume = async (chat_id: string, entry: AutoResume) => {
+    const target = await resumable(chat_id, entry.message_id);
+    if (!target) {
       await deps.save(chat_id, null);
       return;
     }
-    const wait = await next_check(chat_id, model);
+    const wait = await next_check(chat_id, target.model);
     if (!running || entry_of(chat_id)?.message_id !== entry.message_id) {
       return;
     }
@@ -101,8 +106,15 @@ export const create_resumer = (deps: ResumeDeps): Resumer => {
       await deps.save(chat_id, { message_id: entry.message_id, at: iso(wait) });
       return;
     }
+    const latest = await resumable(chat_id, entry.message_id);
+    if (!running || entry_of(chat_id)?.message_id !== entry.message_id) {
+      return;
+    }
     await deps.save(chat_id, null);
-    const launched = await deps.launch(chat_id, message.plan);
+    if (!latest) {
+      return;
+    }
+    const launched = await deps.launch(chat_id, latest.message.plan);
     console.info(`[auto-resume] ${launched ? "continued" : "did not continue"} chat ${chat_id} after the Claude limit reset${launched ? "" : ", a turn is already running in it"}`);
   };
 

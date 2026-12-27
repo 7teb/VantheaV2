@@ -11,7 +11,7 @@ import { cap_text, result_cap_tokens } from "../context/estimate.ts";
 import { image_rules } from "../model/image-limits.ts";
 import { as_record } from "../model/json.ts";
 import type { RoundToolCall } from "../model/types.ts";
-import { failure_of, type Tool, type ToolAudio, type ToolContext, type ToolImage, type ToolProfile } from "../tools/types.ts";
+import { failure_of, type ReviewModelCall, type Tool, type ToolAudio, type ToolContext, type ToolImage, type ToolProfile } from "../tools/types.ts";
 import { unoffered_text } from "../tools/unoffered.ts";
 import { audio_part, image_url, type CarrierItem } from "./carriers.ts";
 import type { HookCall } from "../hooks/input.ts";
@@ -101,6 +101,15 @@ const while_waiting = async <T>(trace: CallTrace, signal: AbortSignal, work: () 
   }
 };
 
+const review_call = (session: TurnSession, trace: CallTrace): ReviewModelCall => {
+  const call: ReviewModelCall = (...request) => while_waiting(trace, session.signal, () => session.review.call(...request));
+  const room = session.review.call.prompt_room;
+  if (room) {
+    call.prompt_room = () => while_waiting(trace, session.signal, room);
+  }
+  return call;
+};
+
 export type CallReadings = Pick<ToolContext, "context" | "request">;
 
 const build_context = (session: TurnSession, call_id: string, profile: ToolProfile, image_count: number, readings: CallReadings, trace: CallTrace): ToolContext => ({
@@ -136,7 +145,9 @@ const build_context = (session: TurnSession, call_id: string, profile: ToolProfi
     session.signal.throwIfAborted();
     const record = human_decision(request, decision, session.review.actor, last_human_id(session.chat_id));
     session.emit({ type: "tool_decision", call_id, decision: record });
-    note_human_answer(session.chat_id, record.id, record.at);
+    if (!record.expired) {
+      note_human_answer(session.chat_id, record.id, record.at);
+    }
     await session.mirror_decision?.(record);
     session.emit({ type: "tool_start", call_id });
     return decision;
@@ -146,7 +157,7 @@ const build_context = (session: TurnSession, call_id: string, profile: ToolProfi
     actor: session.review.actor,
     ...(session.review.lead ? { lead: session.review.lead } : {}),
     model: session.review.model,
-    call: (...request) => while_waiting(trace, session.signal, () => session.review.call(...request)),
+    call: review_call(session, trace),
     history: session.review.history,
     record: async (entry) => {
       session.emit({ type: "tool_review", call_id, review: entry });
@@ -286,8 +297,5 @@ export const run_call = async (session: TurnSession, call: EngineCall, profile: 
     ...(heard.stored.length ? { audio: heard.stored } : {}),
     ...(runs.length ? { hooks: runs } : {}),
   });
-  if (post?.kind === "aborted") {
-    return { aborted: true, started: true, tail: "" };
-  }
   return { aborted: false, status: outcome.status, result_text, carried: [...kept.carried, ...heard.carried], plan: call.name === "present_plan" && outcome.status === "done" };
 };

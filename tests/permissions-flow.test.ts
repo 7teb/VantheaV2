@@ -10,7 +10,7 @@ import type { Settings } from "../shared/settings.ts";
 import type { RoundResult } from "../electron/model/types.ts";
 import type { ReviewCall, ReviewModelCall, Tool } from "../electron/tools/types.ts";
 import { append_message, create_chat, flush_chat, get_chat, init_chats, update_message } from "../electron/chats/store.ts";
-import { add_authorization, clear_authorization, set_authorization } from "../electron/permissions/context.ts";
+import { add_authorization, clear_authorization, last_human_id, set_authorization } from "../electron/permissions/context.ts";
 import { chat_decisions, mirror_decision } from "../electron/permissions/decisions.ts";
 import { mcp_command_gate } from "../electron/permissions/mcp-gate.ts";
 import { agent_review, main_review } from "../electron/permissions/review-records.ts";
@@ -245,4 +245,27 @@ test("destructive system commands never run, not even in full mode or through an
   assert.deepEqual(f.executed, []);
   assert.equal(f.asked.length, 0);
   assert.equal(f.reviews.length, 0);
+});
+
+test("two expired cards leave the human marker unchanged live and after reloading until a real answer", async (t) => {
+  const f = await fixture(t, "Check the output.", () => answer("review", "check"));
+  const expired: ApprovalDecision = { approved: false, grant: "once", feedback: "", expired: true };
+  f.answers.push(expired, expired, { approved: false, grant: "once", feedback: "later" });
+  await f.run([{ tool: "run_command", command: "Write-Output first" }, { tool: "run_command", command: "Write-Output second" }]);
+  const live = last_human_id(f.chat_id);
+  await init_chats(f.options);
+  const restored = await get_chat(f.chat_id);
+  assert.ok(restored);
+  set_authorization(f.chat_id, restored.messages);
+  assert.deepEqual((await chat_decisions(f.chat_id)).map((item) => item.expired), [true, true]);
+  assert.deepEqual([live, last_human_id(f.chat_id)], ["human-0", "human-0"]);
+  await f.run([{ tool: "run_command", command: "Write-Output third" }, { tool: "run_command", command: "Write-Output fourth" }]);
+  const flags = (review: Review) => {
+    const latest = new Map(review.lines.map((line) => [line.id, line]));
+    return [...latest.values()].filter((line) => line.status === "not answered").map((line) => line.human_spoke_since);
+  };
+  assert.deepEqual(flags(f.reviews[1]), [false]);
+  assert.deepEqual(flags(f.reviews[2]), [false, false]);
+  assert.deepEqual(flags(f.reviews[3]), [true, true]);
+  assert.deepEqual(f.executed, []);
 });

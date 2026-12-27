@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { build, type Plugin } from "esbuild";
-import type { AssistantMessage } from "../shared/chat.ts";
+import type { AssistantMessage, ChatMeta } from "../shared/chat.ts";
 import { assistant_message, chat_dirs_in, make_root, user_message } from "./fixtures/legacy/harness.ts";
 import { claude_harness } from "./claude-turn-kit.ts";
 import { model } from "./model-stream-harness.ts";
@@ -23,15 +23,29 @@ let main: any;
 let root = "";
 const shown: { chat_id: string; message_id: string; text: string }[] = [];
 
+const boot = () =>
+  main.init_chats({
+    dirs: chat_dirs_in(root),
+    legacy_root: path.join(root, "no-legacy"),
+    events: {
+      changed: (meta: ChatMeta) => {
+        if (meta.suggestion) shown.push({ chat_id: meta.id, ...meta.suggestion });
+      },
+      removed: () => {},
+      appended: () => {},
+      truncated: () => {},
+      questions: () => {},
+    },
+  });
+
 before(async () => {
   const built = await build({
     stdin: {
       contents: [
-        'export { cancel_suggestion, suggest_next_message } from "./electron/suggest/index.ts";',
-        'export { append_message, create_chat, flush_all_sync, init_chats } from "./electron/chats/store.ts";',
+        'export { cancel_suggestion, drop_suggestion, suggest_next_message } from "./electron/suggest/index.ts";',
+        'export { append_message, chat_meta, create_chat, flush_all_sync, fork_chat, init_chats } from "./electron/chats/store.ts";',
         'export { init_settings, update_settings } from "./electron/settings/store.ts";',
         'export { set_storage_root } from "./electron/storage/paths.ts";',
-        'export { add_event_tap } from "./electron/ipc/handle.ts";',
         'export { release_chat, reserve_chat } from "./electron/turn/active.ts";',
       ].join("\n"),
       resolveDir: process.cwd(),
@@ -58,16 +72,7 @@ before(async () => {
     codec: { available: () => false, encrypt: () => "", decrypt: () => "" },
     on_change: () => undefined,
   });
-  await main.init_chats({
-    dirs: chat_dirs_in(root),
-    legacy_root: path.join(root, "no-legacy"),
-    events: { changed: () => {}, removed: () => {}, appended: () => {}, truncated: () => {}, questions: () => {} },
-  });
-  main.add_event_tap((_target: unknown, name: string, payload: any) => {
-    if (name === "chats:suggestion") {
-      shown.push(payload);
-    }
-  });
+  await boot();
 });
 
 after(async () => {
@@ -131,4 +136,18 @@ test("a suggestion that arrives after the user moved on is dropped", async () =>
   });
   await main.suggest_next_message(answered.turn);
   assert.deepEqual(texts_of(answered.chat_id), []);
+});
+
+test("a suggestion survives a restart until it is used up, and a fork does not take it over", async () => {
+  const { chat_id, turn } = await finished_turn("done", async () => "Fix both bugs.");
+  await main.suggest_next_message(turn);
+  const suggestion = { message_id: "a1", text: "Fix both bugs." };
+  main.flush_all_sync();
+  await boot();
+  assert.deepEqual(main.chat_meta(chat_id).suggestion, suggestion);
+  assert.equal((await main.fork_chat(chat_id, "a1")).suggestion, undefined);
+  main.drop_suggestion(chat_id);
+  main.flush_all_sync();
+  await boot();
+  assert.equal(main.chat_meta(chat_id).suggestion, undefined);
 });

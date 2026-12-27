@@ -1,6 +1,6 @@
 import type { ProjectEntry } from "../../shared/settings.ts";
 import { api } from "../api/bridge.ts";
-import { reload_settings, settings_store } from "./settings.ts";
+import { apply_settings_reply, reload_settings } from "./settings.ts";
 import { start_new_chat, ui_store } from "./ui.ts";
 
 const adopt = async (entry: ProjectEntry | null, accept: () => boolean = () => true) => {
@@ -26,19 +26,19 @@ export const create_project = async (name: string, folder: string | null, accept
 };
 
 export const rename_project = async (path: string, name: string) => {
-  settings_store.set(await api.invoke("projects:update", path, { name }));
+  await apply_settings_reply(api.invoke("projects:update", path, { name }));
 };
 
 export const set_project_pinned = async (path: string, pinned: boolean) => {
-  settings_store.set(await api.invoke("projects:update", path, { pinned }));
+  await apply_settings_reply(api.invoke("projects:update", path, { pinned }));
 };
 
 export const remove_all_projects = async () => {
-  settings_store.set(await api.invoke("projects:remove_all"));
+  await apply_settings_reply(api.invoke("projects:remove_all"));
 };
 
 export const remove_project = async (path: string) => {
-  settings_store.set(await api.invoke("projects:remove", path));
+  await apply_settings_reply(api.invoke("projects:remove", path));
   if (ui_store.get().project_path === path && ui_store.get().active_chat_id === null) {
     start_new_chat("");
   }

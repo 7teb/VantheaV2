@@ -1,6 +1,6 @@
 import type { ChatMeta } from "../../shared/chat.ts";
 import { write_file_atomic, write_file_atomic_sync, write_json, write_json_sync } from "../storage/json-file.ts";
-import { chat_file, encode_chat, encode_chat_sync, search_file, search_text, serialize_index } from "./files.ts";
+import { chat_file, delete_chat_file, encode_chat, encode_chat_sync, search_file, search_text, serialize_index } from "./files.ts";
 import { bodies, chat_dirs, metas, type ChatBody } from "./state.ts";
 
 type SaveState = { dirty: boolean; writing: boolean; timer: ReturnType<typeof setTimeout> | null; last_write: number; chain: Promise<void> };
@@ -123,15 +123,23 @@ export const save_pending = (chat_id: string): boolean => {
   return Boolean(state && (state.dirty || state.writing || state.timer));
 };
 
-export const forget_saves = async (chat_id: string) => {
-  const state = saves.get(chat_id);
-  if (!state) {
-    return;
-  }
+export const delete_saved_chat = (chat_id: string, commit: () => void): Promise<void> => {
+  const state = save_state(chat_id);
   clear_timer(state);
-  state.dirty = false;
-  await state.chain;
-  saves.delete(chat_id);
+  const run = state.chain.then(async () => {
+    if (closed) throw new Error(`chat ${chat_id} closed before deletion`);
+    await delete_chat_file(chat_id);
+    if (closed) await delete_chat_file(chat_id);
+    clear_timer(state);
+    state.dirty = false;
+    saves.delete(chat_id);
+    commit();
+  });
+  state.chain = run.catch((error) => {
+    console.error(`[chats] deleting chat ${chat_id} failed:`, error);
+    if (state.dirty && !closed) schedule_save(chat_id);
+  });
+  return run;
 };
 
 export const reset_saves = () => {

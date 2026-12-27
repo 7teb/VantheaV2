@@ -70,6 +70,7 @@ const start_tokens = (usage: StartUsage | null): Tokens => ({
 export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], calls: CallRegistry): Rounds => {
   const scope = session.call_scope ?? session.message_id;
   const held: ApiMessage[] = [];
+  const assistants = new Map<number, ApiAssistantMessage>();
   let current: Round | null = null;
   let completed = 0;
   let last_text = "";
@@ -110,11 +111,11 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
     const round = current;
     if (round && !round.flushed) {
       round.flushed = true;
-      if (round.cut && !round.text.trim() && !calls.of_round(round.number).length) {
+      const entries = calls.of_round(round.number);
+      if ((round.cut || round.retried) && !round.text.trim() && !round.reasoning && !entries.length) {
         api_messages.push(...held.splice(0));
         return;
       }
-      const entries = calls.of_round(round.number);
       const assistant: ApiAssistantMessage = { role: "assistant", content: round.text || null };
       if (entries.length) {
         assistant.tool_calls = entries.map((entry) => ({
@@ -127,6 +128,7 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
         assistant.reasoning = round.reasoning;
       }
       api_messages.push(assistant);
+      assistants.set(round.number, assistant);
       for (const entry of entries) {
         if (entry.result) {
           api_messages.push({ role: "tool", tool_call_id: api_call_id(scope, entry.call_id), content: entry.result.text });
@@ -223,6 +225,17 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
       session.emit({ type: "response_cut", round: current.number });
     },
     retry: (round, attempt, max, reason, wait_ms) => {
+      const previous = assistants.get(round);
+      if (previous) {
+        assistants.delete(round);
+        if (previous.tool_calls?.length) {
+          previous.content = null;
+          delete previous.reasoning;
+        } else {
+          const index = api_messages.indexOf(previous);
+          if (index >= 0) api_messages.splice(index, 1);
+        }
+      }
       if (current && current.number === round) {
         current.callbacks.on_retry(attempt, max, reason, wait_ms);
         return;

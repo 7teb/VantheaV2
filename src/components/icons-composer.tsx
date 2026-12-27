@@ -21,15 +21,8 @@ export const TaskDoneIcon = (props: IconProps) => (
   </Icon>
 );
 
-const task_dots = Array.from({ length: 8 }, (_, index) => {
-  const angle = (index * Math.PI) / 4;
-  return { index, x: (8 + 6 * Math.cos(angle)).toFixed(3), y: (8 + 6 * Math.sin(angle)).toFixed(3) };
-});
-
 export const TaskOpenIcon = (props: IconProps) => (
-  <Icon stroke="none" {...props}>
-    {task_dots.map((dot) => (
-      <circle key={dot.index} cx={dot.x} cy={dot.y} r="1" fill="currentColor" />
-    ))}
+  <Icon strokeWidth={1.5} {...props}>
+    <circle cx="8" cy="8" r="6.25" strokeDasharray="1.9 3.009" strokeDashoffset="0.95" />
   </Icon>
 );

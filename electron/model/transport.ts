@@ -38,6 +38,28 @@ export const abortable_sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", finish, { once: true });
   });
 
+export const until_aborted = <T>(start: () => Promise<T>, signal: AbortSignal) =>
+  new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const pending = start();
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    pending.then(
+      (value) => {
+        signal.removeEventListener("abort", abort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", abort);
+        reject(error);
+      },
+    );
+  });
+
 const default_transport: Transport = {
   fetch: (url, init) => fetch(url, init),
   sleep: abortable_sleep,

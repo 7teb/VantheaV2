@@ -46,11 +46,13 @@ export const with_signal = (session: TurnSession, signals: AbortSignal[]): TurnS
 
 export const interruptible = (session: TurnSession): TurnSession => (session.interrupts ? with_signal(session, [session.interrupts.signal()]) : session);
 
-export const interrupted_text = (tail: string): string =>
-  [
-    "[interrupted: a message for you stopped this call while it was running. Part of its work may already be done, so check the current state before you rely on it or run it again.]",
+export const interrupted_text = (tail: string, cause: "message" | "run" = "message"): string => {
+  const reason = cause === "run" ? "the run stopped while this call was running" : "a message for you stopped this call while it was running";
+  return [
+    `[interrupted: ${reason}. Part of its work may already be done, so check the current state before you rely on it or run it again.]`,
     ...(tail.trim() ? [`Last output before it stopped:\n${cap_text(tail, tail_tokens)}`] : []),
   ].join("\n");
+};
 
 export const not_started_text = "[not started: a message for you interrupted this step before the call ran. It did nothing.]";
 

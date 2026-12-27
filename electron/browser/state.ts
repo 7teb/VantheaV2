@@ -77,6 +77,7 @@ export type BrowserTab = {
   error: string;
   epoch: number;
   queue: Promise<unknown>;
+  closed: AbortController;
   debugger_attached: boolean;
   sessions: Map<string, CdpSession>;
   snapshots: Map<string, Snapshot>;

@@ -97,8 +97,9 @@ Each researcher's report is short and names its notes file and its gaps. Read th
 
 Deploy exactly one agent:
 
-- `name`: "Report writer", `topic`: "report", `profile`: `worker` with the same `without_tools` as the researchers, `scope`: `["reports/<title>.md"]`
+- `name`: "Report writer", `description`: "Synthesize the research notes into a report", `topic`: "report", `profile`: `worker` with the same `without_tools` as the researchers, `scope`: `["reports/<title>.md"]`
 - `model`: leave it out, so the writer runs on your own model, unless the user named another; `effort`: `high`, because the synthesis is where quality counts
+- Set `fork_turns` to `none` so the writer can use a different effort or model.
 - `prompt`:
 
 ```

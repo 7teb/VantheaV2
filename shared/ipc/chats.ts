@@ -53,6 +53,6 @@ export const chats_channels = {
   "turn:hold_approval": invoke<[chat_id: string, request_id: string], boolean>(),
   "turn:context": invoke<[chat_id: string], ContextUsage>(),
   "turn:compact": invoke<[chat_id: string], CompactResult>(),
-  "chats:suggestion": emit<{ chat_id: string; message_id: string; text: string }>(),
+  "chats:drop_suggestion": invoke<[chat_id: string], void>(),
   "turn:event": emit<TurnEvent>(),
 } as const;

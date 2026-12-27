@@ -1,8 +1,9 @@
 import { delete_task } from "../../scheduled/edit.ts";
 import { scheduled_task, view_of } from "../../scheduled/store.ts";
+import { error_text } from "../../storage/coerce.ts";
 import { require_string } from "../browser/common.ts";
 import { define_tool } from "../types.ts";
-import { approve_change, card_of, scheduled_result, task_line, unknown_task } from "./common.ts";
+import { approve_change, card_of, failed, scheduled_result, task_line, unknown_task } from "./common.ts";
 
 export const delete_scheduled_task_tool = define_tool<{ id: string }>({
   spec: {
@@ -27,7 +28,11 @@ export const delete_scheduled_task_tool = define_tool<{ id: string }>({
     if (refused) {
       return refused;
     }
-    delete_task(view.id);
+    try {
+      delete_task(view.id, view);
+    } catch (error) {
+      return failed(error_text(error));
+    }
     return scheduled_result("done", "delete", `Deleted scheduled task ${task_line(view)}. Its chat stays as an ordinary chat with the history of its runs.`, [view]);
   },
 });

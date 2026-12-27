@@ -5,6 +5,7 @@ const math_fence_pattern = /^ {0,3}\$\$\s*$/;
 const opens_fence = (line: string): string | null => {
   const code = fence_pattern.exec(line);
   if (code) {
+    if (code[1][0] === "`" && line.slice(code[0].length).includes("`")) return null;
     return code[1];
   }
   return math_fence_pattern.test(line) ? "$$" : null;
@@ -106,6 +107,7 @@ const advance = (whitespace: string, column: number) => {
 const leading_whitespace = (text: string) => /^[ \t]*/.exec(text)?.[0] ?? "";
 
 type CodeScan = {
+  quote?: CodeScan;
   items: number[];
   fence: string | null;
   fence_base: number;
@@ -113,6 +115,8 @@ type CodeScan = {
   row: string;
   empty_item: boolean;
 };
+
+const new_scan = (): CodeScan => ({ items: [], fence: null, fence_base: 0, flow: null, row: "", empty_item: false });
 
 const quote_column = Number.POSITIVE_INFINITY;
 
@@ -127,12 +131,16 @@ const list_item_column = (marker: RegExpExecArray, after: string, indent: number
   return empty || end - start >= 5 ? start + 1 : end;
 };
 
-const scan_line = (scan: CodeScan, source: string): boolean => {
+const scan_line = (root: CodeScan, source: string): boolean => {
+  let scan = root;
   let line = source;
+  let origin = 0;
   for (;;) {
     const lead = leading_whitespace(line);
     const content = line.slice(lead.length);
-    const indent = advance(lead, 0);
+    const indent = advance(lead, origin) - origin;
+    const previous_quote = scan.quote;
+    scan.quote = undefined;
     if (scan.fence !== null) {
       if (!content || indent >= scan.fence_base) {
         const code = scan.fence !== "$$";
@@ -157,6 +165,11 @@ const scan_line = (scan: CodeScan, source: string): boolean => {
     const open = scan.items.findIndex((column) => indent < column);
     const matched = open < 0 ? scan.items.length : open;
     const base = scan.items[matched - 1] ?? 0;
+    if (previous_quote && scan.items[matched] === quote_column && (indent - base >= 4 || !content.startsWith(">"))) {
+      let inner = previous_quote;
+      while (inner.quote) inner = inner.quote;
+      if (inner.flow === "paragraph") scan.flow = "paragraph";
+    }
     if (scan.flow === "html" && open < 0) {
       return false;
     }
@@ -185,10 +198,21 @@ const scan_line = (scan: CodeScan, source: string): boolean => {
         return false;
       }
       if (content.startsWith(">")) {
+        scan.quote = scan.items[matched] === quote_column && previous_quote ? previous_quote : new_scan();
         scan.items.length = matched;
         scan.items.push(quote_column);
-        scan.flow = "paragraph";
-        return false;
+        scan.flow = null;
+        scan = scan.quote;
+        origin += indent + 1;
+        line = content.slice(1);
+        if (line.startsWith("\t")) {
+          line = " ".repeat(advance("\t", origin) - origin) + line.slice(1);
+        }
+        if (line.startsWith(" ")) {
+          line = line.slice(1);
+          origin += 1;
+        }
+        continue;
       }
       const footnote = footnote_pattern.exec(content);
       if (footnote) {
@@ -200,10 +224,10 @@ const scan_line = (scan: CodeScan, source: string): boolean => {
       }
       const marker = list_marker_pattern.exec(content);
       const after = content.slice(marker?.[0].length ?? 0);
-      const column = marker ? list_item_column(marker, after, indent, interrupting) : null;
+      const column = marker ? list_item_column(marker, after, indent + origin, interrupting) : null;
       if (marker && column !== null) {
         scan.items.length = matched;
-        scan.items.push(column);
+        scan.items.push(column - origin);
         scan.flow = null;
         line = `${lead}${" ".repeat(marker[0].length)}${after}`;
         if (!after.trim()) {
@@ -220,6 +244,7 @@ const scan_line = (scan: CodeScan, source: string): boolean => {
     }
     scan.row = content;
     if (scan.flow === "paragraph" || (continues && scan.flow === "table")) {
+      scan.quote = previous_quote;
       return false;
     }
     scan.items.length = matched;
@@ -230,7 +255,7 @@ const scan_line = (scan: CodeScan, source: string): boolean => {
 
 const code_regions = (text: string): string[] => {
   const regions = [""];
-  const scan: CodeScan = { items: [], fence: null, fence_base: 0, flow: null, row: "", empty_item: false };
+  const scan = new_scan();
   const lines = text.split("\n");
   for (const [index, line] of lines.entries()) {
     const code = scan_line(scan, line);

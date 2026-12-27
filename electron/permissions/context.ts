@@ -66,7 +66,7 @@ export const set_authorization = (chat_id: string, messages: Message[], pending:
     .filter((entry) => !ids.has(entry.id))
     .map((entry) => ({ id: entry.id, at: entry.at, text: request_text(entry.text, entry.attachments), ...(entry.assistant_reference ? { assistant_reference: entry.assistant_reference } : {}) }));
   requests.set(chat_id, by_time([...collected, ...queued, ...(direct.get(chat_id) ?? [])]));
-  answers.set(chat_id, decisions_in(messages).map((decision) => ({ id: decision.id, at: decision.at })));
+  answers.set(chat_id, decisions_in(messages).filter((decision) => !decision.expired).map((decision) => ({ id: decision.id, at: decision.at })));
 };
 
 export const add_direct_authorization = (chat_id: string, id: string, recipient: string, text: string, at: number): void => {

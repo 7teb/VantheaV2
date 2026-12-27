@@ -1,4 +1,5 @@
 import { chatgpt_usage_url, type ChatgptAccount } from "../../../../shared/chatgpt.ts";
+import { remote_client } from "../../../api/bridge.ts";
 import { Button } from "../../../components/Button.tsx";
 import { ExternalLinkIcon, OpenAiIcon } from "../../../components/icons.tsx";
 import { Skeleton } from "../../../components/Skeleton.tsx";
@@ -11,8 +12,11 @@ import { use_store } from "../../../state/use-store.ts";
 import { SettingsRow } from "../SettingsLayout.tsx";
 import "./ChatgptRow.css";
 
-const error_text = (t: Translate, account: ChatgptAccount): string | null =>
-  account.error ? t(`billing.error_${account.error.code}`, { email: account.error.detail }) : null;
+const error_text = (t: Translate, account: ChatgptAccount): string | null => {
+  if (!account.error) return null;
+  if (remote_client && account.error.code === "wrong_account") return t("billing.wrong_account_remote");
+  return t(`billing.error_${account.error.code}`, { email: account.error.detail });
+};
 
 const ContinueButton = ({ label, fresh }: { label: string; fresh: boolean }) => (
   <Button className="chatgpt-button" icon={<OpenAiIcon size={16} />} onClick={() => void sign_in({ fresh, consent: false })}>
@@ -34,6 +38,9 @@ const SignOutButton = ({ label, variant }: { label: string; variant: "secondary"
 
 const AccountControls = ({ account }: { account: ChatgptAccount }) => {
   const t = use_t();
+  if (remote_client && account.status !== "signing_in" && !(account.status === "signed_in" && account.plan_enabled)) {
+    return null;
+  }
   const remembered = account.email !== null;
   switch (account.status) {
     case "signing_in":
@@ -42,7 +49,7 @@ const AccountControls = ({ account }: { account: ChatgptAccount }) => {
           <span className="chatgpt-opening is-working">
             <WorkingLetters text={t("billing.opening")} />
           </span>
-          <Button onClick={() => void cancel_sign_in()}>{t("billing.cancel")}</Button>
+          {!remote_client && <Button onClick={() => void cancel_sign_in()}>{t("billing.cancel")}</Button>}
         </>
       );
     case "signed_in":
@@ -56,7 +63,7 @@ const AccountControls = ({ account }: { account: ChatgptAccount }) => {
           >
             {t("billing.manage_usage")}
           </Button>
-          <SignOutButton label={t("billing.sign_out")} variant="secondary" />
+          {!remote_client && <SignOutButton label={t("billing.sign_out")} variant="secondary" />}
         </>
       ) : (
         <>

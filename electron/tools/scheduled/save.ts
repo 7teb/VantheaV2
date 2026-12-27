@@ -3,6 +3,7 @@ import { chat_meta } from "../../chats/store.ts";
 import { change_task, create_task, type TaskPatch } from "../../scheduled/edit.ts";
 import { scheduled_task, view_of } from "../../scheduled/store.ts";
 import { max_name_chars } from "../../scheduled/validate.ts";
+import { error_text } from "../../storage/coerce.ts";
 import { read_string } from "../browser/common.ts";
 import { define_tool, ToolArgumentError, type ToolContext, type ToolResult } from "../types.ts";
 import { approval_rule, approve_change, card_of, failed, scheduled_result, task_line, unknown_task, views_of } from "./common.ts";
@@ -91,7 +92,13 @@ const change = async (ctx: ToolContext, id: string, args: SaveArgs): Promise<Too
   if (refused) {
     return refused;
   }
-  const tasks = views_of([await change_task(id, patch)]);
+  let saved;
+  try {
+    saved = await change_task(id, patch, current);
+  } catch (error) {
+    return failed(error_text(error));
+  }
+  const tasks = views_of([saved]);
   return scheduled_result("done", action, `Saved scheduled task ${tasks.map(task_line).join("")}.`, tasks, previous);
 };
 

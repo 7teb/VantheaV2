@@ -1,4 +1,4 @@
-import { compact_fraction, type ContextUsage, type Step } from "../../../shared/chat.ts";
+import type { ContextUsage, Step } from "../../../shared/chat.ts";
 import { context_setting, with_context_setting, type ModelChoice, type ModelEntry } from "../../../shared/models.ts";
 import type { ModelContext } from "../../../shared/settings.ts";
 import { latest_todos, type TodoSource } from "../../../shared/todos.ts";
@@ -62,7 +62,7 @@ export const use_model_context = (chat_id: string | null): ModelContextChoice =>
   return { model, setting: model ? context_setting(model, stored) : stored };
 };
 
-export type ShownContext = { usage: ContextUsage | null; compact_at: number | null };
+export type ShownContext = { usage: ContextUsage | null };
 
 export const use_shown_context = (chat_id: string | null): ShownContext => {
   const { model, setting } = use_model_context(chat_id);
@@ -70,7 +70,6 @@ export const use_shown_context = (chat_id: string | null): ShownContext => {
   const limited = model ? with_context_setting(model, setting) : null;
   return {
     usage: usage && limited ? { ...usage, limit: limited.context_length } : usage,
-    compact_at: limited ? (limited.compact_at ?? compact_fraction) : null,
   };
 };
 

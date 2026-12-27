@@ -49,7 +49,7 @@ before(async () => {
       'export { Composer } from "./src/features/composer/Composer.tsx";',
       'export { composer_store, set_draft_text } from "./src/state/composer.ts";',
       'export { chat_view_store } from "./src/state/chat-view.ts";',
-      'export { suggestions_store } from "./src/state/suggestions.ts";',
+      'export { chats_store } from "./src/state/chats.ts";',
       'export { draft_of } from "./src/state/chat-drafts.ts";',
     ],
     [stub_components("Composer.tsx", stubs)],
@@ -68,7 +68,7 @@ after(() => {
 beforeEach(() => {
   act(() => client.set_draft_text("c1", ""));
   open_chat([user_message("u1", "review it"), assistant_message("a1", "two bugs", "done")]);
-  act(() => client.suggestions_store.set({ c1: { message_id: "a1", text: "Fix both bugs." } }));
+  act(() => client.chats_store.set({ status: "ready", list: [{ id: "c1", suggestion: { message_id: "a1", text: "Fix both bugs." } }] }));
 });
 
 test("Tab puts the suggestion into the empty input as an editable draft and uses it up", () => {
@@ -88,7 +88,7 @@ test("Shift+Tab, a typed message and an empty input without a suggestion leave T
   assert.equal(tab(), false);
   assert.equal(draft(), "my own");
   act(() => client.set_draft_text("c1", ""));
-  act(() => client.suggestions_store.set({}));
+  act(() => client.chats_store.set({ status: "ready", list: [{ id: "c1" }] }));
   assert.equal(tab(), false);
 });
 

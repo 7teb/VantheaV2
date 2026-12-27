@@ -51,7 +51,8 @@ const MemoriesCard = ({ panel_key, presence }: { panel_key: string; presence: Pr
   const card = useRef<HTMLDivElement>(null);
   const memories = use_store(memory_store, (state) => state);
   const enabled = use_store(settings_store, (state) => state?.memory.enabled ?? true);
-  const [text, set_text] = useState("");
+  const [draft, set_draft] = useState({ text: "" });
+  const { text } = draft;
   const [adding, set_adding] = useState(false);
   const [error, set_error] = useState("");
   const close = () => close_panel(panel_key, "memories");
@@ -86,7 +87,7 @@ const MemoriesCard = ({ panel_key, presence }: { panel_key: string; presence: Pr
     set_error("");
     try {
       await add_memory(text);
-      set_text("");
+      set_draft((current) => current === draft ? { text: "" } : current);
     } catch (failure) {
       console.error(`[memories] memory:add failed for a ${text.length}-character text`, failure);
       set_error(ipc_error_text(failure));
@@ -127,7 +128,7 @@ const MemoriesCard = ({ panel_key, presence }: { panel_key: string; presence: Pr
         <form className="memories-add" onSubmit={(event) => void submit(event)}>
           <TextField
             value={text}
-            on_change={set_text}
+            on_change={(value) => set_draft({ text: value })}
             placeholder={t("memories.add_placeholder")}
             aria-label={t("memories.add_placeholder")}
             autoFocus

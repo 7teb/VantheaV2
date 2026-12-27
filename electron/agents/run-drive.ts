@@ -178,6 +178,7 @@ const finish = async (agent: AgentRecord, run: RunRecord, live: LiveRun, api_mes
         agent.chat_id,
         `${label_of(agent)} of the team of ${label_of(lead)} finished with status ${ended.status} while its lead is not running. Its report is kept for the lead's next run; continue_agent with agent_id ${lead.agent_id} delivers it.`,
       );
+      wake_idle(agent.chat_id);
     }
   } catch (error) {
     console.error(`[agents] finishing run ${run.run_id} of agent ${agent.agent_id} failed:`, error);

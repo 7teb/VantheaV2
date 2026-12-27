@@ -58,7 +58,7 @@ const apply_edit = async (ctx: ToolContext, tool: string, prepared: PreparedEdit
   }
   const prior = await stat_optional(prepared.target.target, "the write ledger");
   await turn_diffs.before_write(ctx.chat_id, prepared.target.target);
-  const sha256 = await commit_edit(prepared);
+  const sha256 = await commit_edit(prepared, ctx.signal);
   await record_read(ctx.chat_id, ctx.review.actor.id, prepared.target.target, sha256);
   record_write(ctx.chat_id, prepared.target.target, { actor: actor_label(ctx.review.actor), tool, at: Date.now(), sha256, prior_birthtime: prior?.birthtimeMs ?? null });
   return { status: "done", text: `${summary} (+${prepared.diff.added} -${prepared.diff.removed} lines)`, view };

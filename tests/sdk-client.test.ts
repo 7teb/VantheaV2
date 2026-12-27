@@ -314,3 +314,25 @@ test("run_account claude refreshes the login, prints it and names the login comm
     await close();
   }
 });
+
+test("a declined fresh sign-in fails even when the previous account stays signed in", async () => {
+  const { stub, client, close } = await start_stub();
+  const previous = { status: "signed_in" as const, email: "previous@example.invalid", plan_enabled: true };
+  const account = account_info("chatgpt", { ...previous, error: { code: "declined", detail: "" } });
+  const path = "POST /v1/account/chatgpt/sign_in";
+  const command = { name: "sign-in" as const, fresh: true, consent: false };
+  try {
+    stub.replies.set(path, { status: 200, body: account });
+    const text = collect();
+    assert.equal(await run_account(client, command, "text", {}, text.sink), 1);
+    assert.equal(text.output.out, "");
+    assert.match(text.output.err, /declined/);
+    const json = collect();
+    assert.equal(await run_account(client, command, "json", {}, json.sink), 1);
+    assert.deepEqual(JSON.parse(json.output.out), { type: "account", account });
+    stub.replies.set(path, { status: 200, body: account_info("chatgpt", previous) });
+    assert.equal(await run_account(client, command, "text", {}, collect().sink), 0);
+  } finally {
+    await close();
+  }
+});

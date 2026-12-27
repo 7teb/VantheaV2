@@ -5,8 +5,7 @@ import { has_steers, is_active, user_stopped } from "../turn/active.ts";
 import type { TurnNote } from "../turn/session.ts";
 import { workflow_note_content, type WorkflowReport } from "../workflows/notice.ts";
 import { running_workflows_in_chat } from "../workflows/store.ts";
-import { clear_interrupt_notices } from "./store.ts";
-import { running_direct } from "./team.ts";
+import { clear_interrupt_notices, running_in_chat } from "./store.ts";
 import { team_digest_note, team_report_note } from "./team-notes.ts";
 
 export type AgentReport = {
@@ -260,7 +259,7 @@ export const wait_for_team = async (lead_id: string, waiting: () => boolean, sig
 const has_input = (chat_id: string) => has_agent_notes(chat_id) || has_steers(chat_id);
 
 export const wait_for_input = async (chat_id: string, major: boolean, signal: AbortSignal): Promise<boolean> => {
-  while (major && !has_input(chat_id) && running_direct(chat_id) + running_workflows_in_chat(chat_id) > 0 && !signal.aborted) {
+  while (major && !has_input(chat_id) && (running_in_chat(chat_id) > 0 || running_workflows_in_chat(chat_id) > 0) && !signal.aborted) {
     await next_wake(chat_id, signal);
   }
   return has_input(chat_id);

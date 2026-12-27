@@ -102,9 +102,9 @@ export const point_click = async (tab: BrowserTab, snapshot_id: string, requeste
     throw new Error(`x and y must lie inside the screenshot image, which is ${image.width}x${image.height} px (x 0 to ${image.width - 1}, y 0 to ${image.height - 1}).`);
   }
   const crop = box_to_image(image_square(point, check_square_px, image), image, { width: visual.capture_width, height: visual.capture_height });
-  await verify_region(tab, visual, crop, `The page around ${point.x},${point.y} changed since screenshot ${snapshot_id}.`, signal);
+  const check_page = await verify_region(tab, visual, crop, `The page around ${point.x},${point.y} changed since screenshot ${snapshot_id}.`, signal);
   visual.consumed = true;
   const css = point_to_css(point, image, { width: visual.viewport_width, height: visual.viewport_height });
-  const clicked = await click_with_fallback(tab, css, `point ${point.x},${point.y} of ${snapshot_id}`, signal);
+  const clicked = await click_with_fallback(tab, css, `point ${point.x},${point.y} of ${snapshot_id}`, signal, check_page);
   return { ...point, ...clicked };
 };

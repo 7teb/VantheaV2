@@ -45,7 +45,9 @@ export const context = {
   "context.part_messages": "Messages",
   "context.part_used": "Used",
   "context.part_free": "Free",
-  "context.compact_line": "Auto-compact at {percent}%",
+  "context.compact_at": "Auto-compact at",
+  "context.details": "Details",
+  "context.less": "Less",
   "context.not_measured": "Measured after the first answer in this chat",
   "context.close": "Close",
 };

@@ -11,10 +11,19 @@ export const settings_store = create_store<SettingsView | null>(null);
 
 let latest_request = 0;
 let pending_requests = 0;
+let latest_load = 0;
+let pending_view: SettingsView | null = null;
+let needs_reload = false;
 
 export const reload_settings = async () => {
+  if (pending_requests) {
+    needs_reload = true;
+    return;
+  }
+  const load = ++latest_load;
   try {
-    settings_store.set(await api.invoke("settings:get"));
+    const view = await api.invoke("settings:get");
+    if (load === latest_load) settings_store.set(view);
   } catch (error) {
     console.error("[settings] settings:get failed", error);
   }
@@ -36,27 +45,41 @@ export const update_settings = async (patch: SettingsPatch) => {
     settings_store.set(apply_settings_patch(current, patch));
   }
   const request = ++latest_request;
+  latest_load += 1;
   pending_requests += 1;
   try {
     const view = await api.invoke("settings:update", patch);
     if (request === latest_request) {
-      settings_store.set(view);
+      if (pending_view && JSON.stringify(view) !== JSON.stringify(pending_view)) {
+        needs_reload = true;
+      } else {
+        settings_store.set(view);
+      }
     }
     return true;
   } catch (error) {
-    console.error("[settings] settings:update failed for patch", patch, error);
-    if (request === latest_request) {
-      await reload_settings();
-    }
+    console.error("[settings] settings:update failed", Object.keys(patch), error);
+    needs_reload = true;
     return false;
   } finally {
     pending_requests -= 1;
+    if (pending_requests === 0) {
+      const refresh = needs_reload || request !== latest_request && pending_view !== null;
+      pending_view = null;
+      needs_reload = false;
+      if (refresh) await reload_settings();
+    }
   }
 };
 
-export const set_secret = async (name: SecretName, value: string) => {
-  settings_store.set(await api.invoke("settings:set_secret", name, value));
+export const apply_settings_reply = async (reply: Promise<SettingsView>) => {
+  const load = ++latest_load;
+  const view = await reply;
+  if (pending_requests) needs_reload = true;
+  else if (load === latest_load) settings_store.set(view);
 };
+
+export const set_secret = (name: SecretName, value: string) => apply_settings_reply(api.invoke("settings:set_secret", name, value));
 
 const follow_moved_project = (before: ProjectEntry[], after: ProjectEntry[]) => {
   const selected = ui_store.get().project_path;
@@ -83,7 +106,10 @@ export const init_settings = (): (() => void) => {
     }
   });
   const stop_changes = api.on("settings:changed", (view) => {
-    if (pending_requests === 0) {
+    latest_load += 1;
+    if (pending_requests) {
+      pending_view = view;
+    } else {
       settings_store.set(view);
     }
   });

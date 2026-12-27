@@ -120,7 +120,7 @@ export const ArchivedDialog = ({ open, chats, projects, active_chat_id, now, on_
         }}
         on_close={() => set_deleting((current) => (current ? { ...current, open: false } : null))}
       >
-        {deleting && <WorktreeWarning target={{ kind: "chats", chat_ids: [deleting.chat.id] }} />}
+        {(actions) => deleting && <WorktreeWarning open={deleting.open} target={{ kind: "chats", chat_ids: [deleting.chat.id] }}>{actions}</WorktreeWarning>}
       </ConfirmDialog>
     </>
   );

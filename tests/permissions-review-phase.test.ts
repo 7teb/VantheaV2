@@ -7,7 +7,9 @@ import type { ModelEntry } from "../shared/models.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { RoundResult } from "../electron/model/types.ts";
 import { under_review } from "../electron/permissions/command-review.ts";
+import { add_authorization, clear_authorization } from "../electron/permissions/context.ts";
 import { mcp_command_gate } from "../electron/permissions/mcp-gate.ts";
+import { clear_review_chat } from "../electron/permissions/review-state.ts";
 import { decide, set_command_gate, type McpCall } from "../electron/tools/mcp/decide.ts";
 import { mcp_review } from "../electron/tools/mcp/overseer.ts";
 import { gate_command } from "../electron/tools/shell/gate.ts";
@@ -211,6 +213,48 @@ const run_tool = async (execute: Tool["execute"], review = review_stub()): Promi
 };
 
 const progress_events = (events: StreamEventBody[]) => events.flatMap((event) => (event.type === "tool_progress" ? [event.progress] : []));
+
+test("the selected review model's prompt room governs MCP arguments during a turn", async (t) => {
+  const check = async (room: number | null | undefined, chars: number) => {
+    const review = review_stub([answer("allow")]);
+    let lookups = 0;
+    if (room !== undefined) {
+      review.call.prompt_room = async () => {
+        lookups += 1;
+        return room;
+      };
+    }
+    const decisions: string[] = [];
+    await run_tool(async (ctx) => {
+      t.after(() => clear_review_chat(ctx.chat_id));
+      const call = mcp_call({ server: "local", tool: "format", args: { text: "x".repeat(chars) } });
+      decisions.push((await decide(call, ctx, mcp_review)).kind);
+      return { status: "done", text: "reviewed", view: null };
+    }, review);
+    return [decisions, lookups, review.calls.length, review.records[0]?.failure ?? null];
+  };
+  assert.deepEqual(await check(922000, 430000), [["run"], 1, 1, null]);
+  assert.deepEqual(await check(1000, 100), [["ask"], 1, 0, "too_large"]);
+  assert.deepEqual(await check(undefined, 430000), [["ask"], 0, 0, "too_large"]);
+  assert.deepEqual(await check(null, 430000), [["ask"], 1, 0, "too_large"]);
+});
+
+test("command reviews keep the middle of a request that fits the selected prompt room", async (t) => {
+  const marker = "inside this long user request";
+  const review = review_stub([answer("allow")]);
+  review.call.prompt_room = async () => 922000;
+  await run_tool(async (ctx) => {
+    t.after(() => {
+      clear_authorization(ctx.chat_id);
+      clear_review_chat(ctx.chat_id);
+    });
+    add_authorization(ctx.chat_id, "subject", "a".repeat(215000) + marker + "b".repeat(215000));
+    await gate_command(ctx, "Get-Date", "", false);
+    return { status: "done", text: "reviewed", view: null };
+  }, review);
+  assert.equal(review.calls.length, 1);
+  assert.equal(review.calls[0]?.parts.some((part) => part.text.includes(marker)), true);
+});
 
 test("the progress throttle passes every phase change without using up the throttle window", async () => {
   const events = await run_tool(async (ctx) => {

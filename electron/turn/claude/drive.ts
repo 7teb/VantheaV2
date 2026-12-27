@@ -209,7 +209,10 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
     });
     queueMicrotask(() => end.finish("stopped"));
   };
-  const unwatch = end.watch(shutdown);
+  const unwatch = end.watch(() => {
+    shutdown();
+    return bridge.quiet();
+  });
   const unlisten = session.interrupts?.on_request(cuts.check);
   session.signal.addEventListener("abort", stop, { once: true });
   try {

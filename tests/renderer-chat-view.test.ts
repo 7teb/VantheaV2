@@ -13,6 +13,7 @@ import {
   stale_chats,
   type ChatViewState,
 } from "../src/state/chat-view-reduce.ts";
+import { bundle, install_dom, quiet_vx } from "./dom-kit.ts";
 
 const user = (id: string, text = "hi"): UserMessage => ({ id, role: "user", text, attachments: [], origin: "user", created_at: "2026-10-06T10:00:00.000Z" });
 
@@ -226,4 +227,53 @@ test("the end event settles running tools and closes the turn", () => {
   const message = message_of(state, "a1");
   assert.equal(message.role === "assistant" && message.status, "stopped");
   assert.equal(message.role === "assistant" && message.steps[0].kind === "tool" && message.steps[0].status, "cancelled");
+});
+
+test("evicted chat replies cannot settle later loads or strand the composer in a busy state", async (t) => {
+  const waiting: { resolve: (value: Chat) => void; reject: (error: Error) => void }[] = [];
+  const listeners = new Map<string, (payload: unknown) => void>();
+  const dom = install_dom({
+    ...quiet_vx,
+    invoke: (name, id) => {
+      assert.equal(name, "chats:get");
+      if (id !== "c1" && id !== "other") return Promise.resolve(chat(String(id), []));
+      return new Promise<Chat>((resolve, reject) => waiting.push({ resolve, reject }));
+    },
+    on: (name, listener) => {
+      listeners.set(name, listener);
+      return () => listeners.delete(name);
+    },
+  });
+  const client = await bundle(['export * from "./src/state/chat-view.ts";', 'export { chat_busy } from "./src/state/chat-busy.ts";'], []);
+  t.after(client.init_chat_view());
+  t.after(dom.restore);
+  const logs = t.mock.method(console, "error", () => {});
+  const entry = () => client.chat_view_store.get().entries.c1;
+  for (const order of ["old first", "old failure", "fresh first"]) {
+    const first = client.load_chat("c1");
+    for (let index = 0; index < max_loaded_chats; index++) await client.load_chat(`visit${index}`);
+    assert.equal(entry(), undefined);
+    listeners.get("turn:event")?.(event(2, { type: "end", status: "done", error: null }).event);
+    const second = client.load_chat("c1");
+    const independent = client.load_chat("other");
+    const [old, fresh, other] = waiting.splice(0);
+    const settle_old = async () => {
+      if (order === "old failure") old.reject(new Error("delayed failure"));
+      else old.resolve(chat("c1", [assistant("a1", 1)]));
+      await first;
+    };
+    if (order !== "fresh first") {
+      await settle_old();
+      assert.equal(entry().status, "loading");
+    }
+    fresh.resolve({ ...chat("c1", [{ ...assistant("a1", 2), status: "done" }]), streaming: false });
+    await second;
+    if (order === "fresh first") await settle_old();
+    other.resolve(chat("other", []));
+    await independent;
+    assert.equal(client.chat_view_store.get().entries.other.status, "ready");
+    assert.equal(entry().chat.messages[0].last_seq, 2);
+    assert.equal(client.chat_busy("c1"), false);
+  }
+  assert.equal(logs.mock.callCount(), 1);
 });

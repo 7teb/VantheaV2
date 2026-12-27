@@ -219,6 +219,40 @@ test("a slow reset lookup for an older turn does not drop the pending resume of 
   assert.deepEqual(kit.pending(), { message_id: "a2", at: iso(start_ms + hour) });
 });
 
+for (const change of ["archive", "new message", "off plan"] as const) {
+  test(`a chat that changes during the limit check does not continue (${change})`, async () => {
+    await kit.resumer.turn_ended("chat-1", "a1");
+    kit.during_check = () => {
+      if (change === "archive") kit.chat = { ...kit.chat, archived: true };
+      if (change === "new message") kit.chat = { ...kit.chat, messages: [...kit.chat.messages, asked("u2")] };
+      if (change === "off plan") kit.on_plan = false;
+    };
+    await pass(hour);
+    assert.equal(kit.usage_reads, 1);
+    assert.deepEqual(kit.launches, []);
+    assert.equal(kit.pending(), undefined);
+  });
+}
+
+test("a chat does not continue when the app closes right after the limit check", async () => {
+  await kit.resumer.turn_ended("chat-1", "a1");
+  let reads = 0;
+  let chat = kit.chat;
+  Object.defineProperty(kit, "chat", {
+    configurable: true,
+    set: (next) => {
+      chat = next;
+    },
+    get: () => {
+      if (kit.usage_reads === 1 && ++reads === 1) kit.resumer.stop();
+      return chat;
+    },
+  });
+  await pass(hour);
+  assert.equal(kit.usage_reads, 1);
+  assert.deepEqual(kit.launches, []);
+});
+
 test("only the newest turn that failed at the Claude limit counts, never a scheduled run", () => {
   const chat = (messages: Chat["messages"]) => ({ messages }) as Chat;
   assert.equal(limited_message(chat([asked("u1"), limited("a1", null)]), "a1")?.id, "a1");

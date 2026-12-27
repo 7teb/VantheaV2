@@ -76,7 +76,7 @@ animate_when_visible(canvas, (t, dt) => {
   for (const [i, j] of mesh.e) {
     const A = mesh.v[i], B = mesh.v[j];
     project([A[0] * sc, A[1] * sc, A[2] * sc], pa); project([B[0] * sc, B[1] * sc, B[2] * sc], pb);
-    const depth = clamp(((pa.z + pb.z) / 2 + 2) / 4, 0, 1);     // 0 far, 1 near
+    const depth = clamp((2 - (pa.z + pb.z) / 2) / 4, 0, 1);
     ctx.strokeStyle = `hsla(${190 + (1 - depth) * 90},95%,${55 + depth * 20}%,${.15 + depth * .75})`;
     ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
   }

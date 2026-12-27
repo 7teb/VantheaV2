@@ -4,6 +4,7 @@ import { listed_model, model_listing, with_choice, type ModelEntry, type ModelLi
 import type { Settings } from "../../shared/settings.ts";
 import { no_stored_context, type StoredContext } from "../context/calibration.ts";
 import { max_running_agents, user_config_file } from "../settings/user-config.ts";
+import { until_aborted } from "../model/transport.ts";
 import type { ApiMessage } from "../model/types.ts";
 import type { ReviewModelCall, SideModelCall, Tool, ToolProfile } from "../tools/types.ts";
 import { without_media } from "../turn/carriers.ts";
@@ -12,9 +13,9 @@ import type { ReasoningStatusCall, StreamFn, TurnSession } from "../turn/session
 import { flush_journals_sync } from "./journal.ts";
 import { add_direct_authorization } from "../permissions/context.ts";
 import { app_closed_end, create_live, final_report, last_text, live_run, live_runs, reachable_live, stored_agent_context, type LiveRun, type StopReason } from "./live.ts";
-import { deliver_to, forget_chat_peers, on_peer_ended, return_undelivered } from "./peers.ts";
+import { deliver_to, on_peer_ended, return_undelivered } from "./peers.ts";
 import type { Fork } from "./fork.ts";
-import { sync_open_questions } from "./questions.ts";
+import { forget_chat_questions, sync_open_questions } from "./questions.ts";
 import { current_run, is_running, public_run, public_summary, type AgentRecord } from "./records.ts";
 import { deliver_report, drop_agent_notes, hold_report, wake_idle } from "./reports.ts";
 import { label_of, profile_text } from "./roster.ts";
@@ -66,7 +67,6 @@ export type RunContext = {
 export type DeployRequest = RunContext & Pick<AgentRecord, "name" | "description" | "topic" | "scope" | "profile" | "without_tools" | "effort" | "lead_id" | "fast"> & { model: ModelEntry; model_id?: string };
 
 export type StartedRun = { agent: AgentSummary; run: AgentRunSummary };
-
 
 let deps: AgentDeps | null = null;
 
@@ -248,18 +248,25 @@ export const ensure_continuable = (agent: AgentRecord, project_root: string): vo
   ensure_idle(agent);
 };
 
-export const continue_agent = async (agent: AgentRecord, request: RunContext): Promise<StartedRun> => {
+export const continue_agent = async (agent: AgentRecord, request: RunContext, signal?: AbortSignal): Promise<StartedRun> => {
   ensure_continuable(agent, request.project_root);
   const release = retain_agent(agent);
   try {
     const model = (agent.fast ? await find_fast_model(agent.model) : null) ?? (await find_agent_model(agent.model));
+    const previous = current_run(agent);
+    const pending = previous && live_run(previous.run_id);
+    if (pending) {
+      await (signal ? until_aborted(() => pending.done, signal) : pending.done);
+      if (pending.removed) throw new Error(`Agent ${agent.agent_id} is no longer available.`);
+    }
     const saved = await load_context(agent);
     const seen = model.vision ? saved : without_media(saved, "image_url");
     const context = model.audio ? seen : without_media(seen, "input_audio");
     const stored = await stored_agent_context(agent);
-    ensure_idle(agent);
+    ensure_continuable(agent, request.project_root);
     ensure_capacity(agent.chat_id);
     ensure_lead_live(lead_of(agent));
+    signal?.throwIfAborted();
     return launch(agent, request, model, context, stored);
   } finally {
     release();
@@ -350,7 +357,7 @@ export const clear_chat_agents = async (chat_id: string): Promise<void> => {
       drop_agent_notes(agent.agent_id);
     }
   }
-  forget_chat_peers(chat_id);
+  forget_chat_questions(chat_id);
   const owned = chat_agents(chat_id).map((agent) => agent.agent_id);
   const settling: Promise<void>[] = [];
   for (const live of live_runs()) {
@@ -375,6 +382,13 @@ export const shutdown_agents_sync = (): void => {
   const ordered = [...live_runs().filter((live) => !is_lead_run(live)), ...live_runs().filter(is_lead_run)];
   for (const live of ordered) {
     const agent = get_agent(live.agent_id);
+    const run = agent && current_run(agent);
+    if (!run || run.run_id !== live.run_id || run.status !== "running") {
+      if (live.stop_reason === "cancelled") {
+        live.emit({ type: "end", status: "stopped", error: null });
+      }
+      continue;
+    }
     const report = reports.get(live.run_id) ?? "";
     flag_interrupt_notice(live.agent_id);
     live.emit(app_closed_end);

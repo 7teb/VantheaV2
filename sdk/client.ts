@@ -91,6 +91,18 @@ type Follow = {
 const approval_event = (event: ApiEvent): boolean =>
   (event.type === "turn.event" && event.data.type === "tool_approval") || event.type === "agent.approvals_changed";
 
+const request_decision = async (info: ApprovalInfo, on_approval: NonNullable<WaitOptions["on_approval"]>, signal?: AbortSignal): Promise<ApprovalReply> => {
+  signal?.throwIfAborted();
+  const answer = Promise.resolve(on_approval(info));
+  if (!signal) return answer;
+  return new Promise<ApprovalReply>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+    answer.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+};
+
 export const create_client = (config: ClientConfig): Client => {
   const client: Client = {
     info: (options = {}) => request(config, "info", {}, options),
@@ -176,7 +188,8 @@ export const create_client = (config: ClientConfig): Client => {
         continue;
       }
       handled.add(info.approval_id);
-      const reply = await on_approval(info);
+      const reply = await request_decision(info, on_approval, signal);
+      signal?.throwIfAborted();
       await client.approvals.reply(target.session_id, info.approval_id, reply, { signal }).catch((error: unknown) => {
         if (!(error instanceof VantheaxError && error.code === "not_found")) {
           throw error;

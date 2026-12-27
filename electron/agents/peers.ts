@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { Step } from "../../shared/chat.ts";
 import { agent_label } from "../../shared/peer-notes.ts";
 import type { PeerOutcome, ToolView } from "../../shared/tool-view.ts";
 import { same_subject } from "../permissions/decisions.ts";
 import type { PeerRequest, ToolResult } from "../tools/types.ts";
 import type { InboxEntry, PeerEntry } from "./inbox.ts";
 import { live_run, reachable_live, unreachable_state, type LiveRun } from "./live.ts";
-import { received_message, sent_message, sent_messages, type SentMessage } from "./peer-steps.ts";
-import { answer_question, ask_question, close_question, close_questions_to, forget_chat_questions } from "./questions.ts";
+import { sent_messages, type SentMessage } from "./peer-steps.ts";
+import { answer_question, ask_question, close_question, close_questions_to } from "./questions.ts";
 import { current_run, type AgentRecord } from "./records.ts";
 import { queue_digest, wake_idle } from "./reports.ts";
 import { label_of } from "./roster.ts";
@@ -16,11 +15,7 @@ import { lead_of, parent_key, parent_phrase, same_level } from "./team.ts";
 
 export type PeerSender = { agent: AgentRecord; live: LiveRun };
 
-const streaks = new Map<string, number>();
-
 const delivered: readonly PeerOutcome[] = ["queued", "held"];
-
-const pair_key = (chat_id: string, a: string, b: string) => `${chat_id}|${[a, b].sort().join("|")}`;
 
 export const deliver_to = (live: LiveRun, entry: InboxEntry): void => {
   live.inbox.push(entry);
@@ -30,21 +25,6 @@ export const deliver_to = (live: LiveRun, entry: InboxEntry): void => {
 const new_message_id = () => `msg_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
 
 const message_line = (from: string, to: string, request: Pick<PeerRequest, "type" | "about" | "summary">) => `${from} → ${to}: ${request.type}, about ${request.about}: '${request.summary}'`;
-
-const touches_peer = (step: Step, peer_id: string): boolean => {
-  const sent = sent_message(step);
-  if (sent) {
-    return sent.view.to_id === peer_id && delivered.includes(sent.view.outcome);
-  }
-  return received_message(step)?.sender_id === peer_id;
-};
-
-const counts_as_work = (step: Step) => step.kind === "tool" && step.name !== "message_peer" && (step.status === "done" || step.status === "failed");
-
-const is_empty = (steps: Step[], peer_id: string): boolean => {
-  const anchor = steps.findLastIndex((step) => touches_peer(step, peer_id));
-  return anchor >= 0 && !steps.slice(anchor + 1).some(counts_as_work);
-};
 
 const queued_text = (sender: AgentRecord, to: string, message_id: string, request: PeerRequest): string => {
   const head = `In the inbox of ${to} as ${message_id}; it arrives at its next round boundary.`;
@@ -77,26 +57,6 @@ const peer_refusal = (sender: AgentRecord, target: AgentRecord, to: string): str
 
 const same_message = (sent: SentMessage, request: PeerRequest): boolean =>
   sent.view.type === request.type && sent.in_reply_to === request.in_reply_to && same_subject(sent.view.about, request.about) && same_subject(sent.text, request.text);
-
-const loop_text = (other: string) =>
-  `You and ${other} are messaging each other without working in between. Continue with your task; an open disagreement belongs in your report.`;
-
-const track_exchange = (sender: PeerSender, target: AgentRecord, target_live: LiveRun, empty: boolean) => {
-  const key = pair_key(sender.agent.chat_id, sender.agent.agent_id, target.agent_id);
-  if (!empty) {
-    streaks.delete(key);
-    return;
-  }
-  const streak = (streaks.get(key) ?? 0) + 1;
-  if (streak < 2) {
-    streaks.set(key, streak);
-    return;
-  }
-  streaks.delete(key);
-  const [from, to] = [label_of(sender.agent), label_of(target)];
-  deliver_to(sender.live, { from: "app", text: loop_text(to) });
-  deliver_to(target_live, { from: "app", text: loop_text(from) });
-};
 
 const hold_answer = (target: AgentRecord, entry: PeerEntry, line: string) => {
   hold_message(target.agent_id, entry);
@@ -144,7 +104,6 @@ export const send_peer = async (sender: PeerSender, request: PeerRequest): Promi
     const text = `Not sent again: the text is identical to ${duplicate.view.message_id}, which already reached ${to}. Keep working.`;
     return { status: "done", text, view: view(duplicate.view.message_id, "duplicate") };
   }
-  const empty = is_empty(steps, target.agent_id);
   const message_id = new_message_id();
   const line = message_line(from, to, request);
   const entry: PeerEntry = {
@@ -159,7 +118,9 @@ export const send_peer = async (sender: PeerSender, request: PeerRequest): Promi
     in_reply_to: answer ? request.in_reply_to : null,
     sent_at: Date.now(),
   };
-  const answered = answer && request.in_reply_to ? answer_question(request.in_reply_to, target.agent_id, sender.agent.agent_id) : null;
+  if (answer && request.in_reply_to) {
+    answer_question(request.in_reply_to, target.agent_id, sender.agent.agent_id);
+  }
   if (!live) {
     hold_answer(target, entry, line);
     const parent = parent_phrase(sender.agent);
@@ -181,9 +142,6 @@ export const send_peer = async (sender: PeerSender, request: PeerRequest): Promi
     });
   }
   queue_digest(parent_key(sender.agent), line);
-  if (!answered) {
-    track_exchange(sender, target, live, empty);
-  }
   return { status: "done", text: queued_text(sender.agent, to, message_id, request), view: view(message_id, "queued") };
 };
 
@@ -251,14 +209,5 @@ export const return_undelivered = (live: LiveRun, closing = false): void => {
       continue;
     }
     queue_digest(parent_key(agent), `${name} ended before it read the message ${entry.message_id} (${line}); the sender has finished too.`);
-  }
-};
-
-export const forget_chat_peers = (chat_id: string): void => {
-  forget_chat_questions(chat_id);
-  for (const key of [...streaks.keys()]) {
-    if (key.startsWith(`${chat_id}|`)) {
-      streaks.delete(key);
-    }
   }
 };

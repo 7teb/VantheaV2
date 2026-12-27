@@ -122,6 +122,9 @@ phase('Draft')
 const drafts = await parallel(ANGLES.map((angle, i) => () =>
   agent(`Design a solution for: ${args.problem}\nOptimize for ${angle}. Read the relevant code first. Return the design as concrete steps with file names.`, { label: `draft:${i + 1}`, role: 'explore' })))
 const usable = drafts.map((d, i) => ({ i, text: d })).filter((d) => d.text)
+if (!usable.length) {
+  return { ranking: [], plan: null }
+}
 const listing = usable.map((d) => `Design ${d.i + 1}:\n${d.text}`).join('\n\n')
 
 phase('Judge')
@@ -146,16 +149,16 @@ export const meta = {
   phases: [{ title: 'Migrate' }, { title: 'Verify' }],
 }
 
-const DONE = { type: 'object', properties: { branch: { type: 'string' }, changed: { type: 'boolean' }, tests: { type: 'string' } }, required: ['branch', 'changed', 'tests'] }
+const DONE = { type: 'object', properties: { base: { type: 'string' }, branch: { type: 'string' }, changed: { type: 'boolean' }, tests: { type: 'string' } }, required: ['base', 'branch', 'changed', 'tests'] }
 const CHECK = { type: 'object', properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } }, required: ['ok', 'problems'] }
 
 const results = await pipeline(
   args.sites,
-  (site) => agent(`In ${site.file}, replace ${site.symbol} with new_api as described in docs/migration.md. Run the tests of that file, commit on your branch, and return your branch name, whether you changed anything and the test output summary.`, {
+  (site) => agent(`In ${site.file}, replace ${site.symbol} with new_api as described in docs/migration.md. Run the tests of that file, commit on your branch, and return the commit your worktree started from as base, your branch name, whether you changed anything and the test output summary.`, {
     label: `migrate:${site.file}`, phase: 'Migrate', isolation: 'worktree', schema: DONE,
   }),
   (done, site) => done && done.changed
-    ? agent(`Check the migration of ${site.file} on branch ${done.branch}: git diff main...${done.branch}. Does it keep behavior? Return problems.`, { label: `verify:${site.file}`, phase: 'Verify', role: 'explore', schema: CHECK })
+    ? agent(`Review only the migration of ${site.file}. Compare branch ${done.branch} to the starting commit ${done.base} with git diff. Do not edit files or change branches. Does it keep behavior? Return problems.`, { label: `verify:${site.file}`, phase: 'Verify', role: 'worker', schema: CHECK })
         .then((check) => ({ site, branch: done.branch, check }))
     : { site, branch: done ? done.branch : null, check: null },
 )

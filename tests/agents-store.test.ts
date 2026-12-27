@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, mock, test } from "node:test";
 import { append_journal, close_journal, read_journal } from "../electron/agents/journal.ts";
-import { create_live, forget_live, read_agent_run } from "../electron/agents/live.ts";
+import { create_live, final_report, forget_live, keep_report, read_agent_run } from "../electron/agents/live.ts";
 import { ensure_report_file, report_file } from "../electron/agents/report-file.ts";
 import { begin_run, create_agent, end_run, find_agent, get_agent, init_agent_store, list_agents, remove_agents, run_file } from "../electron/agents/store.ts";
 import { review_record } from "./fixtures/review/record.ts";
@@ -176,4 +176,21 @@ test("a journal replay keeps tool_review events and drops malformed ones", async
   } finally {
     warn.mock.restore();
   }
+});
+
+test("restoring a missing report retains the original answer alongside its follow-up", async () => {
+  const agent = create_agent(fields("chat-follow-up", "Reader"));
+  const run = begin_run(agent, "inspect it", "parent");
+  const live = create_live(agent.agent_id, run.run_id, agent.chat_id);
+  live.emit({ type: "text", round: 0, delta: "Initial findings" });
+  keep_report(live);
+  live.emit({ type: "text", round: 1, delta: "Additional findings" });
+  live.emit({ type: "end", status: "done", error: null });
+  const retained = final_report(live);
+  assert.match(retained, /Initial findings[\s\S]+Additional findings/);
+  forget_live(run.run_id);
+  await close_journal(run_file(agent.agent_id, run.run_id));
+  end_run(agent.agent_id, run.run_id, "completed", retained);
+  const file = await ensure_report_file(agent, run);
+  assert.equal(await fs.readFile(file, "utf8"), retained);
 });

@@ -86,6 +86,7 @@ export const listing_server = (tools: Tool[], refusal: string): McpServer => {
 
 export const create_bridge = (deps: BridgeDeps): Bridge => {
   const { session, calls, gate, closing } = deps;
+  const ending = () => session.signal.aborted || closing();
   const active = new Set<Promise<CallResult>>();
   const running = new Set<Promise<CallToolResult>>();
   const server = new McpServer({ name: server_name, version: package_json.version }, { capabilities: { tools: {} } });
@@ -109,7 +110,7 @@ export const create_bridge = (deps: BridgeDeps): Bridge => {
     const outcome = await gated_run(work, entry, name, args);
     if (!outcome.aborted) {
       calls.record(entry, { text: outcome.result_text, carried: outcome.carried });
-    } else if (!entry.result && !closing() && !session.signal.aborted) {
+    } else if (!entry.result && (outcome.started || !ending())) {
       calls.cut(entry, outcome.started, outcome.tail);
     }
     return outcome;
@@ -137,7 +138,7 @@ export const create_bridge = (deps: BridgeDeps): Bridge => {
       await session.before_tools?.();
       const outcome = await tracked(settled_run(work, entry, name, args));
       if (outcome.aborted) {
-        if (!entry.result) {
+        if (ending() || !entry.result) {
           return stopped();
         }
         await deps.delivered();

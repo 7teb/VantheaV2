@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import type { ApprovalDecision } from "../shared/approval.ts";
 import type { SteerMessage } from "../shared/chat.ts";
+import { undoable_turn } from "../shared/file-changes.ts";
 import { set_claude_runtime } from "../electron/claude/runtime.ts";
+import { forget_chat_reads } from "../electron/project/read-ledger.ts";
+import { set_storage_root } from "../electron/storage/paths.ts";
+import { write_file_tool } from "../electron/tools/fs/write.ts";
 import type { Tool } from "../electron/tools/types.ts";
 import type { TurnSession } from "../electron/turn/session.ts";
 import { run_claude_turn } from "../electron/turn/claude/drive.ts";
@@ -103,6 +110,52 @@ test("stop while a tool runs ends stopped and leaves no running step", async () 
   const step = message.steps.find((entry) => entry.kind === "tool");
   assert.equal(step?.kind === "tool" && step.status, "cancelled");
 });
+
+for (const status of ["stopped", "failed"] as const) {
+  test(`an edit in its post hook stays undoable when the turn ends ${status}`, async (t) => {
+    const project_root = await fs.mkdtemp(path.join(os.tmpdir(), "vx-post-edit-"));
+    set_storage_root(project_root);
+    const chat_id = `post-edit-${status}`;
+    t.after(async () => {
+      await forget_chat_reads(chat_id);
+      await fs.rm(project_root, { recursive: true, force: true });
+    });
+    let waiting = false;
+    let release: () => void = () => undefined;
+    const hooks = test_hooks({
+      post_tool: async (call, end) => {
+        assert.equal(call.name, "write_file");
+        waiting = true;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return status === "stopped" ? { kind: "aborted" } : { kind: "done", result_text: end.text, runs: [] };
+      },
+    });
+    const { fake, h, done } = begin([write_file_tool], { chat_id, project_root, hooks });
+    const query = await fake.opened();
+    const input = { path: "proof.txt", content: "already saved" };
+    query.send(init(), ...tool_response("m1", [{ id: "tu-1", name: "write_file", input }]));
+    const call = query.call("write_file", input, "tu-1");
+    await until(() => waiting, "post hook");
+    assert.equal(await fs.readFile(path.join(project_root, input.path), "utf8"), input.content);
+    if (status === "stopped") {
+      h.controller.abort();
+    } else {
+      query.crash(new Error("process exited"));
+    }
+    await until(() => query.closed, "shutdown before the post hook returns");
+    release();
+    await Promise.all([done, call]);
+    const message = settled(h.events);
+    assert.equal(message.status, status);
+    const step = message.steps.find((entry) => entry.kind === "tool");
+    assert.equal(step?.status, "done");
+    assert.match(step.result_text, /Created proof\.txt/);
+    assert.equal(undoable_turn([message]), message);
+    assert.deepEqual(h.late, []);
+  });
+}
 
 test("stop during an approval wait ends stopped and the card does not stay open", async () => {
   const asking = make_tool("ask_me", async ({ ctx }) => {

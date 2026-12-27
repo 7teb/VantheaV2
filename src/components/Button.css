@@ -41,17 +41,27 @@
   }
 
   .button-secondary {
-    background: var(--surface-button);
-    box-shadow: var(--shadow-button);
-    color: var(--text-primary);
+    background: var(--surface-button-tinted);
+    color: var(--text-button-tinted);
   }
 
   .button-secondary:hover:not(:disabled) {
-    background: var(--surface-button-hover);
+    background: var(--surface-button-tinted-hover);
+    color: var(--text-button-tinted-hover);
+  }
+
+  .button-secondary:active:not(:disabled) {
+    background: var(--surface-button-tinted-active);
   }
 
   .button-secondary:disabled {
-    box-shadow: none;
+    background: var(--surface-button-tinted-disabled);
+    color: var(--text-tinted-disabled);
+  }
+
+  .button-secondary:focus-visible {
+    outline: 1.5px solid var(--focus-ring-tinted);
+    outline-offset: 2px;
   }
 
   .button-ghost {

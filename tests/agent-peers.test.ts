@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { agent_label, type PeerType } from "../shared/peer-notes.ts";
+import { agent_label, parse_peer_ended, type PeerType } from "../shared/peer-notes.ts";
 import { live_run, live_runs } from "../electron/agents/live.ts";
 import { deliver_to, send_peer, type PeerSender } from "../electron/agents/peers.ts";
 import { current_run, parse_index } from "../electron/agents/records.ts";
@@ -120,7 +120,7 @@ test("messages between agents never call the review, and an identical repeat is 
   tools.pop();
 });
 
-test("three messages without work in between nudge both agents, never the main agent, and are all delivered", async () => {
+test("messages without work in between are all delivered and nobody is told to stop", async () => {
   tools.push(allowed_peer_tool);
   let a_run = "";
   let b_run = "";
@@ -137,12 +137,11 @@ test("three messages without work in between nudge both agents, never the main a
   await wait_for(() => reports.some((report) => report.run_id === a_run) && reports.some((report) => report.run_id === b_run));
   assert.deepEqual([...tool_views(a_run), ...tool_views(b_run)].map((entry) => (entry.view.kind === "peer_message" ? entry.view.outcome : "")), ["queued", "queued", "queued"]);
   assert.equal(notices(b_run, "peer_message").length, 2);
-  assert.match(notices(a_run, "peer_status").join("\n"), /You and Lexer#[0-9a-f]{8} are messaging each other without working in between\. Continue with your task; an open disagreement belongs in your report\./);
-  assert.match(notices(b_run, "peer_status").join("\n"), /You and Parser#[0-9a-f]{8} are messaging each other/);
+  assert.deepEqual([...notices(a_run, "peer_status"), ...notices(b_run, "peer_status")], []);
   tools.pop();
 });
 
-test("answers to open questions are never empty and do not break the count", async () => {
+test("questions and answers in quick succession arrive without a notice to stop", async () => {
   tools.push(allowed_peer_tool);
   let a_run = "";
   let b_run = "";
@@ -157,8 +156,7 @@ test("answers to open questions are never empty and do not break the count", asy
   a_run = a.run.run_id;
   labels.a = label_of(a);
   await wait_for(() => reports.some((report) => report.run_id === a_run) && reports.some((report) => report.run_id === b_run));
-  const nudges = [...notices(a_run, "peer_status"), ...notices(b_run, "peer_status")].filter((text) => /are messaging each other without working in between/.test(text));
-  assert.equal(nudges.length, 2);
+  assert.deepEqual([...notices(a_run, "peer_status"), ...notices(b_run, "peer_status")], []);
   assert.equal(notices(a_run, "peer_message").length, 2);
   tools.pop();
 });
@@ -222,6 +220,7 @@ test("a run that ends with unread messages tells running senders and gives the m
   const inbox = live_run(a.run.run_id)?.inbox ?? [];
   assert.equal(inbox.length, 1);
   assert.match(inbox[0]?.from === "app" ? inbox[0].text : "", /^Reader#[0-9a-f]{8} ended before it read your message msg_[0-9a-f]+ \(info, about x\.ts\)\.$/);
+  assert.deepEqual(parse_peer_ended(inbox[0]?.from === "app" ? inbox[0].text : ""), { name: "Reader", open: "message" });
   const lines = digests("chat-unread");
   assert.ok(lines.some((line) => /^Reader#[0-9a-f]{8} ended before it read your message_agent instruction: stop after this$/.test(line)));
   assert.ok(lines.some((line) => /^Reader#[0-9a-f]{8} ended before it read the message msg_[0-9a-f]+ \(Gone#[0-9a-f]{8} → Reader#[0-9a-f]{8}: question, about y\.ts: 'c to b'\); the sender has finished too\.$/.test(line)));

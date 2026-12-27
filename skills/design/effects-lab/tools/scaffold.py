@@ -36,8 +36,14 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     kit = ROOT / "kit"
     files = ["base.css", "helpers.js"] + (["ad.css"] if compose else [])
-    for f in files:
-        shutil.copy2(kit / f, out / f)
+    for filename in [*files, "index.html", "styles.css", "app.js"]:
+        target = out / filename
+        if target.exists() or target.is_symlink():
+            sys.exit(f"{target} already exists. Reuse the current files or choose a fresh output folder.")
+    for filename in files:
+        with (kit / filename).open("rb") as source, (out / filename).open("xb") as target:
+            shutil.copyfileobj(source, target)
+        shutil.copystat(kit / filename, out / filename)
 
     if compose:
         html = (kit / "template_ad.html").read_text(encoding="utf-8").replace("STYLE_NAME", "SUBJECT_TITLE")
@@ -49,9 +55,12 @@ def main():
         cls = stage_class(card, name)
         html = html.replace('class="stage h_md reveal"', f'class="{cls} reveal"')
         note = f"Next: read styles/{name}.md fully, then fill in the stage markup, styles.css and app.js. Stage class chosen: {cls}."
-    (out / "index.html").write_text(html, encoding="utf-8")
-    (out / "styles.css").write_text("/* TODO stage styles */\n", encoding="utf-8")
-    (out / "app.js").write_text("'use strict';\n\nfunction init() {\n  // TODO build the stage\n}\ninit();\n", encoding="utf-8")
+    with (out / "index.html").open("x", encoding="utf-8") as target:
+        target.write(html)
+    with (out / "styles.css").open("x", encoding="utf-8") as target:
+        target.write("/* TODO stage styles */\n")
+    with (out / "app.js").open("x", encoding="utf-8") as target:
+        target.write("'use strict';\n\nfunction init() {\n  // TODO build the stage\n}\ninit();\n")
     print(f"created {out}: index.html, styles.css, app.js, " + ", ".join(files))
     print(note)
 

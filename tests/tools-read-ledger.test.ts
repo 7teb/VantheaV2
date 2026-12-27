@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import sync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +11,7 @@ import { forget_chat_reads, read_refusal } from "../electron/project/read-ledger
 import { writes_settled } from "../electron/storage/json-file.ts";
 import { path_key, set_storage_root } from "../electron/storage/paths.ts";
 import { fs_tools } from "../electron/tools/fs/index.ts";
+import { turn_diffs } from "../electron/turn-diff/index.ts";
 import type { ToolContext } from "../electron/tools/types.ts";
 import { review_stub } from "./review-stub.ts";
 import { tool_model } from "./tool-model.ts";
@@ -20,7 +22,7 @@ let storage = "";
 const main_actor: ReviewActor = { id: "main", name: "main", kind: "main" };
 const agent_actor: ReviewActor = { id: "agent_1", name: "Helper", kind: "agent" };
 
-type CallOptions = { chat?: string; actor?: ReviewActor; mode?: PermissionMode };
+type CallOptions = { chat?: string; actor?: ReviewActor; mode?: PermissionMode; signal?: AbortSignal };
 
 const call = async (name: string, args: Record<string, unknown>, options: CallOptions = {}) => {
   const tool = fs_tools.find((entry) => entry.spec.name === name);
@@ -37,7 +39,7 @@ const call = async (name: string, args: Record<string, unknown>, options: CallOp
     model: tool_model,
     image_fit: [],
     settings: {} as ToolContext["settings"],
-    signal: new AbortController().signal,
+    signal: options.signal ?? new AbortController().signal,
     progress: () => undefined,
     approve: async (request) => {
       requests.push(request);
@@ -198,3 +200,69 @@ test("deleting a chat removes its ledger file and a read that ends afterwards do
   await assert.rejects(fs.access(ledger_file("chat-gone")), { code: "ENOENT" });
   assert.match((await read_refusal("chat-gone", "main", await fs.realpath(file("gone.ts")), "gone.ts", "0".repeat(64))) ?? "", /You have not read gone\.ts yet/);
 });
+
+test("a failed range read never accepts a new version for an overwrite", async () => {
+  const name = "shortened.txt";
+  const options = { chat: "chat-range" };
+  await seed(name, "first\nsecond\n");
+  assert.equal((await call("read_file", { path: name }, options)).result.status, "done");
+  await seed(name, "user edit\n");
+  const { result } = await call("read_file", { path: name, start_line: 2 }, options);
+  assert.equal(result.status, "failed");
+  assert.match(result.text, /past the end/);
+  const write = () => call("write_file", { path: name, content: "replacement\n" }, options);
+  const denied = await write();
+  assert.equal(denied.result.status, "failed");
+  assert.match(denied.result.text, /changed on disk/);
+  assert.equal(await fs.readFile(file(name), "utf8"), "user edit\n");
+  assert.equal((await call("read_file", { path: name }, options)).result.status, "done");
+  assert.equal((await write()).result.status, "done");
+});
+
+test("stopping while recording the prior file prevents directory creation", async (t) => {
+  const controller = new AbortController();
+  t.mock.method(turn_diffs, "before_write", async () => controller.abort());
+  const pending = call("write_file", { path: "cancelled/new.txt", content: "agent" }, { chat: "chat-stop", signal: controller.signal });
+  await assert.rejects(pending, { name: "AbortError" });
+  await assert.rejects(fs.access(file("cancelled")), { code: "ENOENT" });
+});
+
+for (const stage of ["staging", "retry", "published"]) {
+  test(`stopping an edit during ${stage} respects the publish boundary`, async (t) => {
+    const name = stage + ".txt";
+    await seed(name, "original");
+    await call("read_file", { path: name }, { chat: "chat-stop" });
+    const target = await fs.realpath(file(name));
+    const controller = new AbortController();
+    const write = fs.writeFile;
+    t.mock.method(fs, "writeFile", async (...args: Parameters<typeof write>) => {
+      await write(...args);
+      if (stage === "staging" && String(args[0]).startsWith(target + ".")) {
+        controller.abort();
+      }
+    });
+    const rename = sync.renameSync;
+    t.mock.method(sync, "renameSync", (...args: Parameters<typeof rename>) => {
+      if (String(args[1]) === target && stage === "retry" && !controller.signal.aborted) {
+        controller.abort();
+        throw Object.assign(new Error("busy"), { code: "EBUSY" });
+      }
+      rename(...args);
+      if (String(args[1]) === target && stage === "published") {
+        controller.abort();
+      }
+    });
+    const args = { path: name, old_string: "original", new_string: "agent" };
+    const pending = call("replace_in_file", args, { chat: "chat-stop", signal: controller.signal });
+    if (stage === "published") {
+      assert.equal((await pending).result.status, "done");
+      assert.equal(await fs.readFile(target, "utf8"), "agent");
+      assert.equal((await call("write_file", { path: name, content: "next" }, { chat: "chat-stop" })).result.status, "done");
+    } else {
+      await assert.rejects(pending, { name: "AbortError" });
+      assert.equal(await fs.readFile(target, "utf8"), "original");
+    }
+    assert.ok(controller.signal.aborted);
+    assert.equal((await fs.readdir(root)).some((entry) => entry.endsWith(".tmp")), false);
+  });
+}

@@ -103,6 +103,11 @@ test("a Tavily error on a read is a failed result naming the url", async () => {
   assert.equal(result.failure?.kind, "reply");
 });
 
+test("reading specific pages preserves the final slash in each URL component", () => {
+  const urls = ["https://example.test/guide/", "https://example.test/?dest=/", "https://example.test/#/"];
+  assert.deepEqual(parse_web_search_args({ query: "guide", urls }).urls, urls);
+});
+
 test("url arguments get https when they lack a scheme, other schemes and words are refused, offset needs exactly one url", () => {
   assert.deepEqual(parse_web_search_args({ query: "q", urls: ["docs.tavily.com/documentation/api-reference/endpoint/extract"] }).urls, ["https://docs.tavily.com/documentation/api-reference/endpoint/extract"]);
   assert.deepEqual(parse_web_search_args({ query: "q", urls: ["https://example.com/ok", "www.example.com/page"] }).urls, ["https://example.com/ok", "https://www.example.com/page"]);

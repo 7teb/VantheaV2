@@ -14,12 +14,15 @@ const RowMeta = ({ entry }: { entry: DiffEntry }) => {
       </span>
     );
   }
-  if (entry.binary || entry.added === null || entry.removed === null) {
+  if (entry.binary) {
     return (
       <span className="git-counts">
         <span className="git-binary">{t("git.binary")}</span>
       </span>
     );
+  }
+  if (entry.added === null || entry.removed === null) {
+    return null;
   }
   return <ChangeCounts added={entry.added} removed={entry.removed} />;
 };

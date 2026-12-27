@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, brotliCompressSync, brotliDecompress, constants as zlib_constants } from "node:zlib";
-import type { AssistantMessage, AutoResume, Chat, ChatMeta, ChatSummary, Message, MessageUsage, RoundReasoning, Step, StepAudio, StepImage, ToolStep } from "../../shared/chat.ts";
+import type { AssistantMessage, AutoResume, Chat, ChatMeta, ChatSuggestion, ChatSummary, Message, MessageUsage, RoundReasoning, Step, StepAudio, StepImage, ToolStep } from "../../shared/chat.ts";
 import { coerce_hook_runs } from "../../shared/hook-notes.ts";
 import { flex_base, speed_tiers, type ModelChoice } from "../../shared/models.ts";
 import type { ClaudeSessionRef } from "../claude/runtime.ts";
@@ -52,6 +52,13 @@ const parse_auto_resume = (value: unknown): AutoResume | null => {
   return message_id && at ? { message_id, at } : null;
 };
 
+const parse_suggestion = (value: unknown): ChatSuggestion | null => {
+  const raw = as_record(value);
+  const message_id = as_string(raw.message_id);
+  const text = as_string(raw.text);
+  return message_id && text.trim() ? { message_id, text } : null;
+};
+
 export const parse_meta = (value: unknown, fallback_time: string): ChatMeta | null => {
   const raw = as_record(value);
   const id = as_string(raw.id);
@@ -62,6 +69,7 @@ export const parse_meta = (value: unknown, fallback_time: string): ChatMeta | nu
   const worktree = parse_worktree(raw.worktree);
   const choice = parse_choice(raw.choice);
   const auto_resume = parse_auto_resume(raw.auto_resume);
+  const suggestion = parse_suggestion(raw.suggestion);
   return {
     id,
     title: as_string(raw.title).slice(0, 200),
@@ -70,6 +78,7 @@ export const parse_meta = (value: unknown, fallback_time: string): ChatMeta | nu
     ...(worktree ? { worktree } : {}),
     ...(choice ? { choice } : {}),
     ...(auto_resume ? { auto_resume } : {}),
+    ...(suggestion ? { suggestion } : {}),
     pinned: as_boolean(raw.pinned, false),
     ...(as_boolean(raw.archived, false) ? { archived: true } : {}),
     created_at,
@@ -309,7 +318,6 @@ export const load_index = (value: unknown) => {
   }
 };
 
-export const delete_chat_files = async (chat_id: string) => {
-  await fs.rm(chat_file(chat_id), { force: true });
-  await fs.rm(search_file(chat_id), { force: true });
-};
+export const delete_chat_file = (chat_id: string) => fs.rm(chat_file(chat_id), { force: true });
+
+export const delete_search_file = (chat_id: string) => fs.rm(search_file(chat_id), { force: true });

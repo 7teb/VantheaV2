@@ -1,8 +1,8 @@
 import { has_agent_notes } from "../agents/reports.ts";
 import { running_direct } from "../agents/team.ts";
 import { claude_session_of } from "../chats/claude-session.ts";
+import { save_meta_field } from "../chats/meta-field.ts";
 import { get_chat } from "../chats/store.ts";
-import { emit } from "../ipc/handle.ts";
 import type { ApiMessage } from "../model/types.ts";
 import { get_settings } from "../settings/store.ts";
 import { error_text } from "../storage/coerce.ts";
@@ -20,6 +20,11 @@ const running = new Map<string, AbortController>();
 export const cancel_suggestion = (chat_id: string): void => {
   running.get(chat_id)?.abort(new Error("the suggestion is no longer needed"));
   running.delete(chat_id);
+};
+
+export const drop_suggestion = (chat_id: string): void => {
+  cancel_suggestion(chat_id);
+  save_meta_field(chat_id, "suggestion", null).catch((error) => console.error(`[suggest] removing the suggestion of chat ${chat_id} failed: ${error_text(error)}`));
 };
 
 export const cancel_suggestions = (): void => [...running.keys()].forEach(cancel_suggestion);
@@ -55,7 +60,7 @@ export const suggest_next_message = async (turn: FinishedTurn): Promise<void> =>
   try {
     const text = parse_suggestion(await ask(turn, controller.signal));
     if (text && !controller.signal.aborted && get_settings().suggest_next && (await waits_for_user(chat_id, message_id))) {
-      emit("chats:suggestion", { chat_id, message_id, text });
+      await save_meta_field(chat_id, "suggestion", { message_id, text });
     }
   } catch (error) {
     if (!controller.signal.aborted) {

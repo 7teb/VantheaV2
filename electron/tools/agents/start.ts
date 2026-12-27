@@ -164,7 +164,7 @@ export const continue_agent_tool = define_tool<{ agent_id: string; prompt: strin
       ensure_capacity(agent.chat_id);
       const peers = agent.held.filter((entry) => entry.from === "peer").length;
       const instructions = agent.held.length - peers;
-      const started = await continue_agent(agent, run_context(ctx, args.prompt));
+      const started = await continue_agent(agent, run_context(ctx, args.prompt), ctx.signal);
       const kept = [
         ...(peers ? [` ${peers} kept peer message(s) arrive at the start of this run.`] : []),
         ...(instructions ? [` ${instructions} instruction(s) of yours that it had not read when the app closed arrive before this task.`] : []),

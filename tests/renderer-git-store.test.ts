@@ -336,3 +336,25 @@ test("a failed diff or count read keeps what was shown and is not retried until 
   const counts = client.counts_of(client.git_diff_store.get(), "D:/project");
   assert.deepEqual([counts.status, counts.value, counts.fresh], ["failed", [{ path: "src/c.ts", added: 2, removed: 1 }], true]);
 });
+
+for (const reopened of [false, true]) {
+  test(`a late diff cannot repopulate an evicted path, reopened = ${reopened}`, async () => {
+    await show("c1");
+    const file = "src/reverted.ts";
+    const view = repo({ entries: [entry(file, "modified")] });
+    emit_view(view);
+    let finish: (value: unknown) => void = () => undefined;
+    answers.diff = () => new Promise((resolve) => { finish = resolve; });
+    const first = client.load_diff(project.path, file);
+    emit_view(repo({ entries: [] }));
+    if (reopened) {
+      emit_view(view);
+      answers.diff = async () => ({ kind: "eol_only" });
+      await client.load_diff(project.path, file);
+    }
+    finish({ kind: "text", lines: [{ kind: "add", text: "obsolete", old_line: null, new_line: 1 }] });
+    await first;
+    const current = client.diff_of(client.git_diff_store.get(), project.path, file);
+    assert.deepEqual(current, reopened ? { status: "ready", fresh: true, value: { kind: "eol_only" } } : null);
+  });
+}

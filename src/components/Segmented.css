@@ -137,6 +137,45 @@
     color: var(--text-secondary);
   }
 
+  .settings-group .segmented {
+    background: var(--surface-switch-track);
+    box-shadow: none;
+  }
+
+  .settings-group .segmented::before {
+    background: var(--surface-switch-thumb);
+    box-shadow: none;
+  }
+
+  .settings-group .segmented:has(.segment:active:not(:disabled))::before {
+    background: var(--surface-switch-thumb-active);
+  }
+
+  .settings-group .segmented:has(.segment[aria-checked="true"]:disabled)::before {
+    opacity: 0.32;
+  }
+
+  .settings-group .segment {
+    color: var(--text-switch);
+  }
+
+  .settings-group .segment[aria-checked="true"] {
+    color: var(--text-switch-selected);
+  }
+
+  .settings-group .segment:not([aria-checked="true"]):hover:not(:disabled) {
+    color: var(--text-switch-hover);
+  }
+
+  .settings-group .segment:disabled {
+    color: var(--text-tinted-disabled);
+  }
+
+  .settings-group .segment:focus-visible {
+    outline: 1.5px solid var(--focus-ring-tinted);
+    outline-offset: 1px;
+  }
+
   @media (hover: none) and (pointer: coarse) {
     .segmented[data-size="lg"] .segment {
       height: 60px;

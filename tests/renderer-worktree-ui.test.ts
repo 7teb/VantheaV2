@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test, type TestContext } from "node:test";
 import type { ChatMeta, ChatWorktree } from "../shared/chat.ts";
-import { bundle, install_dom, stub_components, type FakeElement } from "./dom-kit.ts";
+import { bundle, install_dom, stub_components, FakeElement } from "./dom-kit.ts";
 
 const project = "D:\\Projects\\demo";
 const fresh_key = `new:${project}`;
@@ -77,6 +77,7 @@ before(async () => {
       'export { WorktreeChip } from "./src/features/composer/WorktreeChip.tsx";',
       'export { ComposerStrip } from "./src/features/composer/ComposerStrip.tsx";',
       'export { WorktreeMissing } from "./src/features/docks/files/WorktreeMissing.tsx";',
+      'export { ArchivedDialog } from "./src/features/sidebar/ArchivedDialog.tsx";',
       'export { WorktreeWarning } from "./src/features/sidebar/WorktreeWarning.tsx";',
       'export { chats_store } from "./src/state/chats.ts";',
       'export { ui_store } from "./src/state/ui.ts";',
@@ -225,4 +226,94 @@ test("when main cannot read the worktrees, the warning still names the folders a
     by_class("worktree-warning-line").map((line) => line.textContent),
     ["1 worktree folder is deleted. Its branch stays.", "Could not check the worktree for uncommitted changes."],
   );
+});
+
+const deferred_check = () => {
+  let resolve!: (work: unknown[]) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<unknown[]>((accept, fail) => {
+    resolve = accept;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+};
+
+const archive_dialog = async (chats: ChatMeta[]) => {
+  reset(chats);
+  await show(client.createElement(client.ArchivedDialog, { open: true, chats, projects: [], active_chat_id: null, now: Date.now(), on_close: () => {} }));
+  const body = container.ownerDocument!.body;
+  const by_name = (name: string) => body.matching((element) => element.className.split(" ").includes(name));
+  return {
+    open: (index = 0) => press(by_name("archived-delete")[index]),
+    cancel: () => press(by_name("button-ghost")[0]),
+    confirm: () => by_name("button-danger")[0],
+    warning: () => by_name("worktree-warning")[0],
+  };
+};
+
+const with_dialog_dom = (t: TestContext) => {
+  Object.assign(globalThis, { HTMLElement: FakeElement });
+  Object.assign(FakeElement.prototype, { querySelectorAll: () => [] });
+  t.after(() => {
+    reset();
+    Reflect.deleteProperty(globalThis, "HTMLElement");
+    Reflect.deleteProperty(FakeElement.prototype, "querySelectorAll");
+  });
+};
+
+test("a pending deletion check blocks Delete, allows Cancel and cannot unlock a reopened dialog", async (t) => {
+  with_dialog_dom(t);
+  const dialog = await archive_dialog([meta("one", tree)]);
+  const first = deferred_check();
+  const second = deferred_check();
+  answers.set("worktrees:work", () => first.promise);
+  dialog.open();
+  assert.equal(dialog.warning().getAttribute("aria-busy"), "true");
+  assert.ok(dialog.confirm().hasAttribute("disabled"));
+  dialog.cancel();
+  answers.set("worktrees:work", () => second.promise);
+  dialog.open();
+  assert.equal(asked("worktrees:work").length, 2);
+  first.resolve([]);
+  await settled();
+  assert.ok(dialog.confirm().hasAttribute("disabled"));
+  assert.deepEqual(asked("chats:delete"), []);
+  second.resolve([{ chat_id: "one", branch: tree.branch, changed: 2, unpushed: 0, missing: false, shared: false }]);
+  await settled();
+  assert.match(dialog.warning().textContent, /2 uncommitted changes/);
+  assert.equal(dialog.confirm().hasAttribute("disabled"), false);
+  press(dialog.confirm());
+  assert.deepEqual(asked("chats:delete"), [["one"]]);
+});
+
+test("sharing changes invalidate a completed check and a failure becomes visible before confirmation", async (t) => {
+  with_dialog_dom(t);
+  const original = meta("one", tree);
+  const dialog = await archive_dialog([original, meta("fork", tree), meta("plain")]);
+  dialog.open(2);
+  assert.deepEqual(asked("worktrees:work"), []);
+  assert.equal(dialog.confirm().hasAttribute("disabled"), false);
+  dialog.cancel();
+  answers.set("worktrees:work", () => [{ chat_id: "one", branch: tree.branch, changed: 2, unpushed: 0, missing: false, shared: true }]);
+  dialog.open();
+  await settled();
+  assert.equal(dialog.warning(), undefined);
+  assert.equal(dialog.confirm().hasAttribute("disabled"), false);
+  const check = deferred_check();
+  answers.set("worktrees:work", () => check.promise);
+  client.flushSync(() => client.chats_store.set({ status: "ready", list: [original] }));
+  assert.ok(dialog.confirm().hasAttribute("disabled"));
+  const logged = t.mock.method(console, "error", () => {});
+  check.reject(new Error("git status failed"));
+  await settled();
+  assert.match(String(logged.mock.calls[0]?.arguments[0]), /worktrees:work failed/);
+  assert.match(dialog.warning().textContent, /Could not check the worktree/);
+  assert.equal(dialog.confirm().hasAttribute("disabled"), false);
+  dialog.cancel();
+  assert.ok(dialog.confirm());
+  assert.equal(dialog.confirm().hasAttribute("disabled"), false);
+  answers.set("worktrees:work", () => []);
+  dialog.open();
+  assert.ok(dialog.confirm().hasAttribute("disabled"));
+  assert.equal(asked("worktrees:work").length, 3);
 });

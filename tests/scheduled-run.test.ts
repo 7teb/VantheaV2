@@ -11,6 +11,12 @@ import { temp_root } from "./hooks-kit.ts";
 const stub_files: Plugin = {
   name: "scheduled-stubs",
   setup(builder) {
+    builder.onResolve({ filter: /^electron$|app\/window\.ts$/ }, () => ({ path: path.resolve("tests/git-ipc-stub.ts") }));
+    builder.onResolve({ filter: /model\/catalog-file\.ts$/ }, () => ({ path: "catalog", namespace: "scheduled-test" }));
+    builder.onLoad({ filter: /.*/, namespace: "scheduled-test" }, () => ({
+      contents: 'import { tool_model } from "./tests/tool-model.ts"; export const model_catalog = async () => ({ models: [tool_model] });',
+      resolveDir: process.cwd(),
+    }));
     builder.onResolve({ filter: /[\\/]turn[\\/]run\.ts$/ }, () => ({ path: path.resolve("tests/scheduled-turn-stub.ts") }));
     builder.onResolve({ filter: /toast\.ts$/ }, (args) =>
       /[\\/]scheduled[\\/]/.test(args.path) || /[\\/]scheduled[\\/]run\.ts$/.test(args.importer) ? { path: path.resolve("tests/scheduled-toast-stub.ts") } : undefined,
@@ -19,6 +25,9 @@ const stub_files: Plugin = {
 };
 
 const entry = [
+  'export { register_scheduled_ipc } from "./electron/ipc/scheduled.ts";',
+  'export { dispatch_invoke } from "./electron/ipc/handle.ts";',
+  'export { writes_settled } from "./electron/storage/json-file.ts";',
   'export { notify_run_waiting, start_task_run } from "./electron/scheduled/run.ts";',
   'export { load_scheduled, put_task, scheduled_task, drop_task, patch_task } from "./electron/scheduled/store.ts";',
   'export { chat_meta, create_chat, get_chat, init_chats, update_meta } from "./electron/chats/store.ts";',
@@ -52,6 +61,7 @@ before(async () => {
     logLevel: "silent",
   });
   main = await import("data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64"));
+  main.register_scheduled_ipc();
   await main.init_chats({
     dirs: { index_file: path.join(root, "chats", "index.json"), data_dir: path.join(root, "chats", "data"), search_dir: path.join(root, "chats", "search") },
     legacy_root: path.join(root, "legacy"),
@@ -255,3 +265,18 @@ test("independent completion order 2 then 3 then 1 preserves the latest run and 
   assert.equal(stored.next_run_at, "2030-01-01T00:00:00.000Z");
   assert.equal(stored.runs.length, 3);
 });
+
+for (const enabled of [false, true]) {
+  test(`saving an old task dialog preserves a newer enabled value of ${enabled}`, async () => {
+    const file = path.join(root, "dialog-" + enabled + ".json");
+    await main.load_scheduled(file);
+    const task = await make_task({ enabled: !enabled });
+    const input = { ...task, name: "Africa heat", project_path: "", prompt: "New prompt" };
+    await main.dispatch_invoke("client-a", "scheduled:set_enabled", [task.id, enabled]);
+    await main.dispatch_invoke("client-b", "scheduled:save", [input, task.id]);
+    await main.writes_settled(file);
+    await main.load_scheduled(file);
+    assert.equal(main.scheduled_task(task.id).prompt, "New prompt");
+    assert.equal(main.scheduled_task(task.id).enabled, enabled);
+  });
+}

@@ -11,7 +11,7 @@ export type ComposerSlotProps = { chat_id: string | null; project_path: string; 
 export const ComposerSlot = ({ chat_id, project_path, placement }: ComposerSlotProps) => (
   <div className="composer-slot" data-placement={placement}>
     {chat_id !== null && <AgentApprovals chat_id={chat_id} />}
-    {chat_id !== null && <QuestionsPanel chat_id={chat_id} />}
+    {chat_id !== null && <QuestionsPanel key={chat_id} chat_id={chat_id} />}
     <MemoriesPanel panel_key={draft_key(chat_id, project_path)} />
     <ContextPanel panel_key={draft_key(chat_id, project_path)} chat_id={chat_id} />
     <Composer chat_id={chat_id} project_path={project_path} draft_key={draft_key(chat_id, project_path)} placement={placement} />

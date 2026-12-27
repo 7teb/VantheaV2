@@ -121,7 +121,7 @@ export const ChatRow = memo(({ chat, active, now, detail }: ChatRowProps) => {
         on_confirm={() => delete_chat(chat.id).catch(report("delete", chat.id))}
         on_close={() => set_confirming(false)}
       >
-        <WorktreeWarning target={{ kind: "chats", chat_ids: [chat.id] }} />
+        {(actions) => <WorktreeWarning open={confirming} target={{ kind: "chats", chat_ids: [chat.id] }}>{actions}</WorktreeWarning>}
       </ConfirmDialog>
     </div>
   );

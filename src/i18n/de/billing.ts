@@ -45,6 +45,7 @@ export const billing: Record<keyof typeof en, string> = {
   "billing.key_hint_plan": "Für Bildgenerierung, Diktat und Modelle außerhalb deiner Abos",
   "billing.error_cancelled": "Die Anmeldung wurde abgebrochen",
   "billing.error_declined": "Die Anmeldung wurde im Browser abgelehnt",
+  "billing.wrong_account_remote": "Anderes Konto. Konto am PC wechseln.",
   "billing.error_wrong_account": "Du hast dich mit einem anderen Konto als {email} angemeldet. Wähle Anderes Konto verwenden, um zu wechseln.",
   "billing.error_registration_incomplete": "ChatGPT hat die Registrierung dieser App nicht abgeschlossen. Versuch es erneut.",
   "billing.error_token_invalid": "ChatGPT hat eine Anmeldung geliefert, die nicht geprüft werden konnte. Versuch es erneut.",

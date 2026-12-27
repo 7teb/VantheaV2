@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import type { Chat } from "../../shared/chat.ts";
+import { as_record } from "../storage/coerce.ts";
 import { keep_corrupt, read_json } from "../storage/json-file.ts";
 import { chat_id_pattern, load_index, read_chat_file } from "./files.ts";
 import { import_legacy_chats } from "./legacy/import.ts";
@@ -47,12 +48,13 @@ export const load_chat_index = async (dirs: ChatDirs, legacy_root: string) => {
   await fs.mkdir(dirs.data_dir, { recursive: true });
   await fs.mkdir(dirs.search_dir, { recursive: true });
   const stored = await read_json(dirs.index_file);
-  if (stored.status === "ok") {
+  if (stored.status === "ok" && Array.isArray(as_record(stored.value).chats)) {
     load_index(stored.value);
     return;
   }
-  if (stored.status === "corrupt") {
-    console.error(`[chats] ${dirs.index_file} is not valid JSON (${stored.error}), keeping a copy at ${await keep_corrupt(dirs.index_file)}`);
+  if (stored.status !== "missing") {
+    const reason = stored.status === "corrupt" ? stored.error : "missing or invalid chat list";
+    console.error(`[chats] invalid index ${dirs.index_file} (${reason}), keeping a copy at ${await keep_corrupt(dirs.index_file)}`);
     await rebuild_index(dirs);
   } else {
     if (!(await rebuild_index(dirs))) {

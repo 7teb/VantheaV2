@@ -5,7 +5,7 @@ import { max_skill_bytes } from "../../skills/frontmatter.ts";
 import type { SkillRecord } from "../../skills/scan.ts";
 import { prepare_skill } from "../../skills/source.ts";
 import { note_reason, unanswered_text } from "../../permissions/verdict-text.ts";
-import { commit_skill, find_skill, install_target, usable_skills } from "../../skills/store.ts";
+import { commit_skill, refresh_skills, find_skill, install_target, usable_skills } from "../../skills/store.ts";
 import { error_text } from "../../storage/coerce.ts";
 import { read_string, require_string } from "../browser/common.ts";
 import { define_tool, type Tool, type ToolResult } from "../types.ts";
@@ -93,6 +93,7 @@ const install_skill_tool = define_tool<{ source: string }>({
     let existing;
     try {
       prepared = await prepare_skill(args.source, ctx.signal);
+      await refresh_skills();
       existing = install_target(prepared.name).replaces;
     } catch (error) {
       if (ctx.signal.aborted) {
@@ -135,7 +136,7 @@ const install_skill_tool = define_tool<{ source: string }>({
       }
     }
     try {
-      const installed = await commit_skill(prepared);
+      const installed = await commit_skill(prepared, existing);
       return result(
         "done",
         "install",

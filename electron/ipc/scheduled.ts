@@ -14,7 +14,8 @@ export const register_scheduled_ipc = () => {
     if (task_id === null) {
       await create_task(parsed);
     } else {
-      await change_task(task_id, parsed);
+      const { enabled, ...fields } = parsed;
+      await change_task(task_id, fields);
     }
     return scheduled_views();
   });

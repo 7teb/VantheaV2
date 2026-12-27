@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chat_partition, draft_partition, is_guest_url_allowed, normalize_browser_target, plain_user_agent } from "../electron/browser/guest-policy.ts";
+import { chat_partition, draft_partition, is_guest_url_allowed, normalize_browser_page, normalize_browser_target, plain_user_agent } from "../electron/browser/guest-policy.ts";
 
 const real = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) VantheaX/0.2.0 Chrome/142.0.7444.265 Electron/39.8.10 Safari/537.36";
 const plain = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.7444.265 Safari/537.36";
@@ -47,4 +47,11 @@ test("navigation targets are normalized to http and https", () => {
   assert.equal(normalize_browser_target("file:///C:/Windows/win.ini"), null);
   assert.equal(normalize_browser_target("javascript:alert(1)"), null);
   assert.equal(normalize_browser_target("   "), null);
+});
+
+test("page navigation keeps trailing slashes in paths, queries and fragments", () => {
+  const targets = ["https://example.test/guide/", "https://example.test/?dest=/", "https://example.test/#/"];
+  assert.deepEqual(targets.map(normalize_browser_page), targets);
+  assert.equal(normalize_browser_page("example.test/guide/"), "https://example.test/guide/");
+  assert.equal(normalize_browser_page("https://example.test/"), "https://example.test");
 });

@@ -111,16 +111,27 @@ const write_note = async (session: TurnSession, note: NoteRequest, tools: ToolSp
 };
 
 const attempt_note = async (session: TurnSession, round: number, note: NoteRequest, tools: ToolSpec[], calibration: ContextCalibration | null): Promise<NoteOutcome> => {
+  const unfinished = (retry: boolean): NoteOutcome => ({
+    status: "failed",
+    error: { kind: "note_cut_off", message: `${session.model.id} did not finish the compaction note` },
+    retry,
+  });
   try {
     for (;;) {
       const reply = await write_note(session, note, tools, calibration);
       if (session.signal.aborted) {
         return { status: "stopped" };
       }
+      if (reply.finish_reason === "content_filter") {
+        return { status: "failed", error: { kind: "policy", message: `${session.model.id} refused the compaction note` }, retry: false };
+      }
       if (reply.called_tools && !note.tool_choice) {
         console.warn(`[turn] compaction request in round ${round} of ${turn_scope(session)} came back with a tool call instead of the note, sending it again with tools off`);
         note.tool_choice = "none";
         continue;
+      }
+      if (reply.called_tools) {
+        return unfinished(!reply.text.trim());
       }
       if (reply.finish_reason === "length" && reply.room_bound && !note.cut) {
         note.cut = true;
@@ -130,9 +141,12 @@ const attempt_note = async (session: TurnSession, round: number, note: NoteReque
           continue;
         }
       }
-      if (reply.finish_reason === "length" && (note.written || reply.text.trim())) {
-        if (!reply.text.trim() || reply.text === note.last_piece) {
-          return { status: "failed", error: { kind: "note_cut_off", message: `${session.model.id} did not finish the compaction note` }, retry: !reply.text.trim() };
+      if (note.written && !reply.text.trim()) {
+        return unfinished(reply.finish_reason === "length");
+      }
+      if (reply.finish_reason === "length" && reply.text.trim()) {
+        if (reply.text === note.last_piece) {
+          return unfinished(false);
         }
         console.warn(`[turn] compaction note in round ${round} of ${turn_scope(session)} was cut off after ${note.written.length + reply.text.length} characters, asking for the rest`);
         continue_note(note, reply.text);

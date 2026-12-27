@@ -22,7 +22,7 @@ export type BackgroundOptions = {
   kill_sync: (pid: number | null) => void;
 };
 
-export type BackgroundStart = { chat_id: string; turn_id: string; project_root: string; cwd: string; name: string; command: string; shell: ShellKind };
+export type BackgroundStart = { chat_id: string; turn_id: string; project_root: string; cwd: string; name: string; command: string; shell: ShellKind; signal?: AbortSignal };
 
 export type AdoptOutcome = { status: "moved"; task: BackgroundTask } | { status: "finished" | "full" };
 
@@ -35,6 +35,8 @@ export const max_running_tasks = 16;
 const change_throttle_ms = 1000;
 
 const tasks = new Map<string, TaskRecord>();
+
+const pending_starts = new Set<{ chat_id: string }>();
 
 const pending_emits = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -71,13 +73,19 @@ const notify = (listeners: Set<Listener>, record: TaskRecord) => {
   }
 };
 
-const emit_now = (record: TaskRecord) => {
-  const pending = pending_emits.get(record.id);
+const cancel_emit = (id: string) => {
+  const pending = pending_emits.get(id);
   if (pending) {
     clearTimeout(pending);
-    pending_emits.delete(record.id);
+    pending_emits.delete(id);
   }
-  notify(changed_listeners, record);
+};
+
+const emit_now = (record: TaskRecord) => {
+  cancel_emit(record.id);
+  if (tasks.get(record.id) === record) {
+    notify(changed_listeners, record);
+  }
 };
 
 const emit_later = (record: TaskRecord) => {
@@ -93,12 +101,15 @@ const emit_later = (record: TaskRecord) => {
 };
 
 const append_output = (record: TaskRecord, chunk: string) => {
+  if (tasks.get(record.id) !== record || record.status === "interrupted") {
+    return;
+  }
   record.output.append(chunk);
   emit_later(record);
 };
 
 const finish = (record: TaskRecord, exit_code: number | null, failure: string) => {
-  if (record.status !== "running") {
+  if (tasks.get(record.id) !== record || record.status !== "running") {
     return;
   }
   if (failure) {
@@ -139,6 +150,7 @@ const watch = (record: TaskRecord, child: ChildProcess) => {
 };
 
 export const init_background = async (overrides: Partial<BackgroundOptions> = {}) => {
+  pending_starts.clear();
   const data_file = overrides.data_file ?? storage_paths().background;
   options = {
     data_file,
@@ -146,6 +158,9 @@ export const init_background = async (overrides: Partial<BackgroundOptions> = {}
     kill: overrides.kill ?? kill_tree,
     kill_sync: overrides.kill_sync ?? kill_tree_sync,
   };
+  for (const id of pending_emits.keys()) {
+    cancel_emit(id);
+  }
   tasks.clear();
   const stored = await read_json(data_file);
   if (stored.status === "corrupt") {
@@ -198,12 +213,22 @@ const new_task_id = () => `bg_${randomUUID()}`;
 
 export const start_background = async (input: BackgroundStart): Promise<BackgroundTask> => {
   const { spawner } = current_options();
-  const scoped = await resolve_inside(input.project_root, input.cwd || ".");
-  if (!has_room()) {
-    throw new Error(`At most ${max_running_tasks} background tasks can run at once; wait for one to finish or cancel one.`);
+  const start = { chat_id: input.chat_id };
+  pending_starts.add(start);
+  try {
+    const scoped = await resolve_inside(input.project_root, input.cwd || ".");
+    input.signal?.throwIfAborted();
+    if (!pending_starts.has(start)) {
+      throw new Error("Background task launch cancelled.");
+    }
+    if (!has_room()) {
+      throw new Error(`At most ${max_running_tasks} background tasks can run at once; wait for one to finish or cancel one.`);
+    }
+    const child = spawner(input.command, scoped.target, input.shell);
+    return track(input, { id: new_task_id(), child, cwd: scoped.relative, started_at: new Date().toISOString(), output: output_collector() });
+  } finally {
+    pending_starts.delete(start);
   }
-  const child = spawner(input.command, scoped.target, input.shell);
-  return track(input, { id: new_task_id(), child, cwd: scoped.relative, started_at: new Date().toISOString(), output: output_collector() });
 };
 
 export const adopt_background = (input: BackgroundStart, detach: ShellDetach): AdoptOutcome => {
@@ -269,6 +294,7 @@ export const cancel_background = (task_id: string): BackgroundTask => {
 export const clear_background = (chat_id: string) => {
   for (const [id, record] of tasks) {
     if (record.chat_id === chat_id && record.status !== "running") {
+      cancel_emit(id);
       tasks.delete(id);
       read_results.delete(id);
     }
@@ -277,6 +303,11 @@ export const clear_background = (chat_id: string) => {
 };
 
 export const remove_chat_background = (chat_id: string) => {
+  for (const start of pending_starts) {
+    if (start.chat_id === chat_id) {
+      pending_starts.delete(start);
+    }
+  }
   for (const [id, record] of tasks) {
     if (record.chat_id !== chat_id) {
       continue;
@@ -284,6 +315,7 @@ export const remove_chat_background = (chat_id: string) => {
     if (record.status === "running") {
       cancel_background(id);
     }
+    cancel_emit(id);
     tasks.delete(id);
     read_results.delete(id);
   }
@@ -307,6 +339,7 @@ export const on_background_finished = (listener: Listener): (() => void) => {
 };
 
 export const shutdown_background_sync = () => {
+  pending_starts.clear();
   if (!options) {
     return;
   }

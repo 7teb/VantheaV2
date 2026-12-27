@@ -60,6 +60,15 @@ export const parse_peer_notice = (text: string): PeerMessage | null => {
   };
 };
 
+export type PeerEnded = { name: string; open: "message" | "question" };
+
+const ended_head = /^(.*)#[0-9a-f]* ended (before it read your message|without an answer to your question) /;
+
+export const parse_peer_ended = (text: string): PeerEnded | null => {
+  const head = ended_head.exec(text);
+  return head ? { name: head[1] ?? "", open: head[2] === "before it read your message" ? "message" : "question" } : null;
+};
+
 export const peer_alert_intro =
   "[Internal app event, not a user message. Messages between your sub-agents need your attention: the review blocked one, or two agents kept messaging each other without working in between. Read it and decide whether to steer an agent with message_agent, stop one with cancel_agent, or let them continue. A message the review blocked was not delivered.]";
 

@@ -64,7 +64,7 @@ test("a cancelled agent keeps its answered and unanswered calls of one batch in 
   assert.ok(assistant?.role === "assistant" && assistant.tool_calls);
   const [slow, fast] = assistant.tool_calls;
   assert.deepEqual(messages.slice(at + 1, at + 3), [
-    { role: "tool", tool_call_id: slow?.id, content: "[not executed: the run stopped before this call ran]" },
+    { role: "tool", tool_call_id: slow?.id, content: "[interrupted: the run stopped while this call was running. Part of its work may already be done, so check the current state before you rely on it or run it again.]" },
     { role: "tool", tool_call_id: fast?.id, content: "fast result" },
   ]);
 });

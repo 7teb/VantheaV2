@@ -5,8 +5,9 @@ import { before, test } from "node:test";
 import type { DiffSummary } from "../shared/turn-diff.ts";
 import { line_diff } from "../electron/project/diff.ts";
 import { turn_diffs } from "../electron/turn-diff/index.ts";
+import { chat_paths, slot_file } from "../electron/turn-diff/paths.ts";
 import { scratch, write } from "./git-kit.ts";
-import { agent_write, close_turn, open_turn, read_turns_file, start_service } from "./turn-diff-service-kit.ts";
+import { agent_write, close_turn, open_turn, read_turns_file, service, start_service } from "./turn-diff-service-kit.ts";
 
 before(start_service);
 
@@ -143,4 +144,27 @@ test("opening one file of a turn without git reads only the saved copies of that
   const copies = reads.mock.calls.map((call) => path.basename(String(call.arguments[0]))).filter((name) => /\.(before|after)$/.test(name));
   assert.deepEqual(copies, ["1.before", "1.after"]);
   await assert.rejects(turn_diffs.file("rec-target", scope, "c.txt"), /not a changed file/);
+});
+
+test("missing saved copies do not turn an edit into a creation, deletion or unchanged file", async () => {
+  const folder = await scratch("tdrec-missing");
+  const id = "rec-missing";
+  const paths = chat_paths(service.root, id);
+  const scope = { kind: "turn" as const, from_id: "t1", to_id: "t1" };
+  const names = ["a.txt", "b.txt", "c.txt"];
+  await write(folder, Object.fromEntries(names.map((name) => [name, "old\n"])));
+  await open_turn(id, "t1", folder);
+  for (const name of names) await agent_write(id, path.join(folder, name), "new\n");
+  close_turn(id, "t1");
+  await turn_diffs.summaries(id, [{ kind: "chat" }]);
+  await fs.rm(slot_file(paths, "t1", 0, "before"));
+  await fs.rm(slot_file(paths, "t1", 1, "after"));
+  await fs.rm(slot_file(paths, "t1", 2, "before"));
+  await fs.rm(slot_file(paths, "t1", 2, "after"));
+  const [summary] = await turn_diffs.summaries(id, [scope]);
+  const shown = ready(summary);
+  assert.deepEqual(shown.entries.map((entry) => [entry.path, entry.status, entry.added, entry.removed]),
+    names.map((name) => [name, "modified", null, null]));
+  assert.ok(shown.notes.some((note) => note.kind === "unreadable"));
+  for (const name of names) assert.deepEqual(await turn_diffs.file(id, scope, name), { kind: "object_missing" });
 });

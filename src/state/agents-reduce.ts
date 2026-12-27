@@ -12,6 +12,8 @@ type EntryBase = RunRef & { chat_id: string; request: number };
 export type TranscriptEntry = EntryBase &
   ({ status: "loading"; held: AgentEvent[] } | { status: "ready"; transcript: Transcript } | { status: "failed" });
 
+type KnownRun = { chat_id: string; status: AgentRunStatus };
+
 export type AgentsState = {
   chat_id: string | null;
   status: "idle" | "loading" | "ready" | "failed";
@@ -19,7 +21,7 @@ export type AgentsState = {
   pending: boolean;
   held: AgentSummary[];
   transcript: TranscriptEntry | null;
-  known_runs: Readonly<Record<string, AgentRunSummary>>;
+  known_runs: Readonly<Record<string, KnownRun>>;
 };
 
 export const empty_agents: AgentsState = { chat_id: null, status: "idle", agents: [], pending: false, held: [], transcript: null, known_runs: {} };
@@ -45,7 +47,7 @@ export const run_status_of = (status: TurnStatus): AgentRunStatus => run_statuse
 
 const same_run = (left: RunRef, right: RunRef) => left.agent_id === right.agent_id && left.run_id === right.run_id;
 
-const pick_run = (current: AgentRunSummary, incoming: AgentRunSummary) =>
+const pick_run = <T extends { status: AgentRunStatus }>(current: T, incoming: T) =>
   current.status !== "running" && incoming.status === "running" ? current : incoming;
 
 const merge_runs = (current: AgentRunSummary[], incoming: AgentRunSummary[]): AgentRunSummary[] => {
@@ -57,16 +59,16 @@ const merge_runs = (current: AgentRunSummary[], incoming: AgentRunSummary[]): Ag
   return [...merged, ...added];
 };
 
-const know_runs = (known: AgentsState["known_runs"], runs: AgentRunSummary[]): AgentsState["known_runs"] => {
-  if (runs.length === 0) {
-    return known;
+const know_runs = (known: AgentsState["known_runs"], chat_id: string, runs: AgentRunSummary[]): AgentsState["known_runs"] => {
+  let next: Record<string, KnownRun> | undefined;
+  for (const { run_id, status } of runs) {
+    const current = (next ?? known)[run_id];
+    const incoming = { chat_id, status };
+    if (current && (current.status === status || pick_run(current, incoming) === current)) continue;
+    next ??= { ...known };
+    next[run_id] = incoming;
   }
-  const next = { ...known };
-  for (const run of runs) {
-    const current = known[run.run_id];
-    next[run.run_id] = current ? pick_run(current, run) : run;
-  }
-  return next;
+  return next ?? known;
 };
 
 const upsert_agent = (agents: AgentSummary[], summary: AgentSummary): AgentSummary[] => {
@@ -88,12 +90,18 @@ export const begin_list = (state: AgentsState, chat_id: string | null): AgentsSt
   return { ...state, chat_id, status: "loading", agents: [], pending: true, held: [], transcript };
 };
 
+export const forget_chat = (state: AgentsState, chat_id: string): AgentsState => {
+  const next = state.chat_id === chat_id ? begin_list(state, null) : state;
+  const kept = Object.entries(next.known_runs).filter(([, run]) => run.chat_id !== chat_id);
+  return kept.length === Object.keys(next.known_runs).length ? next : { ...next, known_runs: Object.fromEntries(kept) };
+};
+
 export const finish_list = (state: AgentsState, chat_id: string, agents: AgentSummary[]): AgentsState => {
   if (state.chat_id !== chat_id || !state.pending) {
     return state;
   }
   const listed = state.held.reduce(upsert_agent, agents);
-  return { ...state, status: "ready", agents: listed, pending: false, held: [], known_runs: know_runs(state.known_runs, listed.flatMap((agent) => agent.runs)) };
+  return { ...state, status: "ready", agents: listed, pending: false, held: [], known_runs: know_runs(state.known_runs, chat_id, listed.flatMap((agent) => agent.runs)) };
 };
 
 export const fail_list = (state: AgentsState, chat_id: string): AgentsState => {
@@ -107,7 +115,7 @@ export const fail_list = (state: AgentsState, chat_id: string): AgentsState => {
 };
 
 export const receive_summary = (state: AgentsState, summary: AgentSummary): AgentsState => {
-  const known_runs = know_runs(state.known_runs, summary.runs);
+  const known_runs = know_runs(state.known_runs, summary.chat_id, summary.runs);
   if (summary.chat_id !== state.chat_id) {
     return known_runs === state.known_runs ? state : { ...state, known_runs };
   }

@@ -8,9 +8,11 @@ import { draft_of, draft_sendable, has_chip, visualize_chip } from "../../state/
 import { attach_files, composer_store, dismiss_error, queue_draft, set_composer_error, set_draft_text, steer_draft, stop_turn, submit } from "../../state/composer.ts";
 import { cancel_dictation, dictation_cancellable, dictation_store, finish_dictation } from "../../state/dictation.ts";
 import { chat_view_store } from "../../state/chat-view.ts";
+import { chats_store } from "../../state/chats.ts";
 import { insert_dictation } from "../../state/dictation-text.ts";
 import { layout_store } from "../../state/layout.ts";
-import { drop_suggestion, fitting_suggestion, learned_suggestions, suggestions_store } from "../../state/suggestions.ts";
+import { settings_store } from "../../state/settings.ts";
+import { drop_suggestion, fitting_suggestion, learned_suggestions } from "../../state/suggestions.ts";
 import { use_store } from "../../state/use-store.ts";
 import { escape_fallback } from "../shell/escape-fallback.ts";
 import { shortcut_hint, shortcut_matches } from "../shell/shortcuts.ts";
@@ -72,10 +74,11 @@ export const Composer = ({ chat_id, project_path, draft_key, placement }: Compos
   const pro = choice?.pro ?? false;
   const tier = choice?.tier ?? null;
   const busy = use_chat_busy(chat_id);
-  const suggestions = use_store(suggestions_store, (state) => state);
-  const fitting = use_store(chat_view_store, (view) => fitting_suggestion(suggestions, view, chat_id));
+  const suggested = use_store(chats_store, (state) => state.list.find((chat) => chat.id === chat_id)?.suggestion);
+  const suggest_next = use_store(settings_store, (view) => view?.suggest_next ?? true);
+  const fitting = use_store(chat_view_store, (view) => fitting_suggestion(suggested, view, chat_id));
   const untouched = draft.text === "" && draft.uploads.length === 0 && draft.chips.length === 0;
-  const suggestion = untouched && !busy && !sending && !compacting && dictating === null ? fitting : null;
+  const suggestion = suggest_next && untouched && !busy && !sending && !compacting && dictating === null ? fitting : null;
 
   const { usage: shown_usage } = use_shown_context(chat_id);
   const sendable = (draft_sendable(draft) || dictating === "recording") && model !== null && dictating !== "starting" && dictating !== "transcribing";

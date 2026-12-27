@@ -3,15 +3,15 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import type { StartedRun } from "../electron/agents/runner.ts";
-import { live_runs } from "../electron/agents/live.ts";
+import { live_runs, read_agent_run } from "../electron/agents/live.ts";
 import { drop_agent_notes, has_due_agent_notes, take_agent_notes } from "../electron/agents/reports.ts";
-import { continue_agent, deploy_agent, shutdown_agents_sync } from "../electron/agents/runner.ts";
+import { cancel_agent, continue_agent, deploy_agent, shutdown_agents_sync } from "../electron/agents/runner.ts";
 import { get_agent } from "../electron/agents/store.ts";
 import { writes_settled } from "../electron/storage/json-file.ts";
 import { continue_agent_tool } from "../electron/tools/agents/start.ts";
 import { block_until_abort, reports, request, root, scripts, stop_runner, wait_for } from "./agents-runner-harness.ts";
 import { agent_context, deploy_lead, deploy_member, init_team_agents, rounds_of, running, settle_chat, start_team_runner, status_of } from "./agent-teams-kit.ts";
-import { label, parked, run_context } from "./peer-flow-kit.ts";
+import { label, parked, run_context, sender_of } from "./peer-flow-kit.ts";
 
 before(start_team_runner);
 
@@ -124,4 +124,22 @@ test("continue_agent on a lead after a restart shows its interrupted team and le
   assert.equal(result.status, "done", result.text);
   assert.equal(running(first), true);
   await settle_chat(chat_id);
+});
+
+test("quitting during cancellation keeps the lead stopped without an interruption notice", async () => {
+  const chat_id = "tx-cancel";
+  const lead = deploy_lead(chat_id, "tx park");
+  await parked(lead);
+  const { agent, live } = sender_of(lead);
+  assert.equal(cancel_agent(agent), true);
+  await restart();
+  const restored = get_agent(agent.agent_id);
+  const run = restored?.runs.at(-1);
+  assert.ok(restored && run);
+  assert.equal(run.status, "cancelled");
+  assert.equal(notices(chat_id).length, 0);
+  assert.equal(live.transcript.status, "stopped");
+  assert.equal((await read_agent_run(restored, run)).error, null);
+  const stored = JSON.parse(await fs.readFile(index_file(), "utf8")) as { agents: Record<string, unknown>[] };
+  assert.equal(stored.agents.find((entry) => entry.agent_id === agent.agent_id)?.interrupt_notice, undefined);
 });

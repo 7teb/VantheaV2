@@ -3,12 +3,14 @@ import fs from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { report_file } from "../electron/agents/report-file.ts";
 import { send_peer } from "../electron/agents/peers.ts";
+import { has_team_notes, take_agent_notes, wait_for_input } from "../electron/agents/reports.ts";
 import { message_agent } from "../electron/agents/runner.ts";
 import { get_agent } from "../electron/agents/store.ts";
 import { message_lead_tool } from "../electron/tools/agents/message-lead.ts";
 import { message_main_agent_tool } from "../electron/tools/agents/message-main.ts";
 import { deploy_member_tool } from "../electron/tools/agents/team-deploy.ts";
-import { block_until_abort, completed, reports, scripts, stop_runner, tools, wait_for } from "./agents-runner-harness.ts";
+import { register_active, unregister_active } from "../electron/turn/active.ts";
+import { block_until_abort, completed, model, reports, scripts, stop_runner, tools, wait_for } from "./agents-runner-harness.ts";
 import { deploy_lead, deploy_member, has_text, rounds_of, running, settle_chat, start_team_runner, status_of } from "./agent-teams-kit.ts";
 import { allowed_peer_tool, calls, deferred, parked, peer_request, sender_of, sleep, stepper } from "./peer-flow-kit.ts";
 
@@ -178,4 +180,46 @@ test("a lead that fails while a member runs lists that member as still running i
   assert.ok(report.includes(`(${member.agent.agent_id}), worker, still running.`));
   assert.ok(report.includes(`continue_agent with agent_id ${lead.agent.agent_id} starts it, and cancel_agent with that id stops them.`));
   await settle_chat(chat_id);
+});
+
+test("Major waits for a member after its lead failed and wakes without forwarding the member report", async () => {
+  const chat_id = "tw-major";
+  const fail = deferred();
+  const finish = deferred();
+  scripts.set("tw major lead", async () => {
+    await fail.promise;
+    throw new Error("provider failed");
+  });
+  scripts.set("tw major member", gated(finish, "member report"));
+  const turn = register_active(chat_id, "parent", () => undefined, model, "");
+  try {
+    const lead = deploy_lead(chat_id, "tw major lead");
+    await parked(lead);
+    const member = deploy_member(lead, "tw major member");
+    const lead_live = sender_of(lead).live;
+    const member_live = sender_of(member).live;
+    fail.resolve();
+    await lead_live.done;
+    assert.equal(status_of(lead), "failed");
+    assert.equal(status_of(member), "running");
+    assert.deepEqual(take_agent_notes(chat_id).map((note) => note.kind === "notice" && note.notice), ["agent_report"]);
+    let woke = false;
+    const waiting = wait_for_input(chat_id, true, turn.controller.signal).then((input) => {
+      woke = true;
+      return input;
+    });
+    await Promise.resolve();
+    assert.equal(woke, false);
+    finish.resolve();
+    await member_live.done;
+    assert.equal(await waiting, false);
+    assert.equal(has_team_notes(lead.agent.agent_id), true);
+    assert.deepEqual(take_agent_notes(chat_id).map((note) => note.kind === "notice" && note.notice), ["peer_digest"]);
+  } finally {
+    fail.resolve();
+    finish.resolve();
+    turn.controller.abort();
+    unregister_active(chat_id, "parent");
+    await settle_chat(chat_id);
+  }
 });

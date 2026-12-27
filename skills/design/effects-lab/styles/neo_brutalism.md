@@ -45,7 +45,7 @@ function add_sticker() {
   el.style.left = rand(20, Math.max(40, r.width - 170)) + 'px'; el.style.top = rand(20, Math.max(40, r.height - 150)) + 'px';
   const rot = rand(-14, 14).toFixed(1) + 'deg';
   el.style.setProperty('--rot', rot); el.style.transform = `scale(1) rotate(${rot})`;   // same function list as the keyframes
-  if ($$('.sticker', stage).length > 14) $('.sticker', stage).remove();                  // cap at 14, drop the oldest
+  if ($$('.sticker', stage).length >= 14) $('.sticker', stage).remove();
   stage.appendChild(el); drag(el, stage);
 }
 for (let i = 0; i < 4; i++) add_sticker();

@@ -8,6 +8,7 @@ import {
   fail_transcript,
   finish_list,
   finish_transcript,
+  forget_chat,
   open_transcript,
   receive_event,
   receive_summary,
@@ -15,24 +16,31 @@ import {
   type RunRef,
 } from "./agents-reduce.ts";
 import { failure, type ActionResult } from "./chat-actions.ts";
+import { chats_store } from "./chats.ts";
 import { create_store } from "./create-store.ts";
 import { on_active_chat, toggle_dock, ui_store } from "./ui.ts";
 
 export const agents_store = create_store<AgentsState>(empty_agents);
 
+let list_request = 0;
 let transcript_request = 0;
 
 export const load_agents = async (chat_id: string | null) => {
+  const request = ++list_request;
   agents_store.update((state) => begin_list(state, chat_id));
   if (chat_id === null) {
     return;
   }
   try {
     const agents = await api.invoke("agents:list", chat_id);
-    agents_store.update((state) => finish_list(state, chat_id, agents));
+    if (request === list_request) {
+      agents_store.update((state) => finish_list(state, chat_id, agents));
+    }
   } catch (error) {
     console.error(`[agents] agents:list failed for chat ${chat_id}`, error);
-    agents_store.update((state) => fail_list(state, chat_id));
+    if (request === list_request) {
+      agents_store.update((state) => fail_list(state, chat_id));
+    }
   }
 };
 
@@ -97,7 +105,14 @@ export const hold_agent_approval = async (ref: RunRef, request_id: string): Prom
 
 export const init_agents = (): (() => void) => {
   const stops = [
-    api.on("agents:changed", (summary) => agents_store.update((state) => receive_summary(state, summary))),
+    api.on("agents:changed", (summary) => {
+      const chats = chats_store.get();
+      if (chats.status === "ready" && summary.chat_id !== agents_store.get().chat_id && !chats.list.some((chat) => chat.id === summary.chat_id)) {
+        return;
+      }
+      agents_store.update((state) => receive_summary(state, summary));
+    }),
+    api.on("chats:removed", ({ chat_id }) => agents_store.update((state) => forget_chat(state, chat_id))),
     api.on("agent:event", (event) => agents_store.update((state) => receive_event(state, event))),
     on_active_chat((chat_id) => void load_agents(chat_id)),
   ];

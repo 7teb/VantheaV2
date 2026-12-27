@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ReactMarkdown from "react-markdown";
 import { has_math, normalize_math, split_blocks } from "../src/components/markdown-blocks.ts";
 
 const sed = String.raw`sed -e 's/\(foo\)/x/'`;
@@ -58,4 +61,39 @@ test("backtick code is handled exactly as before", () => {
   assert.equal(normalize_math("keep `$5` and `\\(x\\)`, escape $6"), "keep `$5` and `\\(x\\)`, escape \\$6");
   assert.equal(normalize_math("```py\nx = '$5'\n\nprint(x)"), "```py\nx = '$5'\n\nprint(x)");
   assert.equal(has_math("```sh\necho $A $B\n```\n\nthen $x$"), true);
+});
+
+test("quoted code reaches the Markdown parser unchanged inside fences, lists and nested quotes", () => {
+  const command = "Write-Host $name \\(literal\\) $x$";
+  for (const source of [
+    `> ~~~powershell\n> ${command}\n> ~~~`,
+    `>     ${command}`,
+    `>\t\t${command}`,
+    `> > ~~~\n> > ${command}\n> > ~~~~`,
+    `> - ~~~\n>   ${command}\n>   ~~~`,
+    `- > ~~~\n  > ${command}\n  > ~~~`,
+    "> ```powershell\n> " + command,
+    "> ```powershell\n> " + command + "\n> ````",
+  ]) {
+    const render = (text: string) => renderToStaticMarkup(createElement(ReactMarkdown, { children: text }));
+    assert.match(render(source), /<pre><code/);
+    const normalized = normalize_blocks(source).join("\n\n");
+    assert.equal(render(normalized), render(source), source);
+    assert.equal(has_math(normalized), false, source);
+  }
+});
+
+test("math and prices outside quoted code still normalize when quote depth changes", () => {
+  assert.equal(normalize_math("> > ~~~\n> > $a\n> \\(x\\) $5\nthen $6"), "> > ~~~\n> > $a\n> $x$ \\$5\nthen \\$6");
+  assert.equal(normalize_math("> ~~~\n> > $a\n> ~~~\n> and $5"), "> ~~~\n> > $a\n> ~~~\n> and \\$5");
+  assert.equal(normalize_math("> ~~~\n> $a\noutside $5"), "> ~~~\n> $a\noutside \\$5");
+  assert.equal(normalize_math("> prose\nlazy $5\n>     still $6"), "> prose\nlazy \\$5\n>     still \\$6");
+  assert.equal(normalize_math("> \tprice $5"), "> \tprice \\$5");
+});
+
+test("quoted inline code at the start of prose leaves the following formula outside the span", () => {
+  const source = "> ```literal``` now \\(x\\)";
+  const rendered = renderToStaticMarkup(createElement(ReactMarkdown, { children: source }));
+  assert.match(rendered, /<p><code>literal<\/code> now/);
+  assert.equal(normalize_math(source), "> ```literal``` now $x$");
 });

@@ -13,7 +13,7 @@ type EntryBase = {
 };
 
 export type ChatEntry = EntryBase &
-  ({ status: "loading"; chat: Chat | null } | { status: "ready"; chat: Chat } | { status: "failed"; chat: null });
+  ({ status: "loading"; chat: Chat | null; pending_questions?: QuestionStates } | { status: "ready"; chat: Chat } | { status: "failed"; chat: null });
 
 type ReadyEntry = Extract<ChatEntry, { status: "ready" }>;
 
@@ -158,10 +158,12 @@ export const finish_load = (state: ChatViewState, chat_id: string, chat: Chat | 
   if (!entry || entry.status !== "loading") {
     return state;
   }
+  const { pending_questions, ...base } = entry;
   if (!chat) {
-    return with_entry(state, chat_id, { ...entry, status: "failed", chat: null, held: [] });
+    return with_entry(state, chat_id, { ...base, status: "failed", chat: null, held: [] });
   }
-  const ready = chat.messages.reduce((current, message) => apply_waiting(current, message.id), { ...entry, status: "ready", chat, held: [] } as ReadyEntry);
+  const snapshot = pending_questions ? { ...chat, questions: pending_questions } : chat;
+  const ready = chat.messages.reduce((current, message) => apply_waiting(current, message.id), { ...base, status: "ready", chat: snapshot, held: [] } as ReadyEntry);
   return entry.held.reduce(receive_one, with_entry(state, chat_id, ready));
 };
 
@@ -170,10 +172,11 @@ export const fail_load = (state: ChatViewState, chat_id: string): ChatViewState 
   if (!entry || entry.status !== "loading") {
     return state;
   }
+  const { pending_questions, ...base } = entry;
   if (entry.chat) {
-    return entry.held.reduce(receive_one, with_entry(state, chat_id, { ...entry, status: "ready", chat: entry.chat, held: [], stale: true }));
+    return entry.held.reduce(receive_one, with_entry(state, chat_id, { ...base, status: "ready", chat: entry.chat, held: [], stale: true }));
   }
-  return with_entry(state, chat_id, { ...entry, status: "failed", chat: null, held: [] });
+  return with_entry(state, chat_id, { ...base, status: "failed", chat: null, held: [] });
 };
 
 export const set_context = (state: ChatViewState, chat_id: string, usage: ContextUsage): ChatViewState => {
@@ -187,6 +190,12 @@ export const set_questions = (state: ChatViewState, chat_id: string, questions: 
     return state;
   }
   return with_entry(state, chat_id, { ...entry, chat: { ...entry.chat, questions } });
+};
+
+export const receive_questions = (state: ChatViewState, chat_id: string, questions: QuestionStates): ChatViewState => {
+  const next = set_questions(state, chat_id, questions);
+  const entry = next.entries[chat_id];
+  return entry?.status === "loading" ? with_entry(next, chat_id, { ...entry, pending_questions: questions }) : next;
 };
 
 export const stale_chats = (state: ChatViewState): string[] =>

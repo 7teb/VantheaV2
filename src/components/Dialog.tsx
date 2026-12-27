@@ -80,19 +80,17 @@ type ConfirmDialogProps = {
   danger?: boolean;
   on_confirm: () => void;
   on_close: () => void;
-  children?: ReactNode;
+  children?: ReactNode | ((actions: (disabled: boolean) => ReactNode) => ReactNode);
 };
 
-export const ConfirmDialog = ({ open, title, detail, confirm_label, cancel_label, danger = false, on_confirm, on_close, children }: ConfirmDialogProps) => (
-  <Dialog open={open} on_close={on_close} label={title} className="confirm-dialog">
-    <h2 className="confirm-title">{title}</h2>
-    {detail && <p className="confirm-detail">{detail}</p>}
-    {children}
+export const ConfirmDialog = ({ open, title, detail, confirm_label, cancel_label, danger = false, on_confirm, on_close, children }: ConfirmDialogProps) => {
+  const actions = (disabled: boolean) => (
     <div className="confirm-actions">
       <Button variant="ghost" onClick={on_close}>
         {cancel_label}
       </Button>
       <Button
+        disabled={disabled}
         variant={danger ? "danger" : "secondary"}
         onClick={() => {
           on_close();
@@ -102,5 +100,12 @@ export const ConfirmDialog = ({ open, title, detail, confirm_label, cancel_label
         {confirm_label}
       </Button>
     </div>
-  </Dialog>
-);
+  );
+  return (
+    <Dialog open={open} on_close={on_close} label={title} className="confirm-dialog">
+      <h2 className="confirm-title">{title}</h2>
+      {detail && <p className="confirm-detail">{detail}</p>}
+      {typeof children === "function" ? children(actions) : <>{children}{actions(false)}</>}
+    </Dialog>
+  );
+};

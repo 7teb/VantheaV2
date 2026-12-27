@@ -16,6 +16,7 @@ import {
   type AgentsState,
   type Transcript,
 } from "../src/state/agents-reduce.ts";
+import { bundle, install_dom, quiet_vx } from "./dom-kit.ts";
 
 const ref = { agent_id: "ag1", run_id: "r1" };
 
@@ -161,4 +162,68 @@ test("run statuses are kept for every chat across list loads and never fall back
   state = finish_list(state, "c2", [summary([summary_run("running", "r7")], "c2", "ag7")]);
   assert.equal(state.known_runs.r7?.status, "completed");
   assert.equal(state.agents[0].runs[0].status, "completed");
+});
+
+test("the cross-chat lookup remembers status without retaining report and prompt bodies", () => {
+  const full = summary_run("completed");
+  const other = summary([summary_run("running", "r2")], "c2");
+  const state = receive_summary(finish_list(begin_list(empty_agents, "c1"), "c1", [summary([full])]), other);
+  assert.deepEqual(state.agents[0].runs[0], full);
+  const switched = begin_list(state, "c3");
+  assert.deepEqual(switched.known_runs, { r1: { chat_id: "c1", status: "completed" }, r2: { chat_id: "c2", status: "running" } });
+  assert.equal(receive_summary(switched, other), switched);
+  assert.equal(receive_summary(switched, summary([summary_run("running")])), switched);
+});
+
+test("chat removal frees only its run statuses and a delayed list cannot bring them back", async (t) => {
+  const listeners = new Map<string, (payload: unknown) => void>();
+  let release!: (value: AgentSummary[]) => void;
+  const dom = install_dom({
+    ...quiet_vx,
+    invoke: () => new Promise<AgentSummary[]>((resolve) => (release = resolve)),
+    on: (name, listener) => {
+      listeners.set(name, listener);
+      return () => listeners.delete(name);
+    },
+  });
+  t.after(dom.restore);
+  const client = await bundle(['export * from "./src/state/agents.ts";'], []);
+  const stop = client.init_agents();
+  t.after(stop);
+  const pending = client.load_agents("c1");
+  const first = summary([summary_run("completed")]);
+  listeners.get("agents:changed")?.(first);
+  listeners.get("agents:changed")?.(summary([summary_run("running", "r2")], "c2"));
+  assert.equal(client.agents_store.get().known_runs.r1.status, "completed");
+  listeners.get("chats:removed")?.({ chat_id: "c1" });
+  release([first]);
+  await pending;
+  const state = client.agents_store.get();
+  assert.equal(state.known_runs.r1, undefined);
+  assert.equal(state.known_runs.r2.status, "running");
+  assert.deepEqual(state.agents, []);
+  assert.deepEqual(state.held, []);
+});
+
+test("late workflow cancellation after chat removal cannot restore a forgotten status", async (t) => {
+  const listeners = new Map<string, (payload: unknown) => void>();
+  const dom = install_dom({
+    ...quiet_vx,
+    on: (name, listener) => {
+      listeners.set(name, listener);
+      return () => listeners.delete(name);
+    },
+  });
+  t.after(dom.restore);
+  const client = await bundle(['export * from "./src/state/agents.ts";', 'export { chats_store } from "./src/state/chats.ts";'], []);
+  t.after(client.init_agents());
+  client.chats_store.set({ status: "ready", list: [{ id: "c1" }, { id: "c2" }] });
+  listeners.get("agents:changed")?.(summary([summary_run("running")]));
+  assert.equal(client.agents_store.get().known_runs.r1.status, "running");
+  client.chats_store.set({ status: "ready", list: [{ id: "c2" }] });
+  listeners.get("chats:removed")?.({ chat_id: "c1" });
+  listeners.get("agents:changed")?.(summary([summary_run("cancelled")]));
+  listeners.get("agents:changed")?.(summary([summary_run("completed", "r2")], "c2"));
+  assert.equal(client.agents_store.get().known_runs.r1, undefined);
+  assert.equal(client.agents_store.get().known_runs.r2.status, "completed");
 });

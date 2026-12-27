@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import native_fs from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -27,7 +28,7 @@ before(async () => {
   root = await make_root("vx-independent-edit-media-");
   Reflect.set(globalThis, "edit_review_emitted", emitted);
   const built = await build({ stdin: { contents: [
-    'export {edit_turn,stop_turn} from "./electron/turn/run.ts";',
+    'export {compact_turn,edit_turn,stop_turn} from "./electron/turn/run.ts";',
     'export {append_message,create_chat,fork_chat,flush_all_sync,flush_chat,get_chat,delete_chat,init_chats,update_message,update_meta} from "./electron/chats/store.ts";',
     'export {set_storage_root} from "./electron/storage/paths.ts";',
     'export {init_media} from "./electron/media/files.ts";',
@@ -116,4 +117,25 @@ test("deleting a chat during its atomic edit never releases its fork's remaining
       assert.equal(main.refs.get(id), 1, id);
     }
   } finally { resume(); gate.mock.restore(); main.stop_turn(fixture.chat.id); }
+});
+
+test("refusing a manual compaction launch leaves no streaming placeholder for the next turn", async () => {
+  const { chat } = await seed();
+  const rename = native_fs.renameSync;
+  const fault = mock.method(native_fs, "renameSync", (from: native_fs.PathLike, to: native_fs.PathLike) => {
+    if (String(to).endsWith(`${chat.id}.vxc`)) throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+    rename(from, to);
+  });
+  try {
+    await assert.rejects(main.compact_turn(chat.id), /disk full/);
+  } finally {
+    fault.mock.restore();
+  }
+  assert.deepEqual(deliveries, []);
+  assert.equal((await disk(chat.id)).messages.length, 4);
+  assert.equal((await main.get_chat(chat.id)).messages.length, 4);
+  await main.append_message(chat.id, user_message("u3", "again"));
+  await main.append_message(chat.id, assistant_message("a3", "done"));
+  assert.equal((await disk(chat.id)).messages.length, 6);
+  assert.equal((await main.fork_chat(chat.id, "a3")).message_count, 6);
 });

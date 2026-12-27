@@ -93,3 +93,20 @@ test("an edit keeps the file in UTF-16 with its BOM", async () => {
   assert.deepEqual([...edited.subarray(0, 2)], [0xff, 0xfe]);
   assert.equal(decode_text(edited).text, sample.replace("line two", "second line"));
 });
+
+for (const [label, hex] of [
+  ["utf8", "efbbbf6162630aff"],
+  ["utf16le", "fffe6100620063000a0042"],
+  ["utf16be", "feff006100620063000a42"],
+]) {
+  test(`replacing valid text cannot corrupt unrelated malformed ${label} bytes`, async () => {
+    const original = Buffer.from(hex, "hex");
+    const name = `lossy-${label}.txt`;
+    const file = await put(name, original);
+    const project = path.join(root, "project");
+    await assert.rejects(async () => {
+      await commit_edit(await prepare_replace(project, name, "abc", "xyz", 1));
+    }, /encoding/i);
+    assert.deepEqual(await fs.readFile(file), original);
+  });
+}

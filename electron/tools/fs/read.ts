@@ -132,13 +132,13 @@ export const read_file_tool = define_tool<ReadArgs>({
       if (window.binary) {
         return failed(`${scoped.relative} is a binary file and cannot be read as text`);
       }
+      if (window.total_lines > 0 && args.start_line > window.total_lines) {
+        return failed(`start_line ${args.start_line} is past the end of ${scoped.relative}, which has ${window.total_lines} lines`);
+      }
       await record_read(ctx.chat_id, ctx.review.actor.id, scoped.target, sha256);
       if (window.total_lines === 0) {
         const view = { kind: "read" as const, path: scoped.relative, start_line: 1, end_line: 0, total_lines: 0, truncated: false };
         return { status: "done", text: `${scoped.relative} is empty.`, view };
-      }
-      if (args.start_line > window.total_lines) {
-        return failed(`start_line ${args.start_line} is past the end of ${scoped.relative}, which has ${window.total_lines} lines`);
       }
       const note = window_note(window.end_line, window.total_lines, window.truncated);
       return {

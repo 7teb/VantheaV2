@@ -12,5 +12,5 @@
 }
 
 .git-actions .button[aria-expanded="true"] {
-  background: var(--surface-button-hover);
+  background: var(--surface-button-tinted-hover);
 }

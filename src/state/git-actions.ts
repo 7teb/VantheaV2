@@ -52,15 +52,18 @@ export const write_commit_message = async () => {
   const at = action_target();
   if (!at) return;
   patch_commit(at.root, { writing: true, issue: null, left_out: [] });
+  const pending = actions_of(git_actions_store.get(), at.root).commit;
+  let change: Partial<CommitBoxState>;
   try {
     const result = await api.invoke("git:write_message", at.scope);
-    if (result.kind === "text") patch_commit(at.root, { message: result.text });
-    else patch_commit(at.root, { issue: result.kind === "failed" ? { kind: "write_failed", error: result.error } : { kind: "nothing", left_out: [] } });
+    if (result.kind === "text") change = { message: result.text };
+    else change = { issue: result.kind === "failed" ? { kind: "write_failed", error: result.error } : { kind: "nothing", left_out: [] } };
   } catch (error) {
     console.error(`[git] git:write_message failed for ${at.root}`, error);
-    patch_commit(at.root, { issue: { kind: "write_failed", error: ipc_error_text(error) } });
-  } finally {
-    patch_commit(at.root, { writing: false });
+    change = { issue: { kind: "write_failed", error: ipc_error_text(error) } };
+  }
+  if (actions_of(git_actions_store.get(), at.root).commit === pending) {
+    patch_commit(at.root, { ...change, writing: false });
   }
 };
 
@@ -69,22 +72,29 @@ export const commit_changes = async () => {
   if (!at) return;
   const message = actions_of(git_actions_store.get(), at.root).commit.message;
   patch_commit(at.root, { committing: true, issue: null, left_out: [] });
+  const pending = actions_of(git_actions_store.get(), at.root).commit;
+  let change: Partial<CommitBoxState>;
   try {
     const result = await api.invoke("git:commit_changes", at.scope, message);
-    if (result.kind === "done") patch_commit(at.root, { message: "", left_out: result.left_out });
-    else patch_commit(at.root, { issue: result, left_out: result.kind === "nothing" ? result.left_out : [] });
+    if (result.kind === "done") change = { message: "", left_out: result.left_out };
+    else change = { issue: result, left_out: result.kind === "nothing" ? result.left_out : [] };
   } catch (error) {
     console.error(`[git] git:commit_changes failed for ${at.root}`, error);
-    patch_commit(at.root, { issue: { kind: "failed", error: ipc_error_text(error) } });
-  } finally {
-    patch_commit(at.root, { committing: false });
+    change = { issue: { kind: "failed", error: ipc_error_text(error) } };
+  }
+  if (actions_of(git_actions_store.get(), at.root).commit === pending) {
+    patch_commit(at.root, { ...change, committing: false });
     void load_write_guard(at);
   }
 };
 
+const pushes = new Map<string, symbol>();
+
 export const push_branch = async () => {
   const at = action_target();
   if (!at) return;
+  const pending = Symbol();
+  pushes.set(at.root, pending);
   patch(at.root, (actions) => ({ ...actions, pushing: true, push_issue: null }));
   let issue: PushIssue | null = null;
   try {
@@ -93,7 +103,9 @@ export const push_branch = async () => {
   } catch (error) {
     console.error(`[git] git:push failed for ${at.root}`, error);
     issue = { kind: "failed", error: ipc_error_text(error) };
-  } finally {
+  }
+  if (pushes.get(at.root) === pending) {
+    pushes.delete(at.root);
     patch(at.root, (actions) => ({ ...actions, pushing: false, push_issue: issue }));
     void load_write_guard(at);
   }
@@ -103,6 +115,9 @@ const settle_branches = () => {
   const { roots } = git_actions_store.get();
   const moved = Object.entries(roots).filter(([root, actions]) => actions.branch !== branch_of(root) && git_store.get().views[root]?.kind === "repo");
   if (moved.length === 0) return;
+  for (const [root, actions] of moved) {
+    if (actions.branch !== null) pushes.delete(root);
+  }
   git_actions_store.update((state) => ({
     roots: { ...state.roots, ...Object.fromEntries(moved.map(([root, actions]) => [root, actions.branch === null ? { ...actions, branch: branch_of(root) } : { ...idle_actions, guard: actions.guard, branch: branch_of(root) }])) },
   }));

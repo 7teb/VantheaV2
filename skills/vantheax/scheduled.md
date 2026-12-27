@@ -29,7 +29,7 @@ A scheduled task ("Scheduled tasks" / "Geplante Aufgaben") is a prompt that Vant
 - On app start a task whose run time has passed runs once, as soon as the configured MCP servers have started (so the run has their tools); missed runs are never repeated. The same happens after sleep or a clock change: VantheaX compares the clock with the stored time of the next run, and a run that fell due runs once.
 - When the task's chat still has a turn going (a previous run, or a message the user sent) when the next run is due, that run is skipped. Run now is unavailable while that chat has a turn going.
 - Turning a task on again or changing its schedule puts the next run on the schedule counted from the last run.
-- Every run is a new turn in the task's chat with the task's model, effort, Major, Pro or Flex and permission mode, in the task's project. There is no extra round limit, timeout or output limit. Approvals inside a run follow the task's permission mode like any turn: Ask shows the card in the task chat, Choose for me and Full go through the automatic review.
+- Every run is a new turn in the task's chat with the task's model, effort, Major, Pro or Flex and permission mode, in the task's project. There is no extra round limit, timeout or output limit. Commands inside a run follow the task's permission mode. Ask shows an approval card in the task chat, Choose for me uses automatic review and Full skips command review. Changing a task has its own review rules below.
 - An archived task chat stays archived through quiet runs; a run with new activity or a failure brings it back into the sidebar.
 
 ## What a run gets and what it answers

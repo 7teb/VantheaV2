@@ -163,6 +163,63 @@ test("supersedes drops the replaced round and keeps the replacement", async () =
   assert.deepEqual(h.events.filter((event) => event.type === "retry"), [{ type: "retry", round: 0, attempt: 1, max: 1, reason: "response replaced", wait_ms: 0 }]);
   assert.deepEqual(transcript(h.events).steps.flatMap((step) => (step.kind === "text" ? [`${step.round}:${step.text}`] : [])), ["1:Fallback answer"]);
   assert.equal(ends(h.events)[0].type === "end" && ends(h.events)[0].status, "done");
+  assert.deepEqual(h.api_messages.slice(2), [{ role: "assistant", content: "Fallback answer" }]);
+});
+
+test("superseding a tool round keeps the call, result, deferred input and earlier identical text", async () => {
+  const { fake, h, done } = begin();
+  const query = await fake.opened();
+  await query.next_push();
+  h.session.take_notes = () => [{ kind: "notice", notice: "agent_report", text: "report", content: "Keep me" }];
+  query.send(
+    init(),
+    ...text_response("earlier", "Repeated text"),
+    start("attempt"),
+    thinking_block(0),
+    thinking_delta(0, "Old reasoning"),
+    block_stop(0),
+    text_block(1),
+    text_delta(1, "Repeated text"),
+    assistant("attempt", [{ type: "text", text: "Repeated text" }], { uuid: "old-text" }),
+    block_stop(1),
+    tool_block(2, "read-1", "read"),
+    assistant("attempt", [tool_use("read-1", "read", {})]),
+    block_stop(2),
+    delta("tool_use"),
+    stop(),
+  );
+  await query.call("read", {}, "read-1");
+  const note = await query.next_push();
+  query.send(
+    start("replacement", {}, [note.uuid ?? ""]),
+    assistant("replacement", [{ type: "text", text: "New answer" }], { supersedes: ["old-text"] }),
+    delta("end_turn"),
+    stop(),
+    result(),
+  );
+  await done;
+  const [earlier, attempt, reply, held, replacement] = h.api_messages.slice(2);
+  assert.deepEqual(earlier, { role: "assistant", content: "Repeated text" });
+  assert.ok(attempt.role === "assistant" && attempt.tool_calls?.length === 1);
+  assert.equal(attempt.content, null);
+  assert.equal(attempt.reasoning, undefined);
+  assert.deepEqual(reply, { role: "tool", tool_call_id: attempt.tool_calls[0].id, content: "file text" });
+  assert.deepEqual(held, { role: "user", content: "Keep me" });
+  assert.deepEqual(replacement, { role: "assistant", content: "New answer" });
+  assert.equal(ends(h.events).length, 1);
+});
+
+test("a snapshot replacement before the next stream leaves no empty assistant in history", async () => {
+  const { fake, h, done } = begin();
+  const query = await fake.opened();
+  query.send(
+    init(),
+    assistant("attempt", [{ type: "text", text: "Old answer" }], { uuid: "old" }),
+    assistant("replacement", [{ type: "text", text: "New answer" }], { supersedes: ["old"] }),
+    result(),
+  );
+  await done;
+  assert.deepEqual(h.api_messages.slice(2), [{ role: "assistant", content: "New answer" }]);
 });
 
 test("input deltas of a drafted tool become tool_draft events with the bare name", async () => {

@@ -84,3 +84,48 @@ test("select with show opens the panel on that tab, close refuses show and show 
   assert.equal(browser.is_open(first), true);
   assert.equal(shows().length, 0);
 });
+
+for (const state of ["late match", "hung probe", "pause", "abort"]) {
+  test(`browser wait deadline handles a ${state}`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+    const tab = browser.open_user_tab(ctx.chat_id, "https://a.example/");
+    const controller = new AbortController();
+    let respond: (value: unknown) => void = () => undefined;
+    const response = new Promise<unknown>((resolve) => { respond = resolve; });
+    let probes = 0;
+    tab.guest.debugger.sendCommand = async (method: string) => {
+      if (method === "Page.getFrameTree") return { frameTree: { frame: { id: "main" } } };
+      if (method === "Runtime.evaluate") {
+        probes++;
+        return response;
+      }
+      return {};
+    };
+    const tool = browser.browser_tools.find((entry: { spec: { name: string } }) => entry.spec.name === "browser_wait");
+    const args = state === "pause" ? { condition: "url_contains", value: "absent" } : { condition: "text", value: "target" };
+    const result = tool.execute({ ...ctx, signal: controller.signal }, { ...args, timeout_ms: 100 });
+    const outcomes: string[] = [];
+    result.then((value: { status: string }) => outcomes.push(value.status), () => outcomes.push("cancelled"));
+    await flushed();
+    assert.equal(probes, state === "pause" ? 0 : 1);
+    if (state === "abort") {
+      const reason = new Error("caller stopped");
+      controller.abort(reason);
+      await assert.rejects(result, (error) => error === reason);
+      return;
+    }
+    if (state === "late match") {
+      t.mock.timers.setTime(501);
+      respond({ result: { value: true } });
+    } else {
+      t.mock.timers.tick(100);
+    }
+    await flushed();
+    assert.deepEqual(outcomes, ["failed"]);
+    assert.match((await result).text, /timed out after 100 ms/);
+    assert.equal(tab.waiters.size, 0);
+    respond({ result: { value: true } });
+    await flushed();
+    assert.equal(tab.busy, 0);
+  });
+}

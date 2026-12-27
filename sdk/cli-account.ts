@@ -84,7 +84,7 @@ const sign_in = async (client: Client, command: Extract<AccountCommand, { name: 
       output.err(`vantheax: ${opened_note}\n`);
     }
   });
-  const signed_in = info.chatgpt.status === "signed_in";
+  const signed_in = info.chatgpt.status === "signed_in" && info.chatgpt.error === null;
   if (format === "json") {
     output.out(account_line(info));
     return signed_in ? 0 : 1;

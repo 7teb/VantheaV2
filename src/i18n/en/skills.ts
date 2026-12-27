@@ -2,6 +2,7 @@ export const skills = {
   "skills.folder": "Skills folder",
   "skills.open": "Open folder",
   "skills.reload": "Reload",
+  "skills.folder_changed": "Skill folder changed or in use",
   "skills.remove": "Remove",
   "skills.remove_confirm": "Remove the skill \"{x}\"? The folder is deleted.",
   "skills.view": "Show SKILL.md",

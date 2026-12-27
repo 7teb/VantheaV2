@@ -233,3 +233,42 @@ test("a run whose instance shuts down rejects with shutting_down instead of a re
     await close();
   }
 });
+
+test("aborting wait while an approval callback is pending detaches it without submitting a reply", async () => {
+  const { stub, client, close } = await start_stub();
+  const controller = new AbortController();
+  const approval: ApprovalInfo = {
+    approval_id: "m:one",
+    source: "main",
+    agent_id: null,
+    run_id: null,
+    call_id: "c0_2",
+    request: { kind: "command", command: "npm run build", cwd: "D:/proj", background: false, review: null, grant_prefix: null, request_id: "one" },
+  };
+  stub.replies.set("GET /v1/sessions/s1/runs/m1", { status: 200, body: result_of("m1", "running") });
+  stub.replies.set("GET /v1/sessions/s1/approvals", { status: 200, body: [approval] });
+  let entered = () => {};
+  const ready = new Promise<void>((resolve) => { entered = resolve; });
+  let finish = () => {};
+  const waiting = new Promise<void>((resolve) => { finish = resolve; });
+  const result = client.wait("s1", "m1", {
+    signal: controller.signal,
+    on_approval: async () => {
+      entered();
+      await waiting;
+      return { approved: false };
+    },
+  }).then(() => "resolved", (error: unknown) => error instanceof Error ? error.name : "unknown");
+  try {
+    await ready;
+    controller.abort();
+    assert.equal(await Promise.race([result, new Promise((resolve) => setImmediate(resolve, "pending"))]), "AbortError");
+    finish();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.ok(!stub.seen.some((entry) => entry.path.startsWith("/v1/sessions/s1/approvals/")));
+  } finally {
+    finish();
+    await result;
+    await close();
+  }
+});

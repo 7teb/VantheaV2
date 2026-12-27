@@ -1,7 +1,7 @@
 import { promisify } from "node:util";
 import { zstdCompress } from "node:zlib";
 import { ModelError, parse_retry_after } from "../errors.ts";
-import { attempt_failure, type Transport, type Watchdog } from "../transport.ts";
+import { attempt_failure, until_aborted, type Transport, type Watchdog } from "../transport.ts";
 import { plan_error, read_plan_error } from "./errors.ts";
 import { record_rejected_request } from "./request-shape.ts";
 import { plan_source } from "./source.ts";
@@ -25,29 +25,9 @@ const payload = async (body: string): Promise<Payload> => {
   return { body: new Uint8Array(await compress(Buffer.from(body))), headers: { "Content-Encoding": "zstd" } };
 };
 
-const until_aborted = <T>(pending: Promise<T>, signal: AbortSignal) =>
-  new Promise<T>((resolve, reject) => {
-    if (signal.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    const abort = () => reject(signal.reason);
-    signal.addEventListener("abort", abort, { once: true });
-    pending.then(
-      (value) => {
-        signal.removeEventListener("abort", abort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener("abort", abort);
-        reject(error);
-      },
-    );
-  });
-
-const wait_token = async (pending: Promise<string>, watchdog: Watchdog): Promise<string> => {
+const wait_token = async (start: () => Promise<string>, watchdog: Watchdog): Promise<string> => {
   try {
-    return await until_aborted(pending, watchdog.signal);
+    return await until_aborted(start, watchdog.signal);
   } catch (error) {
     throw watchdog.expired() ? attempt_failure(error, watchdog, "connect", plan_provider) : error;
   }
@@ -95,12 +75,12 @@ const discard = async (response: Response) => {
 export const send_plan = async (body: string, cache_key: string | undefined, watchdog: Watchdog, transport: Transport): Promise<PlanReply> => {
   const source = plan_source();
   const sent = await payload(body);
-  let token = await wait_token(source.access_token(), watchdog);
+  let token = await wait_token(() => source.access_token(), watchdog);
   let response = await post(sent, token, cache_key, watchdog, transport);
   if (response.status === 401) {
     console.warn(`[plan] POST /v1/responses returned 401 (request ${request_id_of(response) || "without id"}), renewing the access token once`);
     await discard(response);
-    token = await wait_token(source.renewed_token(token), watchdog);
+    token = await wait_token(() => source.renewed_token(token), watchdog);
     response = await post(sent, token, cache_key, watchdog, transport);
   }
   if (!response.ok) {

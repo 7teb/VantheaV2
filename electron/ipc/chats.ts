@@ -4,6 +4,7 @@ import { adopt_tabs } from "../browser/tabs.ts";
 import { parse_choice } from "../chats/files.ts";
 import { archive_all_chats, create_chat, delete_all_chats, delete_chat, fork_chat, get_chat, list_chats, search_chats, update_meta, type MetaPatch } from "../chats/store.ts";
 import { optional_boolean, optional_string, require_record, require_string } from "../storage/coerce.ts";
+import { drop_suggestion } from "../suggest/index.ts";
 import { turn_diffs } from "../turn-diff/index.ts";
 import { handle } from "./handle.ts";
 
@@ -39,6 +40,7 @@ export const register_chats_ipc = () => {
     return meta;
   });
   handle("chats:update", (id, patch) => update_meta(chat_id(id), meta_patch(patch)));
+  handle("chats:drop_suggestion", (id) => drop_suggestion(chat_id(id)));
   handle("chats:delete", (id) => delete_chat(chat_id(id)));
   handle("chats:archive_all", () => archive_all_chats());
   handle("chats:delete_all", () => delete_all_chats());

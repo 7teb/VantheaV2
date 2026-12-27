@@ -47,7 +47,16 @@ const node_has_name = (value: string) => (node: AxNode) => read_ax_node(node).na
 
 const condition_met = async (tab: BrowserTab, condition: WaitCondition, value: string, signal: AbortSignal) => {
   if (condition === "load") {
-    return !tab.loading;
+    if (tab.loading) {
+      return false;
+    }
+    if (tab.crashed) {
+      throw new Error("The browser tab crashed while loading.");
+    }
+    if (tab.error) {
+      throw new Error(`The browser tab failed to load: ${tab.error}`);
+    }
+    return true;
   }
   if (condition === "url_contains") {
     return tab_url(tab).includes(value);
@@ -65,14 +74,29 @@ const condition_met = async (tab: BrowserTab, condition: WaitCondition, value: s
   return false;
 };
 
-export const wait_for = async (tab: BrowserTab, condition: WaitCondition, value: string, timeout_ms: number | null, signal: AbortSignal) => {
+export const wait_for = async (tab: BrowserTab, condition: WaitCondition, value: string, timeout_ms: number | null, caller: AbortSignal) => {
   const timeout = Math.max(100, Math.min(max_wait_ms, timeout_ms ?? 10000));
   const started = Date.now();
-  while (Date.now() - started < timeout) {
-    if (await condition_met(tab, condition, value, signal)) {
-      return Date.now() - started;
+  const deadline = new AbortController();
+  const budget = AbortSignal.any([caller, tab.closed.signal, deadline.signal]);
+  const expired = new Error(`browser_wait timed out after ${timeout} ms.`);
+  const timer = setTimeout(() => deadline.abort(expired), timeout);
+  try {
+    while (Date.now() - started < timeout) {
+      budget.throwIfAborted();
+      const matched = await condition_met(tab, condition, value, budget);
+      budget.throwIfAborted();
+      const elapsed = Date.now() - started;
+      if (elapsed >= timeout) {
+        break;
+      }
+      if (matched) {
+        return elapsed;
+      }
+      await pause(tab, Math.min(250, timeout - elapsed), budget);
     }
-    await pause(tab, 250, signal);
+    throw expired;
+  } finally {
+    clearTimeout(timer);
   }
-  throw new Error(`browser_wait timed out after ${timeout} ms.`);
 };

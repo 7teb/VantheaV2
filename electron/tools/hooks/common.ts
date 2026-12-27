@@ -1,7 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
 import type { ApprovalDecision, ApprovalRequest, HookCardScope } from "../../../shared/approval.ts";
 import { hook_events, matcher_targets, type HookAction, type HookFields, type HookScope, type ScopedHook } from "../../../shared/hooks.ts";
 import { shell_labels } from "../../../shared/shell.ts";
-import { chat_hooks } from "../../hooks/store.ts";
+import { chat_hooks, chat_project } from "../../hooks/store.ts";
 import { tool_gate } from "../../permissions/tool-gate.ts";
 import { note_reason, unanswered_text } from "../../permissions/verdict-text.ts";
 import { find_project } from "../../settings/store.ts";
@@ -49,6 +50,17 @@ export const hooks_result = (status: ToolResult["status"], action: HookAction | 
 export const failed = (text: string): ToolResult => ({ status: "failed", text, view: null });
 
 export const chat_hook = (project_path: string, id: string): ScopedHook | null => chat_hooks(project_path).find((hook) => hook.id === id) ?? null;
+
+export const hook_conflict = (ctx: ToolContext, expected: ScopedHook | null): ToolResult | null => {
+  if (!expected) {
+    return null;
+  }
+  const current = chat_hook(chat_project(ctx.chat_id), expected.id);
+  if (!isDeepStrictEqual(current, expected)) {
+    return failed("The hook changed or was removed during review. Call list_hooks to check its current state before trying again.");
+  }
+  return null;
+};
 
 export const unknown_hook = (id: string): ToolResult =>
   failed(`No hook with id ${id.slice(0, 80)} applies to this chat. Call list_hooks to see the ids of the hooks you can change.`);
