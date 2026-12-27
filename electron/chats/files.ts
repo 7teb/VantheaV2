@@ -289,13 +289,14 @@ export const read_search_text = async (chat_id: string): Promise<string> => {
   }
 };
 
-export const serialize_index = () => ({
+export const serialize_index = (clean: boolean) => ({
   version: 1,
+  clean,
   chats: sorted_metas().map((meta) => ({ ...meta, streaming: false })),
   refs: Object.fromEntries(refs),
 });
 
-export const load_index = (value: unknown) => {
+export const load_index = (value: unknown): { clean: boolean } => {
   const raw = as_record(value);
   const now = new Date().toISOString();
   let dropped = 0;
@@ -316,6 +317,7 @@ export const load_index = (value: unknown) => {
   if (dropped) {
     console.error(`[chats] dropped ${dropped} invalid entries from the chat index`);
   }
+  return { clean: raw.clean === true };
 };
 
 export const delete_chat_file = (chat_id: string) => fs.rm(chat_file(chat_id), { force: true });

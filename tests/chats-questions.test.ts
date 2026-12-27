@@ -70,7 +70,7 @@ test("question states round-trip through disk without the sending entries and em
 test("junk question states on disk are dropped with a warning naming the chat and the key", async () => {
   const { root } = await fresh();
   const meta = await create_chat("");
-  await flush_chat(meta.id);
+  flush_all_sync();
   const long_key = "k".repeat(301);
   await rewrite_disk(root, meta.id, (json) => {
     json.questions = { "m:c:0": "answered", "m:c:1": "sending", "m:c:2": "maybe", [long_key]: "dismissed", "m:c:3": 4 };
@@ -99,7 +99,7 @@ test("a malformed questions view on disk is dropped with a warning and a valid o
     steps: [ask_step("c0_0", valid), ask_step("c0_1", { kind: "questions", questions: [{ title: 5, options: [] }] }), ask_step("c0_2", { kind: "questions" })],
   };
   await append_message(meta.id, message);
-  await flush_chat(meta.id);
+  flush_all_sync();
   const warn = mock.method(console, "warn", () => {});
   try {
     await boot_chats(root);

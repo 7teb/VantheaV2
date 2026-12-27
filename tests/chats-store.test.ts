@@ -349,7 +349,7 @@ test("review records on tool steps are coerced on load and malformed ones are dr
     steps: [tool_step("c1", { reviews: [kept, broken] as ReviewRecord[] }), tool_step("c2", { reviews: "garbage" as unknown as ReviewRecord[] })],
   };
   await append_message(meta.id, reviewed);
-  await flush_chat(meta.id);
+  flush_all_sync();
   const warn = mock.method(console, "warn", () => {});
   try {
     await boot_chats(root);

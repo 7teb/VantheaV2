@@ -14,6 +14,7 @@
 !/shared/
 !/src/
 !/skills/
+!/docs/
 !/tests/
 !/sdk/
 
@@ -52,6 +53,7 @@ Thumbs.db
 
 *.md
 !/README.md
+!/docs/guide.md
 !/skills/**/*.md
 !/sdk/README.md
 *.test.*

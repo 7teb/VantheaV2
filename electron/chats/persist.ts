@@ -150,7 +150,7 @@ export const reset_saves = () => {
   saves.clear();
 };
 
-export const persist_index = () => write_json(chat_dirs().index_file, serialize_index());
+export const persist_index = () => write_json(chat_dirs().index_file, serialize_index(false));
 
 export const write_chat_direct = async (meta: ChatMeta, body: ChatBody) => {
   await write_file_atomic(chat_file(meta.id), await encode_chat(meta, body));
@@ -159,6 +159,7 @@ export const write_chat_direct = async (meta: ChatMeta, body: ChatBody) => {
 
 export const flush_all_sync = () => {
   closed = true;
+  let clean = true;
   for (const [chat_id, state] of saves) {
     if (!state.dirty && !state.writing && !state.timer) {
       continue;
@@ -174,11 +175,12 @@ export const flush_all_sync = () => {
       write_file_atomic_sync(search_file(chat_id), search_text(body.messages));
       state.dirty = false;
     } catch (error) {
+      clean = false;
       console.error(`[chats] saving chat ${chat_id} on quit failed:`, error);
     }
   }
   try {
-    write_json_sync(chat_dirs().index_file, serialize_index());
+    write_json_sync(chat_dirs().index_file, serialize_index(clean));
   } catch (error) {
     console.error("[chats] saving the chat index on quit failed:", error);
   }

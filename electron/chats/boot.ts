@@ -6,7 +6,7 @@ import { chat_id_pattern, load_index, read_chat_file } from "./files.ts";
 import { import_legacy_chats } from "./legacy/import.ts";
 import { persist_index, write_chat_direct } from "./persist.ts";
 import { attachment_ids, change_refs } from "./refs.ts";
-import { metas, type ChatDirs } from "./state.ts";
+import { metas, refs, type ChatDirs } from "./state.ts";
 
 const adopt_chat = async (chat: Chat) => {
   const { summary, messages, questions, ...meta } = chat;
@@ -44,12 +44,55 @@ const rebuild_index = async (dirs: ChatDirs) => {
   return present;
 };
 
+const read_batch = 8;
+
+const check_index = async (dirs: ChatDirs) => {
+  const present = new Set(await fs.readdir(dirs.data_dir));
+  const counted = new Map<string, number>();
+  let unreadable = 0;
+  const check_chat = async (chat_id: string) => {
+    if (!present.has(`${chat_id}.vxc`)) {
+      console.error(`[chats] dropping chat ${chat_id} from the index after an unclean exit, it has no chat file`);
+      metas.delete(chat_id);
+      return;
+    }
+    const stored = await read_chat_file(chat_id).catch((error: unknown) => {
+      console.error(`[chats] chat ${chat_id} could not be read while checking the index:`, error);
+      return null;
+    });
+    const meta = metas.get(chat_id);
+    if (!stored || !meta) {
+      unreadable += 1;
+      return;
+    }
+    metas.set(chat_id, { ...meta, message_count: stored.body.messages.length });
+    for (const id of attachment_ids(stored.body.messages)) {
+      counted.set(id, (counted.get(id) ?? 0) + 1);
+    }
+  };
+  const ids = [...metas.keys()];
+  for (let at = 0; at < ids.length; at += read_batch) {
+    await Promise.all(ids.slice(at, at + read_batch).map(check_chat));
+  }
+  if (!unreadable) {
+    refs.clear();
+  }
+  for (const [id, count] of counted) {
+    refs.set(id, Math.max(refs.get(id) ?? 0, count));
+  }
+  console.info(`[chats] checked ${ids.length} chats against their files after an unclean exit`);
+};
+
 export const load_chat_index = async (dirs: ChatDirs, legacy_root: string) => {
   await fs.mkdir(dirs.data_dir, { recursive: true });
   await fs.mkdir(dirs.search_dir, { recursive: true });
   const stored = await read_json(dirs.index_file);
   if (stored.status === "ok" && Array.isArray(as_record(stored.value).chats)) {
-    load_index(stored.value);
+    const { clean } = load_index(stored.value);
+    if (!clean) {
+      await check_index(dirs);
+    }
+    await persist_index().catch((error: unknown) => console.error("[chats] marking the chat index as in use failed:", error));
     return;
   }
   if (stored.status !== "missing") {

@@ -97,9 +97,10 @@ test("an older chat gets its search text refreshed when it is opened, once", asy
   assert.deepEqual(await search_chats("amber"), []);
   const rename = mock.method(native_fs, "renameSync");
   await get_chat(id);
-  assert.deepEqual(rename.mock.calls.map((call) => String(call.arguments[1])), [search_file(id)]);
+  const refreshed = () => rename.mock.calls.filter((call) => String(call.arguments[1]) === search_file(id)).length;
+  assert.equal(refreshed(), 1);
   await boot_chats(root);
   assert.equal((await search_chats("amber")).length, 1);
   await get_chat(id);
-  assert.equal(rename.mock.calls.length, 1);
+  assert.equal(refreshed(), 1);
 });
