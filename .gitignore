@@ -53,6 +53,7 @@ Thumbs.db
 
 *.md
 !/README.md
+!/THIRD_PARTY_LICENSES.md
 !/docs/guide.md
 !/skills/**/*.md
 !/sdk/README.md

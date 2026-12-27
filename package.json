@@ -36,6 +36,10 @@
       "!node_modules/node-pty/prebuilds/{darwin-x64,darwin-arm64,linux-x64,linux-arm64,win32-arm64}/**",
       "!node_modules/node-pty/prebuilds/**/*.pdb"
     ],
+    "extraFiles": [
+      "LICENSE",
+      "THIRD_PARTY_LICENSES.md"
+    ],
     "extraResources": [
       {
         "from": "skills",

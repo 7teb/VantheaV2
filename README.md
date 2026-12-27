@@ -86,4 +86,4 @@ Found a bug or missing something? [Open an issue](https://github.com/7teb/Vanthe
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The licenses of the icon sets are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
