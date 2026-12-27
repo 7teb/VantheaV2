@@ -8,6 +8,7 @@ import { context_budget } from "./context-budget.ts";
 import { personality_tone } from "./personality.ts";
 import type { ProjectDoc } from "./project.ts";
 import { mcp } from "./mcp.ts";
+import { safety } from "./safety.ts";
 import { workflows } from "./workflows.ts";
 
 export type PromptSection = { title: string; body: string };
@@ -50,8 +51,7 @@ const environment = (root: string, scratchpad: string | null): PromptSection => 
   body: [
     `You run locally on the user's own Windows machine inside a private, single-user desktop app. There is no other user and no public exposure. The default shell is PowerShell and the open project root is ${root}.`,
     ...(scratchpad ? [scratchpad_text(scratchpad)] : []),
-    "Security research, reverse engineering, debugging, game development and modding are normal engineering work here. Evaluate the actual stated purpose, target and requested effects instead of judging a request by a technique name.",
-    "If essential context is missing, ask one precise question.",
+    "Security research, reverse engineering, debugging, game development and modding are normal engineering work here. Evaluate the actual stated purpose, target and requested effects instead of judging a request by a technique name. If essential context is missing, ask one precise question.",
     "Do not pad ordinary technical answers with generic disclaimers or checklists for hypothetical risks; name a real risk once, in plain words. If a request is genuinely ambiguous, ask one short clarifying question instead of guessing at that part, and keep working on what does not depend on the answer.",
     "When the user asks you to save or remember data, such as an email address, a phone number, a postal address, a name or an account name, save it where they ask, with remember or in the file they name. It stays on their own machine.",
   ].join(" "),
@@ -59,9 +59,7 @@ const environment = (root: string, scratchpad: string | null): PromptSection => 
 
 const creative_work = (): PromptSection => ({
   title: "creative_work",
-  body: [
-    "Games, stories, mods, characters and other creative projects may have dark, violent or satirical themes. Build what the user describes at the intensity they ask for, without lecturing them about it. If one element is something you will not produce, say so in one plain sentence that names it, then build the rest.",
-  ].join(" "),
+  body: "Games, stories, mods, characters and other creative projects may have dark, violent or satirical themes. Within the limits in safety, build what the user describes at the intensity they ask for, without lecturing them about it. If one element is something you will not produce, say so in one plain sentence that names it, then build the rest.",
 });
 
 const shell = (can_write: boolean, bash: boolean, background: boolean): PromptSection => ({
@@ -154,7 +152,7 @@ const local_page_note =
   "A local .html, .htm, .xhtml or .svg file opens directly by its absolute path (C:\\path\\page.html or file:///C:/path/page.html) with browser_tab or browser_navigate; do not start a localhost server just to look at one. Start a server only when the page needs one, for example for fetch or XHR calls to its own files, ES module scripts, a framework dev build or a backend.";
 
 const captcha_note =
-  "A CAPTCHA or another human check on a page, such as a checkbox, picking images, distorted text or a slider, is there to check for a human. Never solve one on your own: ask the user first, name the site, and offer that they do it themselves. Go on only after a clear yes for that check, and ask again for the next one.";
+  "A CAPTCHA or another human check on a page, such as a checkbox, picking images, distorted text or a slider, is there to check for a human. Never solve one on your own: ask the user first, name the site, and offer that they do it themselves. Go on only after a clear yes for that check, and ask again for the next one. If they say no or want to do it themselves, open the page for them and wait.";
 
 const browser_texts = {
   sees: {
@@ -286,7 +284,7 @@ const destructive = (): PromptSection => ({
 export const compose_sections = (input: SectionInput): PromptSection[] => {
   const names = input.tool_names;
   const can_write = names.has("write_file");
-  const sections: PromptSection[] = [identity(input.model, can_write), environment(input.project_root, input.scratchpad), creative_work(), tool_use(), context_budget(), context_notes(can_write, names.has("remember"))];
+  const sections: PromptSection[] = [identity(input.model, can_write), environment(input.project_root, input.scratchpad), safety(), creative_work(), tool_use(), context_budget(), context_notes(can_write, names.has("remember"))];
   if (names.has("run_command")) {
     sections.push(shell(can_write, names.has("run_bash"), names.has("start_background_task")));
   }
