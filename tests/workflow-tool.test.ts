@@ -216,7 +216,7 @@ test("only the main profile gets the workflow tools and the prompt section expla
   assert.match(normal, /load the workflow-authoring skill with read_skill/);
   assert.match(normal, /no limit on agents, concurrency, rounds or time/);
   assert.match(normal, /Run a workflow only when the user explicitly asks for one or names a saved workflow/);
-  assert.match(normal, /deploy its independent parts with deploy_agent/);
+  assert.match(normal, /deploy its independent parts together with deploy_agents/);
   assert.doesNotMatch(normal, /prefer a workflow/);
   const major = body({ major: true });
   assert.doesNotMatch(major, /only when the user explicitly asks|prefer a workflow|Size the workflow/);

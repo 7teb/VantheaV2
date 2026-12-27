@@ -29,7 +29,7 @@ test("Claude models run only on the Anthropic route and take its limits", () => 
 });
 
 test("Gemini takes the Vertex per-file limit and the AI Studio request limit", () => {
-  for (const id of ["google/gemini-4-argon", "google/gemini-4-argon:floor"]) {
+  for (const id of ["google/gemini-helium", "google/gemini-helium:floor"]) {
     const limit = limit_of(id);
     assert.deepEqual(values(limit), [3000, 20_000_000, null, 7_000_000], id);
     assert.equal(max_edge(limit, 100), null, id);
@@ -46,20 +46,20 @@ test("OpenAI, DeepSeek with its Relace fallback, Kimi and Qwen follow their docu
   assert.equal(max_edge(deepseek, 14), 8192);
   assert.equal(max_edge(deepseek, 15), 4096);
   assert.deepEqual(values(limit_of("moonshotai/kimi-k3.1-pro")), [null, 100_000_000, null, null]);
-  for (const id of ["qwen/qwen3.8-max-0902"]) {
+  for (const id of ["qwen/qwen4-max"]) {
     assert.deepEqual(values(limit_of(id)), [250, 16_777_216, 20_000_000, null], id);
   }
 });
 
-test("MiMo keeps the per-image limit its xiaomi route documents and GLM 5.3 Flash has none", () => {
+test("MiMo keeps the per-image limit its xiaomi route documents and GLM 5.4 has none", () => {
   assert.deepEqual(values(limit_of("xiaomi/mimo-v2.6-pro")), [null, null, 50_000_000, null]);
-  const glm = limit_of("z-ai/glm-5.3-flash");
+  const glm = limit_of("z-ai/glm-5.4");
   assert.deepEqual(values(glm), [null, null, null, null]);
   assert.deepEqual(glm.edges, []);
 });
 
 test("routes without a documented row add no limit", () => {
-  const model = find_model(catalog, "z-ai/glm-5.3-flash");
+  const model = find_model(catalog, "z-ai/glm-5.4");
   assert.ok(model);
   assert.deepEqual(values(image_limit({ ...model, id: "anthropic/x", provider_order: ["bedrock"] })), [null, null, null, null]);
 });

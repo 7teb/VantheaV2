@@ -4,6 +4,7 @@ import type { AgentSummary } from "../shared/ipc/work.ts";
 import { bundle, install_dom, stub_components, type FakeElement } from "./dom-kit.ts";
 
 const cancelled: string[] = [];
+const opened: string[][] = [];
 let client: any;
 let container: FakeElement;
 let root: any;
@@ -39,6 +40,10 @@ before(async () => {
       if (name === "agents:cancel") {
         cancelled.push(String(args[0]));
       }
+      if (name === "agents:run") {
+        opened.push(args.map(String));
+        return new Promise(() => {});
+      }
       return undefined;
     },
     on: () => () => {},
@@ -46,7 +51,7 @@ before(async () => {
   });
   restore = dom.restore;
   client = await bundle(
-    ['export { createElement } from "react";', 'export { flushSync } from "react-dom";', 'export { createRoot } from "react-dom/client";', 'export { TeamEntry } from "./src/features/docks/agents/TeamEntry.tsx";'],
+    ['export { createElement } from "react";', 'export { flushSync } from "react-dom";', 'export { createRoot } from "react-dom/client";', 'export { TeamEntry } from "./src/features/docks/agents/TeamEntry.tsx";', 'export { agents_store } from "./src/state/agents.ts";', 'export { team_store } from "./src/state/agent-team.ts";', 'export { ui_store } from "./src/state/ui.ts";'],
     [
       stub_components("TeamEntry.tsx", {
         StopAllDialog: 'import { createElement } from "react"; export const StopAllDialog = (props) => createElement("div", { "data-stub": "StopAllDialog", "data-open": String(props.open), "data-running": String(props.running), onClick: props.on_confirm });',
@@ -85,4 +90,21 @@ test("a lead's team stops at once without asking", async () => {
   press(stop_button("Stop team"));
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(cancelled, ["agent_lead"]);
+});
+
+test("a team entry lists its members with running ones first, a click opens the member's run and the rest opens the team", () => {
+  const names = ["done_1", "done_2", "done_3", "done_4", "done_5", "done_6"];
+  const members = [...names.map((name) => agent(name, "completed")), agent("busy", "running")];
+  client.agents_store.set({ ...client.agents_store.get(), chat_id: "chat-a" });
+  const ui = client.ui_store.get();
+  client.ui_store.set({ ...ui, active_chat_id: "chat-a", dock: { ...ui.dock, kind: "background" } });
+  client.flushSync(() => root.render(client.createElement(client.TeamEntry, { lead: null, members, now: Date.parse("2026-12-03T08:01:00.000Z") })));
+  const with_class = (name: string) => container.matching((element) => element.className.split(" ").includes(name));
+  assert.deepEqual(with_class("team-member-name").map((name) => name.textContent), ["busy", "done_1", "done_2", "done_3", "done_4", "done_5"]);
+  assert.equal(with_class("team-signal")[0]?.getAttribute("data-running"), "true");
+  assert.equal(with_class("team-more")[0]?.textContent, "1 more");
+  press(with_class("team-member")[0]);
+  assert.deepEqual(opened, [["busy", "run_busy"]]);
+  press(with_class("team-more")[0]);
+  assert.deepEqual(client.team_store.get(), { chat_id: "chat-a", lead_id: null });
 });

@@ -2,11 +2,10 @@ import { useLayoutEffect, useRef } from "react";
 import type { BackgroundTask } from "../../../../shared/ipc/work.ts";
 import { IconButton } from "../../../components/Button.tsx";
 import { Collapsible } from "../../../components/Collapsible.tsx";
-import { CircleStopIcon } from "../../../components/icons.tsx";
+import { CircleStopIcon, PromptIcon } from "../../../components/icons.tsx";
 import { use_t } from "../../../i18n/index.ts";
 import { cancel_background_task } from "../../../state/background.ts";
 import { format_duration } from "../../tools/tool-summary.ts";
-import { status_icons } from "../agents/agent-meta.ts";
 
 const OutputTail = ({ text }: { text: string }) => {
   const element = useRef<HTMLPreElement>(null);
@@ -27,7 +26,6 @@ type BackgroundTaskRowProps = { task: BackgroundTask; now: number };
 
 export const BackgroundTaskRow = ({ task, now }: BackgroundTaskRowProps) => {
   const t = use_t();
-  const StatusIcon = status_icons[task.status];
   const running = task.status === "running";
   const end = task.ended_at ? Date.parse(task.ended_at) : now;
   const exit_code = task.exit_code;
@@ -36,7 +34,7 @@ export const BackgroundTaskRow = ({ task, now }: BackgroundTaskRowProps) => {
   return (
     <article className="bg-task" data-status={task.status}>
       <div className="bg-task-head">
-        <StatusIcon className={running ? "bg-task-icon spin" : "bg-task-icon"} />
+        <PromptIcon className="bg-task-icon" />
         <code className="bg-task-command">
           {task.command}
         </code>

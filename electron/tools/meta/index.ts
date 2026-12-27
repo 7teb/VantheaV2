@@ -30,7 +30,7 @@ const parse_todo = (value: unknown, index: number): Todo => {
 const todos_text = (todos: Todo[]): string => {
   const list = `Todos updated:\n${todos.map((todo) => `${todo_marks[todo.status]} ${todo.text}`).join("\n")}`;
   const open = todos.filter((todo) => todo.status !== "done").length;
-  return open === 0 ? list : `${list}\n${open} of ${todos.length} still open. When the step in_progress is finished, mark it done right away, together with the first tool call of the next step. Before your final answer, call update_todos again: finished items done, unfinished items pending.`;
+  return open === 0 ? list : `${list}\n${open} of ${todos.length} still open. When the step in_progress is finished, mark it done right away, together with the first tool call of the next step. Before your final answer, call update_todos again: finished items done, unfinished items pending, and in_progress only what a sub-agent or workflow you started is still working on.`;
 };
 
 const parse_todos = (raw: Record<string, unknown>): Todo[] => {
@@ -46,7 +46,7 @@ const parse_todos = (raw: Record<string, unknown>): Todo[] => {
 export const update_todos_tool = define_tool<Todo[]>({
   spec: {
     name: "update_todos",
-    description: `Show the user the step list for the current task. It stays visible at the end of the chat until every item is done or the list is cleared. Call it before the first edit with the first step in_progress and the rest pending. Then keep it live: the moment a step is finished, call it with that step done and the next one in_progress, in the same response as the first tool call of the next step. Never finish several steps and mark them done together in one later call. Before your final answer, call it once more so finished items are done and unfinished ones are pending; never end a turn with an item in_progress. Pass the whole list each time, at most ${max_todos} steps.`,
+    description: `Show the user the step list for the current task. It stays visible at the end of the chat until every item is done or the list is cleared. Call it before the first edit with the first step in_progress and the rest pending. Then keep it live: the moment a step is finished, call it with that step done and the next one in_progress, in the same response as the first tool call of the next step. Never finish several steps and mark them done together in one later call. Before your final answer, call it once more so finished items are done and unfinished ones are pending. Only an item that a sub-agent or workflow you started is still working on stays in_progress when the turn ends; update it when the report arrives. Pass the whole list each time, at most ${max_todos} steps.`,
     parameters: {
       type: "object",
       properties: {

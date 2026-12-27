@@ -2,13 +2,14 @@ import { useMemo, type CSSProperties } from "react";
 import { decoration_of, type GitDecoration, type GitDecorations } from "../../../../shared/git/decorations.ts";
 import type { DirEntry } from "../../../../shared/ipc/files.ts";
 import { IconButton } from "../../../components/Button.tsx";
-import { ChevronRightIcon, CloseIcon, FileIcon, FolderGitIcon, NavFolderIcon, NavFolderOpenIcon, SearchIcon } from "../../../components/icons.tsx";
+import { ChevronRightIcon, CloseIcon, file_type_icon, FolderGitIcon, NavFolderIcon, NavFolderOpenIcon, SearchIcon } from "../../../components/icons.tsx";
 import { Skeleton, SkeletonRows } from "../../../components/Skeleton.tsx";
 import { TextField } from "../../../components/TextField.tsx";
 import { use_t } from "../../../i18n/index.ts";
 import { files_store, set_query, shown_view, toggle_dir } from "../../../state/files.ts";
 import { base_name, parent_dir, tree_rows, type TreeRow } from "../../../state/files-tree.ts";
 import { use_store } from "../../../state/use-store.ts";
+import { FileFavorites, PinRow, use_file_pins } from "./FileFavorites.tsx";
 import { GitBadge } from "./git/GitBadge.tsx";
 import { use_git_decorations } from "./git/use-shown-git.ts";
 
@@ -16,7 +17,7 @@ const indent = (depth: number) => ({ "--depth": depth }) as CSSProperties;
 
 const entry_icon = (entry: DirEntry, open: boolean, nested_repo: boolean) => {
   if (entry.kind === "file") {
-    return <FileIcon />;
+    return file_type_icon(entry.name);
   }
   if (nested_repo) {
     return <FolderGitIcon bright />;
@@ -30,9 +31,11 @@ const decoration_for = (decorations: GitDecorations | null, path: string, dir: b
 const row_git = (decoration: GitDecoration | null, dir: boolean): string | undefined =>
   decoration && (!dir || decoration.status === "ignored") ? decoration.status : undefined;
 
-type EntryRowProps = { entry: DirEntry; depth: number; open: boolean; active: boolean; decoration: GitDecoration | null; on_open: (path: string) => void };
+type RowsProps = { active: string | null; pinned: Set<string>; on_open: (path: string) => void; on_pin: (path: string) => void };
 
-const EntryRow = ({ entry, depth, open, active, decoration, on_open }: EntryRowProps) => {
+type EntryRowProps = Pick<RowsProps, "on_open" | "on_pin"> & { entry: DirEntry; depth: number; open: boolean; active: boolean; pinned: boolean; decoration: GitDecoration | null };
+
+const EntryRow = ({ entry, depth, open, active, pinned, decoration, on_open, on_pin }: EntryRowProps) => {
   const dir = entry.kind === "dir";
   const nested_repo = decoration?.entry?.nested_repo === true;
   const activate = () => {
@@ -42,7 +45,7 @@ const EntryRow = ({ entry, depth, open, active, decoration, on_open }: EntryRowP
     }
     on_open(entry.path);
   };
-  return (
+  const row = (
     <button
       type="button"
       className="files-row"
@@ -59,6 +62,14 @@ const EntryRow = ({ entry, depth, open, active, decoration, on_open }: EntryRowP
       <span className="files-row-label">{entry.name}</span>
       <GitBadge decoration={decoration} dir={dir} />
     </button>
+  );
+  if (dir) {
+    return row;
+  }
+  return (
+    <PinRow path={entry.path} pinned={pinned} toggle={on_pin}>
+      {row}
+    </PinRow>
   );
 };
 
@@ -82,7 +93,7 @@ const NoteRow = ({ row }: NoteRowProps) => {
 
 const RowsSkeleton = () => <SkeletonRows widths={[58, 44, 66, 50, 38, 62]} row_height={26} icon className="files-rows-skeleton" />;
 
-const TreeRows = ({ active, on_open }: { active: string | null; on_open: (path: string) => void }) => {
+const TreeRows = ({ active, pinned, on_open, on_pin }: RowsProps) => {
   const dirs = use_store(files_store, (state) => shown_view(state).dirs);
   const expanded = use_store(files_store, (state) => shown_view(state).expanded);
   const rows = useMemo(() => tree_rows(dirs, expanded), [dirs, expanded]);
@@ -99,8 +110,10 @@ const TreeRows = ({ active, on_open }: { active: string | null; on_open: (path: 
         depth={row.depth}
         open={row.open}
         active={row.entry.path === active}
+        pinned={pinned.has(row.entry.path)}
         decoration={decoration_for(decorations, row.entry.path, row.entry.kind === "dir")}
         on_open={on_open}
+        on_pin={on_pin}
       />
     ) : (
       <NoteRow key={`${row.kind}:${row.path}`} row={row} />
@@ -108,7 +121,7 @@ const TreeRows = ({ active, on_open }: { active: string | null; on_open: (path: 
   );
 };
 
-const MatchRows = ({ active, on_open }: { active: string | null; on_open: (path: string) => void }) => {
+const MatchRows = ({ active, pinned, on_open, on_pin }: RowsProps) => {
   const t = use_t();
   const matches = use_store(files_store, (state) => shown_view(state).matches);
   const decorations = use_git_decorations();
@@ -126,21 +139,14 @@ const MatchRows = ({ active, on_open }: { active: string | null; on_open: (path:
       {matches.paths.map((path) => {
         const decoration = decoration_for(decorations, path, false);
         return (
-          <button
-            key={path}
-            type="button"
-            className="files-row files-match"
-            data-active={path === active}
-            data-git={row_git(decoration, false)}
-            onClick={() => on_open(path)}
-          >
-            <span className="files-row-icon">
-              <FileIcon />
-            </span>
-            <span className="files-match-name">{base_name(path)}</span>
-            <span className="files-match-dir">{parent_dir(path)}</span>
-            <GitBadge decoration={decoration} dir={false} />
-          </button>
+          <PinRow key={path} path={path} pinned={pinned.has(path)} toggle={on_pin}>
+            <button type="button" className="files-row files-match" data-active={path === active} data-git={row_git(decoration, false)} onClick={() => on_open(path)}>
+              <span className="files-row-icon">{file_type_icon(path)}</span>
+              <span className="files-match-name">{base_name(path)}</span>
+              <span className="files-match-dir">{parent_dir(path)}</span>
+              <GitBadge decoration={decoration} dir={false} />
+            </button>
+          </PinRow>
         );
       })}
       {matches.truncated && <p className="files-tree-note">{t("files.matches_capped")}</p>}
@@ -148,8 +154,11 @@ const MatchRows = ({ active, on_open }: { active: string | null; on_open: (path:
   );
 };
 
-export const FileTree = ({ on_open }: { on_open: (path: string) => void }) => {
+type FileTreeProps = { on_open: (path: string) => void };
+
+const ProjectTree = ({ root, on_open }: FileTreeProps & { root: string }) => {
   const t = use_t();
+  const { pins, toggle, collapse } = use_file_pins(root);
   const query = use_store(files_store, (state) => shown_view(state).query);
   const active = use_store(files_store, (state) => shown_view(state).active);
   const filtering = query.trim() !== "";
@@ -179,7 +188,21 @@ export const FileTree = ({ on_open }: { on_open: (path: string) => void }) => {
           }}
         />
       </div>
-      <div className="files-tree-scroll">{filtering ? <MatchRows active={active} on_open={on_open} /> : <TreeRows active={active} on_open={on_open} />}</div>
+      <div className="files-tree-scroll">
+        {filtering ? (
+          <MatchRows active={active} pinned={pins.paths} on_open={on_open} on_pin={toggle} />
+        ) : (
+          <>
+            <FileFavorites pins={pins} active={active} on_open={on_open} on_pin={toggle} on_collapse={collapse} />
+            <TreeRows active={active} pinned={pins.paths} on_open={on_open} on_pin={toggle} />
+          </>
+        )}
+      </div>
     </div>
   );
+};
+
+export const FileTree = ({ on_open }: FileTreeProps) => {
+  const root = use_store(files_store, (state) => shown_view(state).root.root?.path ?? "");
+  return <ProjectTree key={root} root={root} on_open={on_open} />;
 };

@@ -25,10 +25,16 @@ export const view_of = <K extends ToolViewKind>(step: ToolStep, kind: K): Extrac
 
 const run_starters = new Set(["deploy_agent", "continue_agent"]);
 
-export const started_run = (step: ToolStep): RunRef | null => {
+export const started_runs = (step: ToolStep): RunRef[] => {
+  const group = view_of(step, "agents");
+  if (group) {
+    return group.agents.map(({ agent_id, run_id }) => ({ agent_id, run_id }));
+  }
   const view = view_of(step, "agent");
-  return view && run_starters.has(step.name) ? { agent_id: view.agent_id, run_id: view.run_id } : null;
+  return view && run_starters.has(step.name) ? [{ agent_id: view.agent_id, run_id: view.run_id }] : [];
 };
+
+export const group_size = (step: ToolStep): number => view_of(step, "agents")?.agents.length ?? (Array.isArray(step.args.agents) ? step.args.agents.length : 0);
 
 const step_path = (step: ToolStep): string => {
   const view = step.view;
@@ -153,6 +159,11 @@ const workflow_name = (step: ToolStep): string => {
 
 const deploy_label = (agent_key: MessageKey, lead_key: MessageKey): Label => (t, step) => t(text_arg(step, "profile") === "lead" ? lead_key : agent_key, { x: agent_name(step) });
 
+const group_label = (counted: MessageKey, plain: MessageKey): Label => (t, step) => {
+  const count = group_size(step);
+  return count > 1 ? t(counted, { n: count }) : t(plain);
+};
+
 const parent_message = entry("agent_message", "messages", fixed("tool_label.message_main"), fixed("tool_label.messaged_main"));
 
 const workflow_label = (named_key: MessageKey, plain: MessageKey): Label => (t, step) => {
@@ -191,6 +202,13 @@ const named: Record<string, ToolMeta> = {
   listen_audio: entry("audio", "reads", with_x("tool_label.listening_audio", file_name), with_x("tool_label.listened_audio", viewed_file)),
   [visual_tool_name]: entry("visual", "visuals", titled("tool_label.visualizing", "tool_label.visualizing_named"), titled("tool_label.visualized", "tool_label.visualized_named")),
   deploy_agent: entry("agent", "agents", deploy_label("tool_label.deploying_agent", "tool_label.deploying_lead"), deploy_label("tool_label.deployed_agent", "tool_label.deployed_lead")),
+  deploy_agents: entry(
+    "agent",
+    "agents",
+    group_label("tool_label.deploying_agents", "tool_label.deploying_agents_plain"),
+    group_label("tool_label.deployed_agents", "tool_label.deployed_agents_plain"),
+    group_label("tool_label.deploy_agents_attempt", "tool_label.deploy_agents_attempt_plain"),
+  ),
   continue_agent: entry("agent", "agent_runs", with_x("tool_label.continuing_agent", agent_name), with_x("tool_label.continued_agent", agent_name)),
   get_agent_status: entry("agent", "agent_checks", with_x("tool_label.agent_status", agent_name), with_x("tool_label.checked_agent", agent_name)),
   cancel_agent: entry("agent", "agent_stops", with_x("tool_label.cancel_agent", agent_name), with_x("tool_label.stopped_agent", agent_name)),
@@ -294,6 +312,7 @@ const by_kind: Record<ToolViewKind, ToolMeta> = {
   command: named.run_command,
   background: named.get_background_task,
   agent: named.get_agent_status,
+  agents: named.deploy_agents,
   workflow: named.run_workflow,
   peer_message: named.message_peer,
   todos: named.update_todos,

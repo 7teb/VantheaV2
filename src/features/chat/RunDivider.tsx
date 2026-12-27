@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { UserMessage } from "../../../shared/chat.ts";
 import { class_names } from "../../components/class-names.ts";
 import { CollapsibleBody } from "../../components/Collapsible.tsx";
-import { CalendarClockIcon, ChevronRightIcon } from "../../components/icons.tsx";
+import { ChevronRightIcon, ScheduledIcon } from "../../components/icons.tsx";
 import { use_language, use_t } from "../../i18n/index.ts";
 import { clock_label } from "../scheduled/scheduled-time.ts";
 import "./ScheduledRun.css";
@@ -32,7 +32,7 @@ export const RunDivider = ({ label, open, expandable, on_toggle, on_closed, clas
   <div className={class_names("origin-note", "run-divider", "enter-fade-up", className)} data-origin="scheduled" data-group={group || undefined} data-open={open}>
     <div className="run-divider-line">
       <button type="button" className="run-divider-head" disabled={!expandable} aria-expanded={expandable ? open : undefined} onClick={on_toggle}>
-        <CalendarClockIcon />
+        <ScheduledIcon />
         <span>{label}</span>
         {expandable && <ChevronRightIcon className="run-divider-chevron" />}
       </button>
@@ -48,16 +48,14 @@ export const RunDivider = ({ label, open, expandable, on_toggle, on_closed, clas
 export const ScheduledRunNote = ({ message }: { message: UserMessage }) => {
   const t = use_t();
   const language = use_language();
-  const fold = use_lazy_open();
   return (
-    <RunDivider
-      label={t("chat.origin_scheduled", { time: clock_label(message.created_at, Date.now(), language) })}
-      open={fold.open}
-      expandable={message.text.trim() !== ""}
-      on_toggle={fold.toggle}
-      on_closed={fold.closed}
-    >
-      {fold.mounted && <div className="run-divider-prompt inset-surface">{message.text}</div>}
-    </RunDivider>
+    <div className="origin-note run-divider enter-fade-up" data-origin="scheduled">
+      <div className="run-divider-line">
+        <span className="run-divider-head">
+          <ScheduledIcon />
+          <span>{t("chat.origin_scheduled", { time: clock_label(message.created_at, Date.now(), language) })}</span>
+        </span>
+      </div>
+    </div>
   );
 };

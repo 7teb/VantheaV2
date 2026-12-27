@@ -21,7 +21,7 @@ test("without a setting of the user the catalog default limits the context and s
   assert.deepEqual([limited.context_length, limited.compact_at], [272_000, 0.8]);
   const opus = with_context_setting(entry("anthropic/claude-opus-5.5"), context_setting(entry("anthropic/claude-opus-5.5"), undefined));
   assert.deepEqual([opus.context_length, opus.compact_at], [1_000_000, 0.95]);
-  const glm = entry("z-ai/glm-5.3-flash");
+  const glm = entry("z-ai/glm-5.4");
   assert.equal(with_context_setting(glm, context_setting(glm, undefined)), glm);
   assert.equal(find_model(catalog, "openai/gpt-6.1-sol-pro")?.default_context?.limit, 272_000);
 });

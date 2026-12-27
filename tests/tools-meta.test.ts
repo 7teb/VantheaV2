@@ -15,7 +15,7 @@ test("update_todos shows the whole list with ids and statuses", async () => {
   });
   assert.equal(
     result.text,
-    "Todos updated:\n[x] Read the parser\n[~] Fix the bug\n[ ] Run tests\n2 of 3 still open. When the step in_progress is finished, mark it done right away, together with the first tool call of the next step. Before your final answer, call update_todos again: finished items done, unfinished items pending.",
+    "Todos updated:\n[x] Read the parser\n[~] Fix the bug\n[ ] Run tests\n2 of 3 still open. When the step in_progress is finished, mark it done right away, together with the first tool call of the next step. Before your final answer, call update_todos again: finished items done, unfinished items pending, and in_progress only what a sub-agent or workflow you started is still working on.",
   );
   assert.equal((await update_todos_tool.execute(ctx, { todos: [{ text: "Read the parser", status: "done" }] })).text, "Todos updated:\n[x] Read the parser");
   assert.deepEqual(result.view, {

@@ -1,6 +1,6 @@
 import type { PermissionMode } from "../../shared/chat.ts";
 import type { AgentProfile, AgentRunSummary, AgentSummary } from "../../shared/ipc/work.ts";
-import { listed_model, model_listing, type ModelEntry } from "../../shared/models.ts";
+import { listed_model, model_listing, with_choice, type ModelEntry, type ModelListing, type PlanServing } from "../../shared/models.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { no_stored_context, type StoredContext } from "../context/calibration.ts";
 import { max_running_agents, user_config_file } from "../settings/user-config.ts";
@@ -45,6 +45,7 @@ export type AgentDeps = {
   side_model: SideModelCall;
   review_call: ReviewModelCall;
   models: () => Promise<ModelEntry[]>;
+  plan?: () => Promise<PlanServing>;
   reasoning_status?: ReasoningStatusCall;
   claude_turn?: (session: TurnSession, input: ClaudeTurnInput) => Promise<void>;
 };
@@ -62,7 +63,7 @@ export type RunContext = {
   fork?: Fork;
 };
 
-export type DeployRequest = RunContext & Pick<AgentRecord, "name" | "description" | "topic" | "scope" | "profile" | "without_tools" | "effort" | "lead_id"> & { model: ModelEntry; model_id?: string };
+export type DeployRequest = RunContext & Pick<AgentRecord, "name" | "description" | "topic" | "scope" | "profile" | "without_tools" | "effort" | "lead_id" | "fast"> & { model: ModelEntry; model_id?: string };
 
 export type StartedRun = { agent: AgentSummary; run: AgentRunSummary };
 
@@ -117,13 +118,30 @@ export const init_agents = async (options: AgentDeps): Promise<void> => {
   hold_interrupt_notices();
 };
 
-export const find_agent_model = async (id: string): Promise<ModelEntry> => {
+const agent_listing = async (id: string): Promise<ModelListing> => {
   const models = await current_deps().models();
   const listed = model_listing(models, id);
   if (!listed) {
     throw new Error(`Unknown model ${id}. Available models: ${models.map((model) => model.id).join(", ")}`);
   }
-  return listed_model(listed);
+  return listed.tier === "flex" ? listed : { entry: listed.entry, pro: listed.pro };
+};
+
+export const find_agent_model = async (id: string): Promise<ModelEntry> => listed_model(await agent_listing(id));
+
+export const agent_model_id = async (id: string): Promise<string> => {
+  const listed = await agent_listing(id);
+  return listed.tier === "flex" ? id : listed_model(listed).id;
+};
+
+export const find_fast_model = async (id: string): Promise<ModelEntry | null> => {
+  const listed = await agent_listing(id);
+  if (!listed.entry.id.startsWith("openai/") || listed.tier) {
+    return null;
+  }
+  const plan = await current_deps().plan?.();
+  const fast = with_choice(listed.entry, { pro: listed.pro, tier: "fast" }, plan);
+  return fast.label === listed_model(listed, plan).label ? null : fast;
 };
 
 export const validate_without_tools = (profile: AgentProfile, names: string[], settings: Settings, model: ModelEntry, member = false): string[] => {
@@ -146,9 +164,13 @@ const in_workflow_run = (agent: AgentRecord): boolean => {
   return run?.status === "running" && Boolean(live_run(run.run_id)?.workflow_run_id);
 };
 
-export const ensure_capacity = (chat_id: string): void => {
+export const ensure_capacity = (chat_id: string, count = 1): void => {
   const limit = max_running_agents();
-  if (running_in_chat(chat_id) - chat_agents(chat_id).filter(in_workflow_run).length >= limit) {
+  const running = running_in_chat(chat_id) - chat_agents(chat_id).filter(in_workflow_run).length;
+  if (count > 1 && running + count > limit) {
+    throw new Error(`At most ${limit} agents can run at once in this chat and ${running} are running, so these ${count} do not fit and none was started. Start fewer, wait for some to finish or cancel some. The limit is max_running_agents in ${user_config_file()}.`);
+  }
+  if (running >= limit) {
     throw new Error(`At most ${limit} agents can run at once in this chat; wait for one to finish or cancel one. The limit is max_running_agents in ${user_config_file()}.`);
   }
 };
@@ -207,6 +229,7 @@ export const deploy_agent = (request: DeployRequest): StartedRun => {
     project_root: request.project_root,
     ...(request.workflow ? { workflow: { run_id: request.workflow.run_id, index: request.workflow.index } } : {}),
     ...(request.lead_id ? { lead_id: request.lead_id } : {}),
+    ...(request.fast ? { fast: true as const } : {}),
   });
   return launch(agent, request, request.model, [], no_stored_context);
 };
@@ -229,7 +252,7 @@ export const continue_agent = async (agent: AgentRecord, request: RunContext): P
   ensure_continuable(agent, request.project_root);
   const release = retain_agent(agent);
   try {
-    const model = await find_agent_model(agent.model);
+    const model = (agent.fast ? await find_fast_model(agent.model) : null) ?? (await find_agent_model(agent.model));
     const saved = await load_context(agent);
     const seen = model.vision ? saved : without_media(saved, "image_url");
     const context = model.audio ? seen : without_media(seen, "input_audio");

@@ -2,6 +2,7 @@
   {
     "id": "qwen/qwen4-max",
     "label": "Qwen 4 Max",
+    "replaces": ["qwen/qwen3.8-max-0902"],
     "provider": "Qwen",
     "provider_order": ["alibaba"],
     "efforts": ["low", "high", "xhigh"],
@@ -9,16 +10,5 @@
     "vision": true,
     "context_length": 1000000,
     "max_output": 393216
-  },
-  {
-    "id": "qwen/qwen3.8-max-0902",
-    "label": "Qwen 3.8 Max",
-    "provider": "Qwen",
-    "provider_order": ["alibaba"],
-    "efforts": ["low", "medium", "high", "xhigh"],
-    "default_effort": "high",
-    "vision": true,
-    "context_length": 1000000,
-    "max_output": 131072
   }
 ]

@@ -75,6 +75,8 @@ before(async () => {
       'export { flushSync } from "react-dom";',
       'export { createRoot } from "react-dom/client";',
       'export { TaskCard } from "./src/features/chat/TaskCard.tsx";',
+      'export { agents_store } from "./src/state/agents.ts";',
+      'export { workflows_store } from "./src/state/workflows.ts";',
       'export { chat_view_store } from "./src/state/chat-view.ts";',
       'export { empty_chat_view, begin_load, finish_load } from "./src/state/chat-view-reduce.ts";',
     ],
@@ -109,11 +111,31 @@ test("the chat shows one task card with the open list of its own chat, also afte
   assert.deepEqual(rows(), [["task 1", "done"], ["task 2", "in_progress"], ["task 3", "pending"]]);
 });
 
-test("the running mark turns only while the turn runs", () => {
-  const spinning = () => container.matching((element) => element.className.split(" ").includes("spin")).length;
+const spinning = () => container.matching((element) => element.getAttribute("data-turning") === "true").length;
+
+test("the running mark turns while the turn runs", () => {
   show("a");
   assert.equal(spinning(), 0);
   const chat = chat_with("a", [todo("2", "in_progress")]);
   client.flushSync(() => client.chat_view_store.set(client.finish_load(client.begin_load(client.empty_chat_view, "a"), "a", { ...chat, messages: [{ ...chat.messages[0], status: "streaming" }] })));
   assert.equal(spinning(), 1);
+});
+
+test("after the turn the running mark keeps turning while a sub-agent or workflow of this chat works", () => {
+  const set = (store: any, chat_id: string, extra: object) => client.flushSync(() => store.set({ ...store.get(), chat_id, ...extra }));
+  const agents = (status: string) => ({ agents: [{ agent_id: "x", runs: [{ run_id: "r", status }] }] });
+  const workflows = (status: string) => ({ runs: { w: { run_id: "w", status } } });
+  client.flushSync(() => client.chat_view_store.set(client.finish_load(client.begin_load(client.empty_chat_view, "a"), "a", chat_with("a", [todo("1", "in_progress"), todo("2", "pending")]))));
+  show("a");
+  assert.equal(spinning(), 0);
+  set(client.agents_store, "a", agents("running"));
+  assert.equal(spinning(), 1);
+  set(client.agents_store, "a", agents("failed"));
+  assert.equal(spinning(), 0);
+  set(client.agents_store, "b", agents("running"));
+  assert.equal(spinning(), 0);
+  set(client.workflows_store, "a", workflows("running"));
+  assert.equal(spinning(), 1);
+  set(client.workflows_store, "a", workflows("completed"));
+  assert.equal(spinning(), 0);
 });

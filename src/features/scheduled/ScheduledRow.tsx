@@ -1,12 +1,12 @@
 import { useId, useState, type CSSProperties } from "react";
 import type { ScheduledTaskView } from "../../../shared/scheduled.ts";
-import { IconButton } from "../../components/Button.tsx";
+import { Button, IconButton } from "../../components/Button.tsx";
 import { CollapsibleBody } from "../../components/Collapsible.tsx";
 import { ConfirmDialog } from "../../components/Dialog.tsx";
-import { MoreHorizontalIcon, PencilIcon, PlayIcon, ShieldAlertIcon, TrashIcon } from "../../components/icons.tsx";
+import { ChevronRightIcon, CircleSpinnerIcon, MessageSquareIcon, MoreHorizontalIcon, PauseIcon, PencilIcon, PlayIcon, ShieldAlertIcon, TrashIcon } from "../../components/icons.tsx";
 import { Menu } from "../../components/Menu.tsx";
 import { Toggle } from "../../components/Toggle.tsx";
-import { use_t } from "../../i18n/index.ts";
+import { use_language, use_t } from "../../i18n/index.ts";
 import { row_status } from "../../state/chat-marks-rules.ts";
 import { chat_marks_store } from "../../state/chat-marks.ts";
 import { chats_store } from "../../state/chats.ts";
@@ -19,9 +19,10 @@ import { choice_view } from "../composer/model-menu.ts";
 import { ipc_error_text } from "../settings/panes/ipc-error.ts";
 import { RunStatus } from "./RunStatus.tsx";
 import { RunTrail } from "./RunTrail.tsx";
-import { ScheduleDial } from "./ScheduleDial.tsx";
-import { card_state, dial_state, status_kind, trail_marks } from "./task-state.ts";
+import { clock_time } from "./scheduled-time.ts";
+import { card_state, status_kind, trail_marks } from "./task-state.ts";
 import "./ScheduledRow.css";
+import "./AgendaRow.css";
 
 type ScheduledRowProps = {
   task: ScheduledTaskView;
@@ -49,8 +50,11 @@ const ModelMeta = ({ task }: { task: ScheduledTaskView }) => {
 
 export const ScheduledRow = ({ task, name, project, index, now, soonest, on_edit }: ScheduledRowProps) => {
   const t = use_t();
+  const language = use_language();
   const name_id = useId();
   const error_id = useId();
+  const details_id = useId();
+  const [expanded, set_expanded] = useState(false);
   const [menu_anchor, set_menu_anchor] = useState<HTMLButtonElement | null>(null);
   const [menu_open, set_menu_open] = useState(false);
   const [confirming, set_confirming] = useState(false);
@@ -83,62 +87,105 @@ export const ScheduledRow = ({ task, name, project, index, now, soonest, on_edit
   const toggle = (enabled: boolean) => act("toggle", "set_enabled", () => set_scheduled_enabled(task.id, enabled), (x) => t("scheduled.save_failed", { x }));
   const remove = () => act("delete", "remove", () => remove_scheduled(task.id), (x) => t("scheduled.delete_failed", { x }));
 
+  const time = () => {
+    if (task.running) {
+      return <CircleSpinnerIcon className="spin" />;
+    }
+    return task.enabled ? <time dateTime={task.next_run_at}>{clock_time(task.next_run_at, language)}</time> : <PauseIcon />;
+  };
+
   return (
     <article
-      className="scheduled-card raised-surface"
+      className="agenda-row"
+      data-expanded={expanded}
       data-state={card_state(task, waiting)}
       data-enabled={task.enabled}
       data-soonest={soonest}
       style={{ "--row": index } as CSSProperties}
       aria-labelledby={name_id}
     >
-      <button type="button" className="scheduled-open" aria-label={t("scheduled.open", { x: name })} onClick={() => open_chat(task.chat_id, task.project_path)} />
-      <ScheduleDial task={task} state={dial_state(task, waiting)} now={now} />
-      <div className="scheduled-card-head">
-        <h3 id={name_id} className="scheduled-name">
-          {name}
-        </h3>
-      </div>
-      <div className="scheduled-controls">
-        <IconButton size="sm" className="scheduled-run-now" label={t("scheduled.run_now")} disabled={task.running || chat_streaming || pending !== null} onClick={() => void run_now()}>
-          <PlayIcon />
-        </IconButton>
-        <Toggle checked={task.enabled} label={t("scheduled.enabled", { x: name })} disabled={pending === "toggle"} on_change={(enabled) => void toggle(enabled)} />
-        <IconButton
-          ref={set_menu_anchor}
-          size="sm"
-          label={t("scheduled.options")}
-          aria-haspopup="menu"
-          aria-expanded={menu_open}
-          active={menu_open}
-          onClick={() => set_menu_open((was_open) => !was_open)}
+      <div className="agenda-line">
+        <button
+          type="button"
+          className="agenda-summary"
+          aria-expanded={expanded}
+          aria-controls={details_id}
+          aria-label={t("scheduled.show_details", { x: name })}
+          onClick={() => set_expanded(!expanded)}
         >
-          <MoreHorizontalIcon />
-        </IconButton>
-      </div>
-      <div className="scheduled-body">
-        <p className="scheduled-prompt">{task.prompt}</p>
-        <div className="scheduled-meta">
-          <ModelMeta task={task} />
-          <span className="scheduled-meta-item">{project}</span>
-          {task.mode === "full" && (
-            <span className="scheduled-meta-item">
-              <ShieldAlertIcon className="mode-danger-icon" />
-              {t("composer.permission_full")}
+          <span className="agenda-time">
+            {time()}
+          </span>
+          <span className="agenda-caption">
+            <span className="agenda-name">
+              <span id={name_id}>{name}</span>
+              {mark?.unread && kind === "new" && <span className="scheduled-status-unread" aria-label={t("scheduled.result_new")} />}
+              <ChevronRightIcon />
             </span>
-          )}
+            <span className="agenda-subtitle">
+              {kind === "failed" && <span className="agenda-failure">{t("scheduled.result_failed")} · </span>}
+              {waiting && <span className="agenda-waiting">{t("scheduled.result_waiting")} · </span>}
+              {project} · {t(`scheduled.often_${task.interval}`)}
+            </span>
+          </span>
+        </button>
+        <div className="agenda-controls">
+          <IconButton size="sm" label={t("scheduled.run_now")} disabled={task.running || chat_streaming || pending !== null} onClick={() => void run_now()}>
+            <PlayIcon />
+          </IconButton>
+          <Toggle checked={task.enabled} label={t("scheduled.enabled", { x: name })} disabled={pending !== null} on_change={(enabled) => void toggle(enabled)} />
+          <IconButton
+            ref={set_menu_anchor}
+            size="sm"
+            label={t("scheduled.options")}
+            aria-haspopup="menu"
+            aria-expanded={menu_open}
+            active={menu_open}
+            onClick={() => set_menu_open((was_open) => !was_open)}
+          >
+            <MoreHorizontalIcon />
+          </IconButton>
         </div>
       </div>
-      <div className="scheduled-foot">
-        {marks.length > 0 && <RunTrail marks={marks} now={now} />}
-        <RunStatus task={task} kind={kind} unread={mark?.unread ?? false} now={now} error_id={error ? error_id : null} error_open={error_open} on_error_toggle={() => set_open_error(error_open ? null : run_key)} />
-        <span className="scheduled-every">{t(`scheduled.every_${task.interval}`)}</span>
-      </div>
-      {error && (
-        <CollapsibleBody id={error_id} open={error_open} className="scheduled-error">
-          <p className="scheduled-error-text">{error}</p>
-        </CollapsibleBody>
-      )}
+      <CollapsibleBody id={details_id} open={expanded} className="agenda-details">
+        <div className="agenda-detail-content">
+          <p className="agenda-prompt">{task.prompt}</p>
+          <div className="scheduled-meta">
+            <ModelMeta task={task} />
+            {task.mode === "full" && (
+              <span className="scheduled-meta-item">
+                <ShieldAlertIcon className="mode-danger-icon" />
+                {t("composer.permission_full")}
+              </span>
+            )}
+          </div>
+          <div className="agenda-results">
+            <RunStatus
+              task={task}
+              kind={kind}
+              unread={mark?.unread ?? false}
+              now={now}
+              error_id={error ? error_id : null}
+              error_open={error_open}
+              on_error_toggle={() => set_open_error(error_open ? null : run_key)}
+            />
+            {expanded && marks.length > 0 && <RunTrail marks={marks} now={now} />}
+          </div>
+          {error && (
+            <CollapsibleBody id={error_id} open={error_open} className="scheduled-error">
+              <p className="scheduled-error-text">{error}</p>
+            </CollapsibleBody>
+          )}
+          <div className="agenda-actions">
+            <Button size="sm" onClick={() => open_chat(task.chat_id, task.project_path)}>
+              {t("scheduled.chat_action")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => on_edit(task)}>
+              {t("scheduled.edit")}
+            </Button>
+          </div>
+        </div>
+      </CollapsibleBody>
       {note && (
         <p className="scheduled-note" role="alert">
           {note}
@@ -155,6 +202,7 @@ export const ScheduledRow = ({ task, name, project, index, now, soonest, on_edit
           {
             id: "task",
             items: [
+              { id: "open", label: t("scheduled.chat_action"), icon: <MessageSquareIcon />, on_select: () => open_chat(task.chat_id, task.project_path) },
               { id: "edit", label: t("scheduled.edit"), icon: <PencilIcon />, on_select: () => on_edit(task) },
               { id: "delete", label: t("scheduled.delete"), icon: <TrashIcon />, danger: true, disabled: pending === "delete", on_select: () => set_confirming(true) },
             ],

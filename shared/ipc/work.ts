@@ -30,6 +30,7 @@ export type AgentSummary = {
   effort: string;
   profile: AgentProfile;
   without_tools: string[];
+  fast?: true;
   runs: AgentRunSummary[];
   workflow?: AgentWorkflowLink;
   lead_id?: string;

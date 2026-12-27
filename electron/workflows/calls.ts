@@ -1,5 +1,5 @@
 import type { WorkflowAgentStatus } from "../../shared/workflow.ts";
-import { cancel_agent, deploy_agent, find_agent_model } from "../agents/runner.ts";
+import { agent_model_id, cancel_agent, deploy_agent, find_agent_model } from "../agents/runner.ts";
 import { get_agent } from "../agents/store.ts";
 import type { WorkflowAgentEnd, WorkflowAgentLink } from "../agents/workflow-agent.ts";
 import { resolve_effort } from "../../shared/models.ts";
@@ -175,7 +175,7 @@ const start_live = async (run: LiveWorkflow, call: CallState, plan: AgentPlan): 
       without_tools: [],
       effort,
       model,
-      model_id: plan.model_id,
+      model_id: await agent_model_id(plan.model_id),
     });
     call.agent_id = started.agent.agent_id;
     patch_agent(run, call.index, { status: "running", agent_id: started.agent.agent_id, agent_run_id: started.run.run_id, started_at: started.run.started_at });

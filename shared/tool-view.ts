@@ -40,6 +40,8 @@ export type ModelPrice = {
 
 export type PeerOutcome = "queued" | "held" | "denied" | "declined" | "not_running" | "duplicate";
 
+export type StartedAgent = { agent_id: string; run_id: string; name: string; topic: string; lead: boolean };
+
 export type ComputerShotRef = { message_id: string; call_id: string };
 
 export type ComputerButton = "left" | "right" | "middle";
@@ -69,6 +71,7 @@ export type ToolView =
     }
   | { kind: "background"; shell: string; task_id: string; command: string; status: string; output_tail: string }
   | { kind: "agent"; agent_id: string; run_id: string; name: string; status: string; report: string }
+  | { kind: "agents"; agents: StartedAgent[] }
   | { kind: "workflow"; run_id: string; name: string; status: WorkflowStatus; script_path: string }
   | { kind: "peer_message"; message_id: string; to_name: string; to_id: string; type: PeerType; about: string; summary: string; outcome: PeerOutcome }
   | { kind: "todos"; todos: Todo[] }

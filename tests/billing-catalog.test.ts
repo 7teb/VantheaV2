@@ -81,7 +81,7 @@ test("ChatGPT billing keeps every catalog model in catalog order, marks every pl
     const shipped = await main.model_catalog();
     const plan = await main.billing_catalog();
     assert.deepEqual(ids(plan.models), ids(shipped.models));
-    for (const id of ["deepseek/deepseek-v4.1-flash-1214", "anthropic/claude-opus-5.5", "openai/gpt-oss-120b"]) {
+    for (const id of ["deepseek/deepseek-v4.1-flash-1214", "anthropic/claude-opus-5.5", "google/gemini-helium"]) {
       const entry = plan.models.find((model) => model.id === id);
       assert.ok(entry, id);
       assert.equal(entry, shipped.models.find((model) => model.id === id), id);
@@ -91,7 +91,7 @@ test("ChatGPT billing keeps every catalog model in catalog order, marks every pl
     assert.deepEqual(plan.plan_ids, ids(eligible));
     assert.deepEqual(plan.pro_locked, ids(eligible.filter((model) => model.pro !== undefined)));
     assert.ok(plan.models.filter((model) => plan.plan_ids?.includes(model.id)).every((model) => model.pro === undefined));
-    assert.equal(plan.plan_ids?.includes("openai/gpt-oss-120b"), false);
+    assert.equal(plan.plan_ids?.includes("google/gemini-helium"), false);
     assert.equal(plan.side, shipped.side);
   } finally {
     await main.update_settings({ billing: "api" });

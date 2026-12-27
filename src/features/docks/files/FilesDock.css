@@ -331,3 +331,22 @@
     height: var(--size-control);
   }
 }
+
+.files-reference {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 25px;
+  padding: 0 11px;
+  margin-left: auto;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text-steer);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+.files-reference:hover {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: var(--text-primary);
+}

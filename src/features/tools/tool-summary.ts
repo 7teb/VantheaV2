@@ -3,7 +3,7 @@ import { is_shell_run } from "../../../shared/shell.ts";
 import type { PeerOutcome } from "../../../shared/tool-view.ts";
 import type { MessageKey, Translate } from "../../i18n/translate.ts";
 import { agent_status_label, background_status_label, row_status_label, unknown_status, type LiveStatus } from "./background-status.ts";
-import { tool_meta } from "./tool-meta.ts";
+import { group_size, tool_meta } from "./tool-meta.ts";
 import type { ToolCategory } from "./tool-meta-types.ts";
 
 export const format_seconds = (total: number): string => {
@@ -88,6 +88,9 @@ const step_target = (step: ToolStep): string => {
 };
 
 const bucket_count = (category: ToolCategory, bucket: ToolStep[]): number => {
+  if (category === "agents") {
+    return bucket.reduce((sum, step) => sum + Math.max(1, group_size(step)), 0);
+  }
   if (category === "questions") {
     return bucket.reduce((sum, step) => sum + (step.view?.kind === "questions" ? step.view.questions.length : 1), 0);
   }

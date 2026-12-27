@@ -229,6 +229,7 @@ export const init_services = async (options: { storage_root?: string } = {}): Pr
       side_model,
       review_call,
       models: async () => (await billing_catalog()).models.map(context_model),
+      plan: billing_catalog,
       reasoning_status: reasoning_status_call,
       claude_turn: run_claude_turn,
     }),

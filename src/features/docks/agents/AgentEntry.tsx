@@ -3,27 +3,16 @@ import type { AgentRunSummary, AgentSummary } from "../../../../shared/ipc/work.
 import { IconButton } from "../../../components/Button.tsx";
 import { class_names } from "../../../components/class-names.ts";
 import { ChevronRightIcon, CircleStopIcon, CritterIcon } from "../../../components/icons.tsx";
-import { use_t, type Translate } from "../../../i18n/index.ts";
+import { use_t } from "../../../i18n/index.ts";
 import { agent_approvals_store, is_waiting } from "../../../state/agent-approvals.ts";
 import { cancel_agent, select_agent_run } from "../../../state/agents.ts";
-import { find_model } from "../../../../shared/models.ts";
 import { models_store } from "../../../state/models.ts";
 import { effort_label } from "../../composer/composer-hooks.ts";
 import { use_store } from "../../../state/use-store.ts";
-import { first_line, profile_labels, run_duration, status_icons } from "./agent-meta.ts";
+import { agent_model_label, first_line, profile_labels, run_meta, status_icons } from "./agent-meta.ts";
 import "./agents.css";
 
 type RunRowProps = { agent_id: string; run: AgentRunSummary; now: number };
-
-const run_meta = (t: Translate, run: AgentRunSummary, waiting: boolean, now: number): string => {
-  if (waiting) {
-    return t("agent.waiting_approval");
-  }
-  if (run.status === "running" && run.open_questions > 0) {
-    return t(run.open_questions === 1 ? "agent.open_questions_one" : "agent.open_questions_other", { n: run.open_questions });
-  }
-  return run_duration(run, now);
-};
 
 const RunRow = ({ agent_id, run, now }: RunRowProps) => {
   const t = use_t();
@@ -54,7 +43,7 @@ export const AgentEntry = ({ agent, now, stoppable = true }: { agent: AgentSumma
   const catalog = use_store(models_store, (state) => state.catalog);
   const [stopping, set_stopping] = useState(false);
   const [error, set_error] = useState("");
-  const model = find_model(catalog, agent.model)?.label ?? agent.model;
+  const model = agent_model_label(catalog, agent);
   const effort = agent.effort ? effort_label(t, agent.effort) : "";
   const running = agent.runs.some((run) => run.status === "running");
   const without = agent.without_tools.length ? t("agent.without_tools", { x: agent.without_tools.join(", ") }) : "";

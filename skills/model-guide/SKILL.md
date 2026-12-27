@@ -1,82 +1,96 @@
 ---
 name: model-guide
-description: How to choose a model and effort in VantheaX, above all for deploy_agent and continue_agent. Covers cost rules for sub-agents, the owner's own benchmark of the catalog models with the cost of each run, public benchmarks (Artificial Analysis Intelligence Index, Humanity's Last Exam, Terminal-Bench 4.0, AutomationBench, SWE-bench), what "Flex" in a model name means, and which model fits which kind of task. Load it before you pick a model or effort for a sub-agent, and when the user asks which model is strongest, cheapest or best for something. Current prices per 1M tokens come from list_models; with the ChatGPT plan it marks the OpenAI models the plan serves as included in the plan, without a price.
+description: How to choose a model and effort in VantheaX, above all for deploy_agent, deploy_agents and continue_agent. Covers cost rules for sub-agents, public benchmarks of the catalog models (Artificial Analysis Intelligence Index with score and cost per effort, FrontierCode, Terminal-Bench, Vibe Code Bench, SWE-bench Multimodal, AutomationBench, HLE-Diamond), what "Flex" in a model name means, when a sub-agent may run on Fast, and which model fits which kind of task. Load it before you pick a model or effort for a sub-agent, and when the user asks which model is strongest, cheapest or best for something. Current prices per 1M tokens come from list_models; with the ChatGPT plan it marks the OpenAI models the plan serves as included in the plan, without a price.
 ---
 
 # Model guide
 
-Prices and ids: call `list_models`. It returns the exact model ids that `deploy_agent` and `continue_agent` take and the current OpenRouter price per 1M input and output tokens of the route each model uses. Prices change; the numbers in this skill are a snapshot from October 2026 and only show how models compare.
+Prices and ids: call `list_models`. It returns the exact model ids that `deploy_agent` and `deploy_agents` take and the current OpenRouter price per 1M input and output tokens of the route each model uses. Prices change, so this skill names none; its benchmark numbers are a snapshot from 2026-12-26 and only show how models compare.
 
 A sub-agent on another model or effort than yours has to be deployed with `fork_turns` `none`: by default a new agent starts on a copy of your conversation, and that copy only runs on your model and effort. Without the copy it knows nothing of the chat, so write its prompt as a complete standalone task.
 
-When GPT models is set to ChatGPT plan (Settings > General), list_models still lists every model: the OpenAI models the signed-in ChatGPT plan offers are marked as included in the plan without a price, because they count against the plan's usage, and every other model runs through OpenRouter at its listed price. When Claude models is set to Claude plan, list_models marks the Claude models (Claude Haiku 5.5, Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Opus 5.6, Claude Opus 5.5 and Claude Fable 5.2) as included in the Claude plan, with no per-token price, because they run in Claude Code on the user's Claude subscription; both plans can be on at the same time, and the header of list_models names the plans that are on. A sub-agent on a Claude-plan model counts against the subscription's usage limits instead of costing dollars. A model that runs on a plan has no Flex route, so list_models lists no `:floor` id for it, and a `:floor` id of it named in deploy_agent runs on the plan like the model itself. Sub-agents can be deployed on any of them. The recommendations below still say how the models compare.
+When GPT models is set to ChatGPT plan (Settings > General), list_models still lists every model: the OpenAI models the signed-in ChatGPT plan offers are marked as included in the plan without a price, because they count against the plan's usage, and every other model runs through OpenRouter at its listed price. When Claude models is set to Claude plan, list_models marks the Claude models (Claude Haiku 5.5, Claude Sonnet 5.6, Claude Sonnet 5.5, Claude Opus 5.6, Claude Opus 5.5, Claude Fable 5.2, Claude Opus 5, Claude Opus 4.7 and Claude Opus 4.6) as included in the Claude plan, with no per-token price, because they run in Claude Code on the user's Claude subscription; both plans can be on at the same time, and the header of list_models names the plans that are on. A sub-agent on a Claude-plan model counts against the subscription's usage limits instead of costing dollars. A model that runs on a plan has no Flex route, so list_models lists no `:floor` id for it, and a `:floor` id of it named in deploy_agent runs on the plan like the model itself. Sub-agents can be deployed on any of them. The recommendations below still say how the models compare.
 
 ## Cost comes first
 
 - Not every agent needs the strongest model or the highest effort. Match the model to the job: a read-only search, a summary, a mechanical edit or a simple check does not need a frontier model at max effort.
 - Price always counts. A sub-agent without `model` and `effort` runs on your own model and effort. If you run on an expensive model, every agent you deploy without those arguments costs as much as you do. Set `model` and `effort` on purpose for each agent.
-- Several expensive agents get expensive fast. The owner's benchmark run below cost 4.38 USD on Claude Opus 5.5 and 0.06 USD on GPT 6 Luna for the same 60 tasks. Five agents on an expensive model at max effort multiply that. Run expensive models in parallel only when the user asked for it explicitly or the task really needs that strength; otherwise use one strong agent where it matters and cheaper models for the rest.
-- Effort costs output tokens. Higher effort means more reasoning tokens on every round. Use max only for hard reasoning; medium or high is enough for ordinary work.
+- Several expensive agents get expensive fast. In the table by effort below, one task costs 32.67 USD on Claude Fable 5.2 at max and 0.47 USD on GPT 6.2 Sol at medium. Five agents on an expensive model at max effort multiply that. Run expensive models in parallel only when the user asked for it explicitly or the task really needs that strength; otherwise use one strong agent where it matters and cheaper models for the rest.
+- Effort costs output tokens. Higher effort means more reasoning tokens on every round. The last step is the most expensive one: Claude Opus 5.6 goes from 62.1 to 65.2 points between xhigh and max, and its cost per task more than triples. Use max only for hard reasoning; medium or high is enough for ordinary work.
 - A cheaper model that has to retry or gets corrected twice is not cheaper. For work where a mistake is costly, pay for the stronger model once.
 
-## The owner's benchmark
+## Benchmarks
 
-The owner ran 60 tasks in three categories of 20 tasks each, 200 points in total, in October 2026. Effort is the effort used for the run. Run cost is what the whole run of 60 tasks cost in USD.
+Public numbers, read on 2026-12-26. All in percent except the AA Index (0 to 100). A dash means the source has no result for that model. Each column comes from one source with one harness, so compare within a column, not across columns.
 
-| Model | Effort | Score | Points | Run cost |
-|---|---|---|---|---|
-| GPT 6.1 Sol Flex | max | 99% | 198/200 | 0.43 |
-| GPT 6 Astra Flex | medium | 99% | 198/200 | 2.15 |
-| Gemini 4 Argon Flex | high | 98% | 196/200 | 0.66 |
-| Claude Sonnet 5.5 | max | 97% | 194/200 | 3.28 |
-| GLM 5.3 | max | 92% | 184/200 | 1.05 |
-| MiMo V2.6 Pro | high | 90% | 180/200 | 0.27 |
-| DeepSeek V4.1 Flash | max | 86% | 172/200 | 0.31 |
-| GLM 5.3 Flash | max | 85% | 170/200 | 0.33 |
-| GPT 6 Luna | max | 79% | 158/200 | 0.06 |
-| Claude Haiku 5.5 | max | 69% | 138/200 | 0.25 |
-| GPT OSS 120B | medium | 63% | 126/200 | 0.49 |
-| Claude Opus 5.5 | max | 59% | 118/200 | 4.38 |
+| Model | AA Index | FrontierCode 2.0 | Terminal-Bench 4.1 | Vibe Code Bench | SWE-bench Multimodal | AutomationBench 1.5 | HLE-Diamond |
+|---|---|---|---|---|---|---|---|
+| Claude Opus 5.6 | 65.2 | 50.9 | 67.2 | 80.5 | 61.7 | 63 | 75.9 |
+| Claude Fable 5.2 | 61.9 | 48.8 | 66.2 | 83.5 | 62.3 | 45 | 80.2 |
+| GPT 6.3 Astra | 61.5 | 48.4 | 71.7 | 85.2 | 43.1 | 45 | 73.9 |
+| Gemini 4 Neon | 59.4 | 44.4 | 63.6 | 80.2 | - | 71 | 71.3 |
+| Claude Sonnet 5.6 | 59.3 | 48.9 | 62.6 | 83.3 | 50.0 | 50 | 65.7 |
+| Gemini 4 Carbon | 55.3 | 40.6 | 64.1 | 75.8 | - | 45 | 69.1 |
+| Gemini Helium | 55.3 | 40.2 | 47.0 | 74.9 | - | 52 | 64.7 |
+| Claude Opus 5.5 | 55.1 | - | 62.1 | 78.5 | 70.2 | 27 | - |
+| GPT 6.2 Sol | 53.8 | 44.4 | 58.1 | 79.5 | - | - | 64.0 |
+| Claude Sonnet 5.5 | 52.2 | - | 63.6 | 80.9 | 58.3 | 35 | - |
+| GPT 6.1 Terra | 47.1 | 42.1 | 51.0 | 75.5 | - | 24 | 47.3 |
+| MiniMax M4 | 43.4 | 32.9 | 45.0 | 76.4 | 58.5 | - | 43.7 |
+| Kimi K3.1 Pro | 43.2 | 25.5 | 64.1 | 71.5 | - | 45 | 37.3 |
+| DeepSeek V4.1 Flash | 39.6 | 28.4 | 45.0 | 72.9 | - | 14 | 33.1 |
+| Qwen 4 Max | 39.4 | 26.5 | 49.5 | 74.0 | - | - | 44.9 |
+| GLM 5.4 | 37.2 | 28.2 | 39.9 | 64.1 | - | - | 36.9 |
+| Claude Haiku 5.5 | 34.2 | 34.9 | 35.9 | 76.6 | 44.0 | 6 | 29.6 |
+| MiMo V2.6 Pro | 27.5 | 24.0 | - | 64.8 | 41.2 | - | 15.2 |
+| GPT 6 Luna | 24.4 | 25.2 | - | 65.3 | 37.5 | 5 | 22.2 |
+| GPT 6.1 Sol | - | - | 55.6 | 75.1 | 43.5 | 16 | - |
+| GPT 6 Astra | - | - | - | 77.5 | 43.3 | 19 | - |
+| Claude Opus 5 | - | - | - | 70.4 | - | 14 | - |
+| Claude Opus 4.7 | - | - | - | - | - | 6 | - |
+| Claude Opus 4.6 | - | - | - | - | - | - | - |
 
-Not in this run: GPT 6.3 Astra, GPT 6.2 Sol, GPT 6.2 Astra, Kimi K3.1 Pro, Qwen 4 Max, Qwen 3.8 Max, MiniMax M4, GLM 5.4, Grok 4.7, GPT 6.1 Terra and its Flex entry, Claude Sonnet 5.6, Claude Opus 5.6, Claude Opus 5, Claude Opus 4.7, Claude Opus 4.6, Gemini 4 Carbon, Gemini 4 Neon, Gemini 4 Hydrogen, Claude Fable 5.2. GPT 6.1 Sol, GPT 6 Astra and Gemini 4 Argon without "Flex" are the same models on the standard route: the score is the same, they answer faster and cost twice as much per token.
+What the columns measure:
 
-## Public benchmarks
+- AA Index: the Artificial Analysis Intelligence Index, one score over many evaluations (reasoning, knowledge, coding, agentic work), at each model's highest effort. artificialanalysis.ai
+- FrontierCode 2.0: hard software engineering tasks, run by Artificial Analysis.
+- Terminal-Bench 4.1: long real tasks in a terminal, run by Vals AI with a minimal agent that has only a shell. Closest to what a worker does with run_command. vals.ai
+- Vibe Code Bench 1.1.1: building web applications from scratch, run by Vals AI.
+- SWE-bench Multimodal: fixing real GitHub issues in visual JavaScript projects, run by Vals AI.
+- AutomationBench 1.5: business tasks across many apps. A task counts only when all five attempts succeed, so it shows how reliably a model chains tool calls. Run by Zapier. zapier.com/benchmarks
+- HLE-Diamond: very hard expert questions, run by Artificial Analysis. Knowledge and reasoning, not coding.
 
-Snapshot read on 2026-10-17. Scores in percent, except the Artificial Analysis index (0 to 100). The letter after a number says where it comes from: L is the benchmark's official leaderboard (one harness for all models), A is Artificial Analysis (one independent harness), S is Vals AI (one independent harness), V is the vendor's own number. Vendor numbers usually run higher than independent ones, on AutomationBench by 15 to 28 points, so compare within one source where you can. A dash means no published number was found.
+The official Terminal-Bench 4.0 board (tbench.ai) uses each vendor's own agent, so its numbers do not compare with the column above. It has models that column lacks: GPT 6 Astra 58.2, Claude Opus 5 53.9, MiMo V2.6 Pro 27.0, GPT 6 Luna 16.4. Claude Opus 4.6 has no current result on any of these boards.
 
-| Model | AA Intelligence Index | HLE | Terminal-Bench 4.0 | AutomationBench | SWE-bench Multimodal |
+## Score and cost by effort
+
+AA Index and the average cost in USD of one task of that index, at list prices, for each effort Artificial Analysis measured. This is the best basis for picking an effort: it shows what a higher one buys.
+
+| Model | low | medium | high | xhigh | max |
 |---|---|---|---|---|---|
-| GPT 6.1 Sol | 51.8 A | 52.9 A | 58.2 L | 37.0 A | 43.5 S |
-| GPT 6 Astra | 52.7 A | 54.7 A | 58.2 L | 41.4 L | 43.3 S |
-| GPT 6 Luna | 38.1 A | 38.5 A | 16.4 L | 20.7 L | 37.5 S |
-| Gemini 4 Argon | 52.6 A | 57.1 A | 57.1 A | 51.3 L | 56.0 S |
-| Claude Opus 5.5 | 57.6 A | 61.4 A | 64.9 L | 42.5 L | 70.2 S |
-| Claude Sonnet 5.5 | 56.0 A | 55.0 A | 61.8 L | 44.8 L | 58.3 S |
-| Claude Haiku 5.5 | 43.4 A | 44.4 A | 32.8 A | 12.0 L | 44.0 S |
-| GLM 5.3 | 44.8 A | 42.3 A | 41.8 L | 29.4 A | - |
-| GLM 5.3 Flash | 41.8 A | 39.9 A | 35.8 L | 25.4 A | - |
-| DeepSeek V4.1 Flash | 39.5 A | 39.2 A | 26.8 A | 35.5 A | 46.5 S |
-| MiMo V2.6 Pro | 46.3 A | 49.4 A | 34.8 A | 25.4 A | 41.3 S |
-| Qwen 3.8 Max | 45.4 A | 43.1 A | 27.0 L | 26.6 A | 42.5 S |
-| GPT OSS 120B | 11.6 A | 19.6 A | - | 0.15 L | - |
-
-S is Vals AI (vals.ai), the only board that ran SWE-bench for almost all of these models with one harness. SWE-bench Verified is saturated and Vals archived it in September 2026; vendors now report SWE-bench Pro, each with its own harness, so those numbers do not compare across vendors: Claude Opus 5.5 89.9 V, Claude Sonnet 5.5 81.3 V, Qwen 3.8 Max 67.7 V, Claude Haiku 5.5 64.8 V. OpenAI, Google (for Gemini 4 Argon), Z.ai, DeepSeek, Moonshot and Xiaomi report DeepSWE instead.
-
-What the benchmarks measure:
-
-- Artificial Analysis Intelligence Index (v4.3): one score over ten evaluations (reasoning, knowledge, math, coding, agentic tasks), all run by Artificial Analysis with one harness. artificialanalysis.ai
-- HLE (Humanity's Last Exam): very hard expert questions, text only, no tools. Measures raw knowledge and reasoning, not coding.
-- Terminal-Bench 4.0: real tasks in a terminal (build, debug, configure, data work), solved by an agent through a shell. Closest to what a VantheaX worker does with run_command and run_bash. Scores move by several points with the harness. tbench.ai
-- AutomationBench (Zapier): multi-step tool use across business apps with strict pass or fail. Shows how reliably a model chains tool calls. L numbers are Zapier's private set, A numbers Artificial Analysis's version. zapier.com/benchmarks
-- SWE-bench Multimodal: fixing real GitHub issues in visual JavaScript projects, where the issue includes screenshots. Measures repository-level bug fixing; models without vision have no score.
-
-The owner's benchmark and the public ones do not always agree. Claude Opus 5.5 leads the AA index and Terminal-Bench but scored lowest in the owner's run at the highest cost. GPT 6 Luna did well in the owner's run for its price, but is weak on Terminal-Bench. Use the owner's run for the kind of tasks the owner gives, and the public numbers for the kind of work they measure.
+| Claude Opus 5.6 | 58.7 / 1.44 | 58.9 / 1.62 | 61.2 / 2.20 | 62.1 / 3.48 | 65.2 / 11.54 |
+| Claude Fable 5.2 | 50.6 / 3.74 | 53.6 / 4.57 | 58.1 / 11.00 | 59.0 / 18.22 | 61.9 / 32.67 |
+| GPT 6.3 Astra | 38.6 / 0.41 | 53.7 / 1.20 | 57.6 / 2.39 | 58.9 / 3.38 | 61.5 / 8.71 |
+| Gemini 4 Neon | 38.8 / 1.02 | 50.5 / 2.18 | 56.8 / 4.36 | 59.4 / 7.54 | - |
+| Claude Sonnet 5.6 | 45.9 / 0.56 | 49.1 / 0.74 | 54.2 / 1.42 | 57.4 / 2.84 | 59.3 / 7.96 |
+| Gemini 4 Carbon | 50.3 / 8.05 | 53.5 / 7.45 | 55.3 / 8.75 | - | - |
+| Gemini Helium | 25.1 / 0.21 | 39.9 / 0.91 | 50.1 / 2.25 | 55.3 / 3.80 | - |
+| GPT 6.2 Sol | 35.9 / 0.22 | 47.9 / 0.47 | 51.1 / 0.65 | 51.8 / 0.73 | 53.8 / 1.14 |
+| GPT 6.1 Terra | 25.0 / 0.08 | 33.7 / 0.20 | 37.9 / 0.31 | 41.1 / 0.46 | 47.1 / 1.08 |
+| MiniMax M4 | 37.8 / 1.19 | - | - | - | 43.4 / 1.80 |
+| Kimi K3.1 Pro | - | - | - | - | 43.2 / 4.55 |
+| DeepSeek V4.1 Flash | - | - | 37.4 / 1.14 | - | 39.6 / 1.17 |
+| Qwen 4 Max (one setting) | - | - | 39.4 / 3.65 | - | - |
+| GLM 5.4 | 26.5 / 3.43 | - | - | - | 37.2 / 6.57 |
+| Claude Haiku 5.5 | 17.2 / 0.18 | 22.1 / 0.46 | 26.3 / 0.84 | 31.2 / 1.33 | 34.2 / 2.28 |
+| MiMo V2.6 Pro (one setting) | - | - | 27.5 / 0.32 | - | - |
+| GPT 6 Luna | 8.9 / 0.00 | 16.3 / 0.05 | 18.8 / 0.11 | 20.6 / 0.16 | 24.4 / 0.27 |
 
 ## What "Flex" means
 
 A model whose label ends in "Flex" is the same model as the one without "Flex", sent first to the provider's Flex tier. In the chat the user turns it on with the "/" command Flex; for deploy_agent its id is the model id with `:floor` appended, as list_models lists it (for example `openai/gpt-6.1-sol:floor`), and an agent deployed that way stays on Flex in every continue_agent run:
 
-- GPT 6.1 Sol Flex, GPT 6.1 Terra Flex and GPT 6 Astra Flex use OpenAI's Flex processing. Gemini 4 Argon Flex, Gemini 4 Carbon Flex and Gemini 4 Neon Flex use the Flex tier of Google AI Studio (the Gemini API).
+- GPT 6.1 Sol Flex, GPT 6.1 Terra Flex and GPT 6 Astra Flex use OpenAI's Flex processing. Gemini 4 Carbon Flex, Gemini 4 Neon Flex and Gemini Helium Flex use the Flex tier of Google AI Studio (the Gemini API).
 - Price: half the standard price per token.
 - Speed: slower. Requests run on spare capacity and can wait in a queue; Google states a latency target of 1 to 15 minutes per request on its Flex tier, OpenAI gives no number.
 - Availability: when the Flex tier has no capacity, the provider refuses the request (OpenAI: 429 Resource Unavailable, Google: 503). VantheaX lists the standard route of the same provider second, so OpenRouter then sends the request there and it costs the standard price.
@@ -84,28 +98,25 @@ A model whose label ends in "Flex" is the same model as the one without "Flex", 
 
 Use Flex for sub-agents and background work where minutes of waiting do not matter: reviews, explorations, long implementations. Run at most one or two agents of the same GPT model with large contexts at the same time, on Flex above all; for more agents in parallel, spread them over different models. Use the entry without "Flex" when the user waits for a quick answer in the chat.
 
+## Fast for sub-agents
+
+`fast: true` on deploy_agent, or on one entry of deploy_agents, runs an OpenAI model on OpenAI's Fast processing: quicker answers at about twice the price per token. list_models marks the models that offer it with "Fast available". Ask the user before you use it: name the agent and say that it costs more. Set it only after a clear yes in the chat, or when the user asked for Fast agents on their own. Never decide it yourself, not to save time and not because the chat runs on Fast. It makes sense for one agent that everything else waits for, not for a group of parallel agents.
+
 ## Which model for which job
 
-Based on the owner's benchmark, the public numbers above and what the catalog notes say. Check list_models for the current price before you decide.
+Based on the tables above. On a plan the cost column does not apply, but a model that costs more there also uses up more of the plan.
 
-- Hardest work (architecture, a tricky bug, long multi-step changes, a final review): GPT 6.1 Sol Flex first. It had the top score at 0.43 USD per run. Then Gemini 4 Argon Flex, GPT 6 Astra Flex (strong, but 2.15 USD per run) and Claude Sonnet 5.5 (strong, but 3.28 USD per run).
-- Ordinary coding workers: MiMo V2.6 Pro (90%, 0.27 USD), DeepSeek V4.1 Flash (86%, 0.31 USD) and GLM 5.3 Flash (85%, 0.33 USD, fast at about 150 to 240 output tokens per second). These give most of the quality for a fraction of the price.
-- Cheap helpers for simple jobs (read-only exploration, collecting facts, summaries, small edits): GPT 6 Luna (79%, 0.06 USD). Keep it away from long command-line work; it scores low on Terminal-Bench.
-- DeepSeek V4.1 Flash runs the version of December 14, 2026 (1214), at 0.15 USD per million input and 0.60 USD per million output tokens. Its numbers above come from earlier versions; DeepSeek reports better results for 1214 in coding, computer use and parallel tool calls. It has no fast tier.
-- GLM 5.3 (92%, 1.05 USD): solid, but costs more than MiMo V2.6 Pro or DeepSeek V4.1 Flash for similar results in the owner's run.
-- Claude Opus 5.5: the most expensive model and the weakest in the owner's run. Use it only when the user asks for it.
-- GPT 6.3 Astra: OpenAI's newest flagship for agentic coding, frontend and professional work, at 8 USD per million input and 40 USD per million output tokens, the same as GPT 6.2 Astra. It has no Flex tier. Not measured in VantheaX yet. Use it for the hardest work when that cost is worth it.
-- Claude Opus 5.6: the successor of Claude Opus 5.5 for long agentic coding and knowledge work, at the same 4 USD per million input and 20 USD per million output tokens. Its default effort is medium. Not measured in VantheaX yet. Use it for the hardest work when that cost is worth it.
-- Claude Sonnet 5.6: the successor of Claude Sonnet 5.5 for well-scoped coding and agent work, at the same 2 USD per million input and 10 USD per million output tokens. Its default effort is medium. Not measured in VantheaX yet.
-- Claude Opus 5, Claude Opus 4.7 and Claude Opus 4.6: earlier Opus models at 5 USD per million input and 25 USD per million output tokens, more than Claude Opus 5.5. Not measured in VantheaX. Use them only when the user asks for one. Claude Opus 4.6 has no xhigh effort and sees images at lower resolution (at most 1568 px on the long edge instead of 2576 px).
-- Claude Fable 5.2: Anthropic's strongest model, at 8 USD per million input and 40 USD per million output tokens twice as expensive as Claude Opus 5.5. Not measured in VantheaX yet. Use it for the hardest work when that cost is worth it.
-- Gemini 4 Carbon: a second frontier Gemini 4 model next to Gemini 4 Argon, at the same price and with the same Flex tier. Not measured in VantheaX yet.
-- Gemini 4 Neon: Google's fast, mid-priced Gemini 4 model for repository and terminal coding and agent work, at 3 USD per million input and 15 USD per million output tokens, with a Flex tier at half that price. Not measured in VantheaX yet.
-- Gemini 4 Hydrogen: Google's high-efficiency Gemini 4 model for high-throughput agent work, at 1.5 USD per million input and 7.5 USD per million output tokens, below Gemini 4 Argon and Carbon. No Flex tier on OpenRouter yet. Not measured in VantheaX yet.
-- Claude Haiku 5.5: below MiMo V2.6 Pro and DeepSeek V4.1 Flash in the owner's run at a similar price.
-- GPT OSS 120B: only for very small tasks. Every response is capped at 8192 output tokens including reasoning, so larger files get cut off, and in tests it reported results inaccurately.
+- Hardest work (architecture, a tricky bug, long multi-step changes, a final review): Claude Opus 5.6. It leads the AA Index, and at medium or high it costs far less than at max for a few points less. GPT 6.3 Astra is close behind and leads Terminal-Bench and Vibe Code Bench. Claude Fable 5.2 is as strong and leads HLE-Diamond, but costs about three times as much as Claude Opus 5.6 at max.
+- Strong work at low cost: GPT 6.2 Sol. At high it scores 51.1 for 0.65 USD per task, the best value among the strong models. Good default for demanding workers and reviews.
+- Ordinary coding workers: GPT 6.2 Sol at medium, Claude Sonnet 5.6 at medium or high, or GPT 6.1 Terra at max. DeepSeek V4.1 Flash is an open model for the same kind of job.
+- Web interfaces and whole small apps: GPT 6.3 Astra, Claude Fable 5.2, Claude Sonnet 5.6, then Claude Opus 5.6 and Gemini 4 Neon.
+- Long chains of tool calls (many services, MCP servers, forms): Gemini 4 Neon at xhigh, then Claude Opus 5.6, then Gemini Helium at xhigh for half the cost of Neon. They finish the same task five times in a row more often than the rest.
+- Long terminal work: GPT 6.3 Astra, Claude Opus 5.6 and Claude Fable 5.2. Kimi K3.1 Pro is far better here than its AA Index suggests.
+- Cheap helpers for simple jobs (read-only exploration, collecting facts, summaries, small edits): GPT 6 Luna, or GPT 6.1 Terra at medium for a clearly stronger result that is still cheap. Keep GPT 6 Luna away from long terminal work.
+- Claude Haiku 5.5: fast and good at small web apps, but weak in long terminal work and tool chains. At max it costs more than GPT 6.2 Sol, which is much stronger.
+- MiniMax M4, Kimi K3.1 Pro, Qwen 4 Max and GLM 5.4: open or cheaper models in the middle of the table. MiniMax M4 is the best of them on the AA Index and in SWE-bench Multimodal. Take one of them when the user asks for it or when many agents should not run on the same provider.
+- Gemini Helium: quick and strong for its price from high effort on, weak at low. Gemini 4 Carbon scores the same on the AA Index, but costs about 8 USD per task at every effort.
+- MiMo V2.6 Pro: cheap, near the end of the table. Fine for simple work with a clear result.
+- Older versions: Claude Opus 5.5, Claude Sonnet 5.5, GPT 6.1 Sol, GPT 6 Astra, Claude Opus 5, 4.7 and 4.6. Each has a newer or cheaper model above. Use them when the user asks for one; GPT 6.1 Sol on Flex stays a cheap choice for long background work.
 
-Limits that rule a model out:
-
-- Images: GLM 5.3 and GPT OSS 120B cannot read images. Give work that involves screenshots, the browser or pictures to a model with vision.
-- Context window: GPT OSS 120B has 131k tokens. Work that needs a lot of context goes to a model with a 1M window.
+Every model in the catalog reads images and has a window of about 1M tokens, so neither rules a model out. Only the models list_models marks with "listens to audio" can hear a recording.

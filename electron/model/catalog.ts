@@ -112,6 +112,7 @@ const parse_model = (value: unknown, index: number): ModelEntry => {
   return {
     id,
     label: as_text(raw.label, `${named}.label`),
+    ...(raw.replaces === undefined ? {} : { replaces: as_texts(raw.replaces, `${named}.replaces`) }),
     provider: as_text(raw.provider, `${named}.provider`),
     provider_order: as_texts(raw.provider_order, `${named}.provider_order`),
     efforts,
@@ -222,7 +223,7 @@ export const parse_catalog = (value: unknown): ModelCatalog => {
   const side_list = raw.side_models === undefined ? [] : Array.isArray(raw.side_models) ? raw.side_models : fail("side_models", "must be an array");
   const side_models = side_list.map(parse_side_model);
   unique_ids(
-    models.flatMap((model) => (model.pro ? [model.id, model.pro.id] : [model.id])),
+    models.flatMap((model) => [model.id, ...(model.pro ? [model.pro.id] : []), ...(model.replaces ?? [])]),
     "models",
   );
   unique_ids(

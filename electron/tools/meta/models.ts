@@ -36,11 +36,18 @@ const chatgpt_plan = "the ChatGPT plan";
 
 const claude_plan = "the Claude plan";
 
-const model_line = (model: ModelPrice): string => {
+const base_line = (model: ModelPrice): string => {
   if (model.plan) {
     return included_line(model, chatgpt_plan);
   }
   return model.claude_plan ? included_line(model, claude_plan) : price_line(model);
+};
+
+const has_fast = (catalog: ModelCatalog, id: string): boolean => {
+  if (!id.startsWith("openai/")) {
+    return false;
+  }
+  return catalog.plan_ids?.includes(id) ? catalog.plan_tiers?.[id]?.includes("fast") === true : catalog.models.some((model) => model.id === id && model.tiers?.fast !== undefined);
 };
 
 const price_header = "Models (prices in USD per 1M tokens, current OpenRouter pricing of the endpoint each model is routed to";
@@ -54,7 +61,7 @@ export const list_models_tool = define_tool<Record<string, never>>({
   spec: {
     name: "list_models",
     description:
-      "List the models available in this app: the exact model id (what deploy_agent's model takes), name, provider endpoint, current OpenRouter price in USD per 1M input and output tokens, context window, reasoning efforts and whether it can listen to audio (listen_audio). When the app bills through a ChatGPT plan, the OpenAI models the plan serves are marked as included in the plan without a price, and every other model runs through OpenRouter at the listed price. When the app bills Claude models through a Claude plan, those models are marked as included in the Claude plan without a price.",
+      "List the models available in this app: the exact model id (what model takes in deploy_agent and deploy_agents), name, provider endpoint, current OpenRouter price in USD per 1M input and output tokens, context window, reasoning efforts, whether it can listen to audio (listen_audio), and \"Fast available\" for an OpenAI model that deploy_agent can run with fast, which needs the user's yes. When the app bills through a ChatGPT plan, the OpenAI models the plan serves are marked as included in the plan without a price, and every other model runs through OpenRouter at the listed price. When the app bills Claude models through a Claude plan, those models are marked as included in the Claude plan without a price.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
   },
   profiles: ["main", "plan", "explore", "worker"],
@@ -77,7 +84,7 @@ export const list_models_tool = define_tool<Record<string, never>>({
         const batch = listed.slice(start, start + parallel_lookups);
         models.push(...(await Promise.all(batch.map(row))));
       }
-      const text = [list_header(catalog), ...models.map(model_line)].join("\n");
+      const text = [list_header(catalog), ...models.map((model) => `${base_line(model)}${has_fast(catalog, model.id) ? " | Fast available" : ""}`)].join("\n");
       return { status: "done", text, view: { kind: "models", models } };
     }),
 });

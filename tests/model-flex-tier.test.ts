@@ -25,8 +25,8 @@ test("/flex turns the chosen model into its Flex variant, also in Pro mode", () 
   assert.deepEqual([flex.id, flex.label, flex.provider_order], ["openai/gpt-6-astra", "GPT 6 Astra Flex", ["openai/flex", "openai"]]);
   const pro_flex = with_choice(astra, { pro: true, tier: "flex" });
   assert.deepEqual([pro_flex.id, pro_flex.label, pro_flex.provider_order], ["openai/gpt-6-astra-pro", "GPT 6 Astra Pro Flex", ["openai/flex", "openai"]]);
-  const argon = with_choice(entry("google/gemini-4-argon"), { pro: false, tier: "flex" });
-  assert.deepEqual([argon.label, argon.provider_order], ["Gemini 4 Argon Flex", ["google-ai-studio/flex", "google-vertex/global", "google-ai-studio"]]);
+  const helium = with_choice(entry("google/gemini-helium"), { pro: false, tier: "flex" });
+  assert.deepEqual([helium.label, helium.provider_order], ["Gemini Helium Flex", ["google-ai-studio/flex", "google-vertex/global", "google-ai-studio"]]);
   assert.equal(with_choice(entry("openai/gpt-6-luna"), { pro: false, tier: "flex" }).label, "GPT 6 Luna");
 });
 
@@ -41,7 +41,7 @@ test("a :floor id still names the Flex variant for sub-agents and stored message
 test("a chat or settings file that stored a Flex entry loads as the base model with the Flex tier", () => {
   assert.deepEqual(parse_choice({ model: "openai/gpt-6.1-terra:floor", effort: "high", pro: true }), { model: "openai/gpt-6.1-terra", effort: "high", pro: true, tier: "flex" });
   assert.deepEqual(parse_choice({ model: "openai/gpt-6.1-terra", effort: "high", pro: false, tier: "fast" }), { model: "openai/gpt-6.1-terra", effort: "high", pro: false, tier: "fast" });
-  assert.equal(normalize_settings({ model: "google/gemini-4-argon:floor" }, default_settings()).model, "google/gemini-4-argon");
+  assert.equal(normalize_settings({ model: "google/gemini-helium:floor" }, default_settings()).model, "google/gemini-helium");
 });
 
 test("going from a stored Flex entry to the same model with the Flex tier is no model switch", () => {

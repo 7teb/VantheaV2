@@ -70,3 +70,12 @@ test("every scene takes its paint from the theme and holds only references it de
     assert.deepEqual([...paints].filter((paint) => !/^(var\(--scene-\w+\)|none|white)$/.test(paint)), [], scene);
   }
 });
+
+test("the night train of the scheduled tasks page is the start scene without the app name", () => {
+  const names = (lettered: boolean) => {
+    client.flushSync(() => root.render(client.createElement(client.StartScene, { key: String(lettered), scene: "rail", lettered })));
+    return container.matching((element) => element.getAttribute("href")?.endsWith("letters") === true).length;
+  };
+  assert.equal(names(true), 1);
+  assert.equal(names(false), 0);
+});

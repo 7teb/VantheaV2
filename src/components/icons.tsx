@@ -3,6 +3,7 @@ export * from "./icons-brand.tsx";
 export * from "./icons-browser.tsx";
 export * from "./icons-chat.tsx";
 export * from "./icons-composer.tsx";
+export * from "./icons-file-types.tsx";
 export * from "./icons-critters.tsx";
 export * from "./icons-files.tsx";
 export * from "./icons-git.tsx";

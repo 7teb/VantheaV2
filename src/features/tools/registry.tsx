@@ -6,7 +6,7 @@ import {
   AppWindowIcon,
   BookOpenIcon,
   BracesIcon,
-  CalendarClockIcon,
+  ScheduledIcon,
   CameraIcon,
   CircleHelpIcon,
   ClipboardListToolIcon,
@@ -49,6 +49,7 @@ import {
 } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { ComputerBody } from "./bodies-computer.tsx";
+import { AgentsBody } from "./bodies-agents.tsx";
 import { AgentBody, BackgroundBody, CommandBody } from "./bodies-run.tsx";
 import { BrowserBody } from "./bodies-browser.tsx";
 import { ClaudeUsageBody } from "./bodies-claude-usage.tsx";
@@ -95,7 +96,7 @@ export const tool_icons: Record<ToolIconName, IconComponent> = {
   workflow: WorkflowToolIcon,
   memory: WormIcon,
   hook: HookIcon,
-  schedule: CalendarClockIcon,
+  schedule: ScheduledIcon,
   skill: BookOpenIcon,
   browser: GlobeIcon,
   browser_tabs: AppWindowIcon,
@@ -140,6 +141,7 @@ export const view_bodies: Bodies = {
   command: CommandBody,
   background: BackgroundBody,
   agent: AgentBody,
+  agents: AgentsBody,
   peer_message: PeerMessageBody,
   plan: PlanBody,
   web_search: WebSearchBody,

@@ -1,4 +1,4 @@
-import { CalendarClockIcon } from "../../components/icons.tsx";
+import { ScheduledIcon } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { scheduled_store } from "../../state/scheduled.ts";
 import { use_store } from "../../state/use-store.ts";
@@ -12,7 +12,7 @@ export const ScheduledMark = ({ chat_id }: { chat_id: string }) => {
   }
   return (
     <span className="scheduled-mark" role="img" aria-label={t(enabled ? "sidebar.scheduled_mark" : "sidebar.scheduled_mark_off")} data-enabled={enabled}>
-      <CalendarClockIcon />
+      <ScheduledIcon />
     </span>
   );
 };

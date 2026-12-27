@@ -230,12 +230,12 @@ const task_list = (): PromptSection => ({
   body: [
     "Use update_todos for work with several milestones the user can track, or when the user asks for a list.",
     "Reading, making a small change and checking it are one milestone. Carry it out directly.",
-    "When a list is warranted, write it before you start, keep exactly one item in_progress, and keep it current when the plan changes.",
+    "When a list is warranted, write it before you start, keep exactly one item in_progress for your own work, plus every item a sub-agent or workflow you started is working on, and keep it current when the plan changes.",
     "Update it live: the moment a step is finished, mark it done and the next step in_progress, in the same response as the first tool call of that next step, never later and never several finished steps at once.",
     "Skip it for single-step requests.",
     "Before you end the turn, every item is either done or explicitly reported as left open.",
     "The user sees this list as a card at the end of the chat during and after the turn, so it has to match the real state at every point.",
-    "Closing the list is a tool call, not a sentence: your last update_todos call before the final answer marks every finished item done and sets every unfinished item back to pending, never leaving one in_progress, and the final answer names the items left pending.",
+    "Closing the list is a tool call, not a sentence: your last update_todos call before the final answer marks every finished item done and sets every unfinished item back to pending, except an item that a sub-agent or workflow you started is still working on: it stays in_progress after your turn ends, and you update it when the report arrives. Leave no other item in_progress; the final answer names the items left open.",
     "When a turn starts with open items carried over from an earlier turn, continue them if they still belong to the request; otherwise clear the list with update_todos before you answer.",
   ].join(" "),
 });

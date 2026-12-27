@@ -1,13 +1,5 @@
-.scheduled-nav[aria-current="page"] {
-  background: var(--fill-active);
-}
-
 .scheduled-nav[aria-current="page"] svg {
   color: var(--text-primary);
-}
-
-.scheduled-nav .chat-row-status {
-  margin-right: -2px;
 }
 
 .scheduled-mark {
@@ -26,4 +18,204 @@
 
 .scheduled-mark[data-enabled="false"] {
   color: var(--text-quaternary);
+}
+
+.agenda-nav {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-lg);
+  transition: background var(--duration-fast);
+}
+
+.agenda-nav:hover {
+  background: var(--fill-hover);
+}
+
+.agenda-nav[data-current="true"] {
+  background: var(--fill-active);
+}
+
+.agenda-nav .scheduled-nav,
+.agenda-nav .scheduled-nav:is(:hover, :active) {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  padding-right: 2px;
+}
+
+.agenda-nav .scheduled-nav .sidebar-nav-label {
+  text-align: left;
+}
+
+.agenda-peek {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 25px;
+  min-width: 48px;
+  margin-right: 3px;
+  padding: 0 4px 0 8px;
+  gap: 2px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  border-radius: 10px;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.agenda-peek > svg:last-child {
+  width: 13px;
+  height: 13px;
+  color: var(--text-detail);
+}
+
+.agenda-peek:hover,
+.agenda-peek[aria-expanded="true"] {
+  background: var(--fill-selected);
+  color: var(--text-primary);
+}
+
+.agenda-pop.floating {
+  width: min(340px, calc(100vw - 20px));
+  max-height: min(480px, calc(100dvh - 40px));
+  display: flex;
+  flex-direction: column;
+  padding: 7px;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.agenda-quick-head,
+.agenda-quick-item,
+.agenda-all,
+.agenda-quick-chat {
+  display: flex;
+  align-items: center;
+}
+
+.agenda-quick-head {
+  justify-content: space-between;
+  padding: 4px 3px 6px 10px;
+  font-size: var(--font-size-ui);
+  font-weight: var(--weight-semibold);
+}
+
+.agenda-quick-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.agenda-quick-item {
+  padding: 2px 6px 2px 0;
+  gap: 2px;
+  flex-wrap: wrap;
+  border-radius: 13px;
+}
+
+.agenda-quick-item:hover {
+  background: var(--fill-hover);
+}
+
+.agenda-quick-chat {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  font-size: var(--font-size-ui);
+  line-height: 18px;
+  text-align: left;
+  padding: 8px 0 8px 10px;
+}
+
+.agenda-quick-time {
+  width: 36px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  justify-content: center;
+  flex: none;
+}
+
+.agenda-quick-item:first-child[data-active="true"] .agenda-quick-time {
+  color: color-mix(in srgb, var(--accent) 70%, var(--text-primary));
+}
+
+.agenda-quick-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.agenda-quick-text > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agenda-quick-day {
+  font-size: var(--font-size-caption);
+  color: var(--text-detail);
+}
+
+.agenda-quick-item[data-active="false"] .agenda-quick-text {
+  color: var(--text-secondary);
+}
+
+.agenda-quick-item [role="alert"] {
+  width: 100%;
+  margin: 4px 10px;
+  font-size: var(--font-size-caption);
+  color: var(--text-danger);
+}
+
+.agenda-pop .icon-button {
+  border-radius: 50%;
+  color: var(--text-detail);
+}
+
+.agenda-pop .icon-button:not(:disabled):hover {
+  color: var(--text-primary);
+  background: var(--fill-selected);
+}
+
+.agenda-quick-item .icon-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.agenda-all {
+  width: 100%;
+  height: 34px;
+  flex: none;
+  justify-content: space-between;
+  text-align: left;
+  color: var(--text-secondary);
+  border-radius: 11px;
+  padding: 0 10px;
+  margin-top: 3px;
+  font-size: var(--font-size-caption);
+}
+
+.agenda-all:hover {
+  color: var(--text-primary);
+  background: var(--fill-hover);
+}
+
+@media (pointer: coarse) {
+  .agenda-peek {
+    height: 34px;
+  }
+
+  .agenda-quick-item .icon-button {
+    width: 32px;
+    height: 32px;
+  }
 }

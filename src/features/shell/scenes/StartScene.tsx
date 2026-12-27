@@ -22,7 +22,7 @@ const scenes: Record<SceneId, (props: SceneProps) => JSX.Element> = {
   observatory: Stargazing,
 };
 
-export const StartScene = memo(({ scene }: { scene: SceneId }) => {
+export const StartScene = memo(({ scene, lettered = true }: { scene: SceneId; lettered?: boolean }) => {
   const id = `scene${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const url = (name: string) => `url(#${id}${name})`;
   const Scene = scenes[scene];
@@ -84,7 +84,7 @@ export const StartScene = memo(({ scene }: { scene: SceneId }) => {
         <path id={id + "star"} d="M0 -6L1 -1 5 0 1 1 0 6 -1 1 -5 0 -1 -1Z" fill={white} />
       </defs>
       <g mask={url("edges")}>
-        <Scene id={id} />
+        <Scene id={id} lettered={lettered} />
       </g>
     </svg>
   );

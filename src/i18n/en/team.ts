@@ -1,5 +1,4 @@
 export const team = {
-  "team.open": "Open team",
   "team.stop": "Stop team",
   "team.size_one": "1 agent",
   "team.size_other": "{n} agents",
@@ -7,7 +6,7 @@ export const team = {
   "team.running_other": "{n} running",
   "team.failed": "{n} failed",
   "team.done": "{n} done",
-  "team.more": "+{n}",
+  "team.more": "{n} more",
   "team.main": "Main agent",
   "team.main_stop": "Stop all agents",
   "team.main_stop_title": "Stop all agents?",

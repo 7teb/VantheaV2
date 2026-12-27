@@ -34,6 +34,7 @@ export type Verbosity = (typeof verbosity_levels)[number];
 export type ModelEntry = {
   id: string;
   label: string;
+  replaces?: string[];
   provider: string;
   provider_order: string[];
   efforts: string[];
@@ -182,6 +183,17 @@ export const listed_model = (listed: ModelListing, plan?: PlanServing | null): M
 const with_plain_effort = (entry: ModelEntry, choice: ModelChoice): ModelChoice =>
   choice.effort === major_effort ? { ...choice, effort: resolve_effort(entry, choice.effort), major: true } : choice;
 
+const successor_choice = (models: readonly ModelEntry[], choice: ModelChoice): ModelChoice => {
+  const removed = flex_base(choice.model) ?? choice.model;
+  const entry = models.find((model) => model.replaces?.includes(removed));
+  if (!entry) {
+    return choice;
+  }
+
+  const { tier, ...rest } = with_plain_effort(entry, choice);
+  return { ...rest, model: entry.id, effort: resolve_effort(entry, rest.effort), pro: choice.pro && entry.pro !== undefined, ...(tier && entry.tiers?.[tier] ? { tier } : {}) };
+};
+
 export const catalog_choice = (models: readonly ModelEntry[], choice: ModelChoice): ModelChoice => {
   const known = models.find((entry) => entry.id === choice.model);
   if (known) {
@@ -190,7 +202,7 @@ export const catalog_choice = (models: readonly ModelEntry[], choice: ModelChoic
 
   const listed = model_listing(models, choice.model);
   if (!listed) {
-    return choice;
+    return successor_choice(models, choice);
   }
 
   return with_plain_effort(listed.entry, { ...choice, model: listed.entry.id, pro: choice.pro || listed.pro, ...(listed.tier ? { tier: listed.tier } : {}) });

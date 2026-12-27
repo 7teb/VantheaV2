@@ -1,6 +1,6 @@
 import { manual_compaction_only, type AssistantMessage } from "../../../shared/chat.ts";
 import type { RunRef } from "../../state/agents-reduce.ts";
-import { started_run } from "../tools/tool-meta.ts";
+import { started_runs } from "../tools/tool-meta.ts";
 import { started_workflow } from "../tools/workflow-model.ts";
 import { timed_steps } from "../tools/work-steps.ts";
 import type { Block } from "./assistant-blocks.ts";
@@ -60,7 +60,7 @@ const work_end = (member: MemberFacts, alone: boolean): number => {
   return ends.length > 0 ? Math.max(...ends) : ended_at(member.message);
 };
 
-const turn_runs = (message: AssistantMessage): RunRef[] => message.steps.flatMap((step) => (step.kind === "tool" ? (started_run(step) ?? []) : []));
+const turn_runs = (message: AssistantMessage): RunRef[] => message.steps.flatMap((step) => (step.kind === "tool" ? started_runs(step) : []));
 
 const turn_workflows = (message: AssistantMessage): string[] => message.steps.flatMap((step) => (step.kind === "tool" ? (started_workflow(step) ?? []) : []));
 

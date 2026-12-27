@@ -36,7 +36,7 @@ test("documented families get their native size and the rest keep the default", 
 });
 
 test("a model with a fallback route fits images for both models", () => {
-  const glm = find_model(catalog, "z-ai/glm-5.3");
+  const glm = find_model(catalog, "z-ai/glm-5.4");
   assert.ok(glm);
   assert.equal(native_rules(glm).length, 1);
   const mixed = { ...glm, id: "anthropic/claude-opus-5.5", fallback: { id: "qwen/qwen3.8-max", label: "Qwen 3.8 Max", provider_order: [] } };

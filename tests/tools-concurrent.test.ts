@@ -47,6 +47,7 @@ const concurrent = [
   "web_search",
   "generate_image",
   "deploy_agent",
+  "deploy_agents",
   "continue_agent",
   "get_agent_status",
   "list_agents",

@@ -29,6 +29,7 @@ const views: Record<ToolViewKind, ToolView> = {
   command: { kind: "command", shell: "PowerShell", command: "npm test", cwd: ".", exit_code: 1, output: "fail", timed_out: false, duration_ms: 1200 },
   background: { kind: "background", shell: "PowerShell", task_id: "t1", command: "npm run dev", status: "running", output_tail: "" },
   agent: { kind: "agent", agent_id: "a1", run_id: "r1", name: "scout", status: "completed", report: "done" },
+  agents: { kind: "agents", agents: [{ agent_id: "a1", run_id: "r1", name: "scout", topic: "parser", lead: false }, { agent_id: "a2", run_id: "r2", name: "tester", topic: "parser", lead: false }] },
   workflow: { kind: "workflow", run_id: "wf_00000000-1", name: "review", status: "running", script_path: "C:/wf/script.js" },
   peer_message: { kind: "peer_message", message_id: "msg_1", to_name: "Tokenizer", to_id: "agent_1", type: "question", about: "tokens.ts", summary: "Who changes TokenKind?", outcome: "queued" },
   todos: { kind: "todos", todos: [{ id: "1", text: "x", status: "done" }, { id: "2", text: "y", status: "pending" }] },

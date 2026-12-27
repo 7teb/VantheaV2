@@ -1,0 +1,138 @@
+@layer components {
+  .task-spinner {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+  }
+
+  .task-spinner > :is(i, svg) {
+    grid-area: 1 / 1;
+  }
+
+  .task-spinner > i {
+    width: 2px;
+    height: 2px;
+    border-radius: var(--radius-full);
+    background: currentColor;
+    opacity: 0;
+    transform: rotate(var(--turn)) translateX(6px);
+  }
+
+  .task-spinner > i:nth-child(n + 6):nth-child(-n + 8) {
+    opacity: 0.5;
+  }
+
+  .task-spinner[data-turning="true"] > svg {
+    animation: task-turn 2s linear infinite;
+  }
+
+  .task-spinner[data-turning="true"] > i:nth-child(1),
+  .task-spinner[data-turning="true"] > i:nth-child(5) {
+    animation: task-dot-0 2s linear infinite;
+  }
+
+  .task-spinner[data-turning="true"] > i:nth-child(2),
+  .task-spinner[data-turning="true"] > i:nth-child(6) {
+    animation: task-dot-1 2s linear infinite;
+  }
+
+  .task-spinner[data-turning="true"] > i:nth-child(3),
+  .task-spinner[data-turning="true"] > i:nth-child(7) {
+    animation: task-dot-2 2s linear infinite;
+  }
+
+  .task-spinner[data-turning="true"] > i:nth-child(4),
+  .task-spinner[data-turning="true"] > i:nth-child(8) {
+    animation: task-dot-3 2s linear infinite;
+  }
+
+  .task-spinner[data-turning="true"] > i:nth-child(n + 5):nth-child(-n + 8) {
+    animation-delay: -1s;
+  }
+
+  @keyframes task-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes task-dot-0 {
+    0%,
+    2.78% {
+      opacity: 0;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    12.5%,
+    18.06% {
+      opacity: 0.5;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    37.78%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes task-dot-1 {
+    0%,
+    15.28% {
+      opacity: 0;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    25%,
+    30.56% {
+      opacity: 0.5;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    50.28%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes task-dot-2 {
+    0%,
+    27.78% {
+      opacity: 0;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    37.5%,
+    43.06% {
+      opacity: 0.5;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    62.78%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes task-dot-3 {
+    0%,
+    40.28% {
+      opacity: 0;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    50%,
+    55.56% {
+      opacity: 0.5;
+      animation-timing-function: var(--ease-sine);
+    }
+
+    75.28%,
+    100% {
+      opacity: 0;
+    }
+  }
+}

@@ -20,12 +20,9 @@
     border-radius: var(--radius-full);
   }
 
-  .composer-write .composer-plus:not(:hover, .is-active) {
-    background: var(--surface-card);
-  }
-
   .composer-write .composer-field {
     flex: 1;
+    margin-left: -6px;
     min-width: 0;
   }
 

@@ -21,15 +21,15 @@ export const TaskDoneIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const TaskOpenIcon = (props: IconProps) => (
-  <Icon strokeWidth={1.5} {...props}>
-    <circle cx="8" cy="8" r="6.25" strokeDasharray="1.9 3.009" strokeDashoffset="0.95" />
-  </Icon>
-);
+const task_dots = Array.from({ length: 8 }, (_, index) => {
+  const angle = (index * Math.PI) / 4;
+  return { index, x: (8 + 6 * Math.cos(angle)).toFixed(3), y: (8 + 6 * Math.sin(angle)).toFixed(3) };
+});
 
-export const TaskActiveIcon = (props: IconProps) => (
-  <Icon strokeWidth={1.25} {...props}>
-    <circle cx="8" cy="8" r="5.75" opacity="0.28" />
-    <path d="M8 2.25A5.75 5.75 0 0 1 13.75 8" />
+export const TaskOpenIcon = (props: IconProps) => (
+  <Icon stroke="none" {...props}>
+    {task_dots.map((dot) => (
+      <circle key={dot.index} cx={dot.x} cy={dot.y} r="1" fill="currentColor" />
+    ))}
   </Icon>
 );

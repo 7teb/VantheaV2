@@ -49,6 +49,8 @@ export const view_content = (t: Translate, step: ToolStep, view: ToolView): bool
     }
     case "agent":
       return view.report !== "";
+    case "agents":
+      return view.agents.length > 0;
     case "web_search":
       return view.sources.length > 0 || view.answer !== "";
     case "image":

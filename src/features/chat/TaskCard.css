@@ -41,7 +41,7 @@
     color: var(--text-primary);
   }
 
-  .task-card-rows svg {
+  .task-card-rows > li > :is(svg, .task-spinner) {
     margin-top: 2px;
   }
 

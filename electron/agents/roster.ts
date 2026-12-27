@@ -34,6 +34,8 @@ export const topic_key = (topic: string): string => topic.trim().replace(/\s+/g,
 
 export const same_topic = (a: AgentRecord, b: AgentRecord): boolean => topic_key(a.topic) !== "" && topic_key(a.topic) === topic_key(b.topic);
 
+export const speed_text = (agent: Pick<AgentRecord, "model" | "fast">): string => (agent.fast ? `${agent.model} on Fast` : agent.model);
+
 export const label_of = (agent: Pick<AgentRecord, "name" | "agent_id">): string => agent_label(agent.name, agent.agent_id);
 
 export const profile_text = (agent: Pick<AgentRecord, "profile" | "without_tools">): string =>
@@ -78,7 +80,7 @@ const running_line = (entry: RosterEntry, self: AgentRecord | null, now: number,
     `topic ${agent.topic || "none"}${self && !own && same_topic(self, agent) ? " (same topic as you)" : ""}`,
     ...(line.part ? [line.part] : []),
     agent.scope.length ? `scope ${agent.scope.join(", ")}` : "no scope",
-    `${profile_text(agent)}, model ${agent.model}`,
+    `${profile_text(agent)}, model ${speed_text(agent)}`,
     `running since ${clock(started)} (${minutes_since(started, now)} min)`,
   ];
   const written = entry.written.length ? ` Wrote: ${entry.written.join(", ")}.` : "";

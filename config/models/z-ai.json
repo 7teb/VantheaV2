@@ -2,6 +2,7 @@
   {
     "id": "z-ai/glm-5.4",
     "label": "GLM 5.4",
+    "replaces": ["z-ai/glm-5.3", "z-ai/glm-5.3:nitro", "z-ai/glm-5.3-flash"],
     "provider": "Z.ai",
     "provider_order": ["modal", "z-ai/fp8"],
     "efforts": ["low", "high", "max"],
@@ -10,29 +11,5 @@
     "context_length": 1048576,
     "max_output": 131072,
     "note": "Z.ai's first flagship with native vision. Runs on Modal with Z.ai's own endpoint (fp8) as fallback. 1.40 USD per million input tokens and 4.40 USD per million output tokens."
-  },
-  {
-    "id": "z-ai/glm-5.3",
-    "label": "GLM 5.3",
-    "provider": "Z.ai",
-    "provider_order": ["modal", "z-ai/fp8"],
-    "tiers": { "fast": { "id": "z-ai/glm-5.3:nitro", "provider_order": ["baseten/fast", "gmicloud/fp8", "baidu/fp8"] } },
-    "efforts": ["low", "high", "max"],
-    "default_effort": "high",
-    "vision": false,
-    "context_length": 1048576,
-    "max_output": 131072
-  },
-  {
-    "id": "z-ai/glm-5.3-flash",
-    "label": "GLM 5.3 Flash",
-    "provider": "Z.ai",
-    "provider_order": ["coreweave/nvfp4"],
-    "efforts": ["low", "high", "max"],
-    "default_effort": "high",
-    "vision": true,
-    "context_length": 1048576,
-    "max_output": 131072,
-    "note": "Fast and cheap (about 150 to 240 output tokens per second). Reliable on ordinary coding tasks; weaker on long exact counting or mental arithmetic, where it can spend its whole output budget reasoning. Good for workers and simple to medium tasks."
   }
 ]

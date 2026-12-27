@@ -58,16 +58,33 @@ test("a chat without a stored choice takes the model of its last answer, Pro inc
 });
 
 test("a stored choice on a tier's own model id comes back as the base model with that tier", () => {
-  const legacy = { model: "z-ai/glm-5.3:nitro", effort: "max", pro: false };
-  const resolved = { model: "z-ai/glm-5.3", effort: "max", pro: false, tier: "fast" };
+  const legacy = { model: "xiaomi/mimo-v2.6-pro-ultraspeed", effort: "high", pro: false };
+  const resolved = { model: "xiaomi/mimo-v2.6-pro", effort: "high", pro: false, tier: "fast" };
   assert.deepEqual(catalog_choice(catalog.models, legacy), resolved);
   assert.deepEqual(chat_choice(legacy, undefined, catalog, { model: "openai/gpt-6-luna", effort: "low", pro: false }), resolved);
   assert.deepEqual(chat_choice(undefined, undefined, catalog, legacy), resolved);
-  assert.deepEqual(message_choice(catalog, [assistant("z-ai/glm-5.3:nitro", "high")]), { model: "z-ai/glm-5.3", effort: "high", pro: false, tier: "fast" });
-  const plain = { model: "z-ai/glm-5.3", effort: "high", pro: false };
+  assert.deepEqual(message_choice(catalog, [assistant("xiaomi/mimo-v2.6-pro-ultraspeed", "high")]), resolved);
+  const plain = { model: "xiaomi/mimo-v2.6-pro", effort: "high", pro: false };
   assert.equal(catalog_choice(catalog.models, plain), plain);
   const gone = { model: "gone/model", effort: "high", pro: false };
   assert.equal(catalog_choice(catalog.models, gone), gone);
+});
+
+test("a stored choice on a removed model moves to its successor with the effort, speed and Pro the successor has", () => {
+  const moved = (model: string, extra: object = {}) => catalog_choice(catalog.models, { model, effort: "xhigh", pro: false, ...extra });
+  assert.deepEqual(moved("google/gemini-4-argon", { effort: "high", tier: "flex" }), { model: "google/gemini-helium", effort: "high", pro: false, tier: "flex" });
+  assert.deepEqual(moved("google/gemini-4-argon:floor", { effort: "high" }), { model: "google/gemini-helium", effort: "high", pro: false });
+  assert.deepEqual(moved("google/gemini-4-hydrogen", { major: true }), { model: "google/gemini-helium", effort: "xhigh", pro: false, major: true });
+  assert.deepEqual(moved("openai/gpt-6.2-astra", { pro: true, tier: "ultrafast" }), { model: "openai/gpt-6.3-astra", effort: "xhigh", pro: false });
+  assert.deepEqual(moved("openai/gpt-6.2-astra", { tier: "fast" }), { model: "openai/gpt-6.3-astra", effort: "xhigh", pro: false, tier: "fast" });
+  for (const id of ["z-ai/glm-5.3", "z-ai/glm-5.3:nitro", "z-ai/glm-5.3-flash"]) {
+    assert.deepEqual(moved(id), { model: "z-ai/glm-5.4", effort: "high", pro: false }, id);
+  }
+  assert.equal(moved("qwen/qwen3.8-max-0902").model, "qwen/qwen4-max");
+  for (const id of ["x-ai/grok-4.7", "openai/gpt-oss-120b"]) {
+    assert.deepEqual(moved(id), { model: "deepseek/deepseek-v4.1-flash-1214", effort: "high", pro: false }, id);
+  }
+  assert.equal(model_listing(catalog.models, "google/gemini-4-argon"), null);
 });
 
 test("a stored chat keeps a valid model choice and drops one without a model", () => {
@@ -86,15 +103,13 @@ test("Fast, Ultrafast and Flex route the same model to the provider's other endp
     [
       ["openai/gpt-6.3-astra", "fast"],
       ["openai/gpt-6.2-sol", "fast,ultrafast"],
-      ["openai/gpt-6.2-astra", "fast,ultrafast"],
       ["openai/gpt-6.1-sol", "fast,ultrafast,flex"],
       ["openai/gpt-6.1-terra", "fast,flex"],
       ["openai/gpt-6-luna", "fast"],
       ["openai/gpt-6-astra", "fast,ultrafast,flex"],
-      ["google/gemini-4-argon", "flex"],
       ["google/gemini-4-carbon", "flex"],
       ["google/gemini-4-neon", "flex"],
-      ["z-ai/glm-5.3", "fast"],
+      ["google/gemini-helium", "flex"],
       ["xiaomi/mimo-v2.6-pro", "fast"],
     ],
   );
@@ -117,11 +132,6 @@ test("Fast, Ultrafast and Flex route the same model to the provider's other endp
   const mimo_fast = with_choice(mimo, { pro: false, tier: "fast" });
   assert.deepEqual([mimo_fast.id, mimo_fast.label, mimo_fast.provider_order], ["xiaomi/mimo-v2.6-pro-ultraspeed", "MiMo V2.6 Pro Fast", ["xiaomi"]]);
   assert.deepEqual(model_listing(catalog.models, "xiaomi/mimo-v2.6-pro-ultraspeed"), { entry: mimo, pro: false, tier: "fast" });
-  const glm = catalog.models.find((model) => model.id === "z-ai/glm-5.3");
-  assert.ok(glm);
-  const glm_fast = with_choice(glm, { pro: false, tier: "fast" });
-  assert.deepEqual([glm_fast.id, glm_fast.label, glm_fast.provider_order], ["z-ai/glm-5.3:nitro", "GLM 5.3 Fast", ["baseten/fast", "gmicloud/fp8", "baidu/fp8"]]);
-  assert.equal(catalog.models.some((model) => model.id === "z-ai/glm-5.3:nitro"), false);
   const terra = catalog.models.find((model) => model.id === "openai/gpt-6.1-terra");
   assert.ok(terra);
   assert.equal(with_choice(terra, { pro: false, tier: "ultrafast" }), terra);

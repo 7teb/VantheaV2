@@ -54,7 +54,7 @@ Hard limits: at most 8 researchers in this step, at most 3 more in step 5, and e
 
 ### 4. Deploy all researchers at once
 
-Make every deploy_agent call of this step in one response, so they run in parallel. For each researcher:
+Start all researchers with one deploy_agents call, so they run in parallel, and leave `shared` out, because each prompt below is complete on its own. A single researcher is started with deploy_agent. For each researcher:
 
 - `name`: a short name for the subtopic, `description`: one line on what it covers
 - `topic`: its own short subtopic name, different for each researcher, so the researchers work independently
@@ -91,7 +91,7 @@ Then end your response with one sentence that you are waiting for the research. 
 
 ### 5. At most one extra round, only for a critical gap
 
-Each researcher's report is short and names its notes file and its gaps. Read the reports, not the notes. Only if a gap would leave the report unable to answer the user's question, deploy up to 3 more researchers in one response, set up exactly like in step 4 (worker without shell tools, `model` left out, `effort` medium), and write in your response: "After these researchers finish, I will move directly to the report writer." A researcher whose notes file is missing or empty is such a gap: run it again with continue_agent or deploy a replacement in this step. Never do the research yourself. This step happens at most once. After it, whatever comes back, go to step 6.
+Each researcher's report is short and names its notes file and its gaps. Read the reports, not the notes. Only if a gap would leave the report unable to answer the user's question, deploy up to 3 more researchers with one deploy_agents call (deploy_agent for a single one), set up exactly like in step 4 (worker without shell tools, `model` left out, `effort` medium), and write in your response: "After these researchers finish, I will move directly to the report writer." A researcher whose notes file is missing or empty is such a gap: run it again with continue_agent or deploy a replacement in this step. Never do the research yourself. This step happens at most once. After it, whatever comes back, go to step 6.
 
 ### 6. Deploy one report writer
 

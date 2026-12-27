@@ -1,4 +1,4 @@
-import { fallback_model, find_model, resolve_effort, type ModelCatalog, type ModelEntry } from "../../shared/models.ts";
+import { catalog_choice, fallback_model, find_model, resolve_effort, type ModelCatalog, type ModelEntry } from "../../shared/models.ts";
 import { api } from "../api/bridge.ts";
 import { create_store } from "./create-store.ts";
 import { settings_store, update_settings } from "./settings.ts";
@@ -25,11 +25,11 @@ export const select_model = (model: ModelEntry) => {
 const replace_unknown_model = () => {
   const { catalog } = models_store.get();
   const settings = settings_store.get();
-  const fallback = catalog ? fallback_model(catalog.models) : undefined;
-  if (!settings || !fallback || find_model(catalog, settings.model)) {
+  if (!settings || !catalog || find_model(catalog, settings.model)) {
     return;
   }
-  select_model(fallback);
+  const { model } = catalog_choice(catalog.models, { model: settings.model, effort: settings.effort, pro: false });
+  select_model(catalog.models.find((entry) => entry.id === model) ?? fallback_model(catalog.models));
 };
 
 export const init_models = (): (() => void) => {

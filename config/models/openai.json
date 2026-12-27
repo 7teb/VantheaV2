@@ -2,6 +2,7 @@
   {
     "id": "openai/gpt-6.3-astra",
     "label": "GPT 6.3 Astra",
+    "replaces": ["openai/gpt-6.2-astra"],
     "tiers": { "fast": ["openai/fast"] },
     "provider": "OpenAI",
     "verbosity": "low",
@@ -19,22 +20,6 @@
     "id": "openai/gpt-6.2-sol",
     "label": "GPT 6.2 Sol",
     "pro": { "id": "openai/gpt-6.2-sol-pro", "label": "GPT 6.2 Sol Pro" },
-    "tiers": { "fast": ["openai/fast"], "ultrafast": ["openai/ultrafast"] },
-    "provider": "OpenAI",
-    "verbosity": "low",
-    "provider_order": ["openai"],
-    "efforts": ["low", "medium", "high", "xhigh", "max"],
-    "default_effort": "high",
-    "vision": true,
-    "context_length": 1050000,
-    "default_context": { "limit": 272000, "compact_percent": 80 },
-    "max_output": 128000,
-    "reasoning_passback": true
-  },
-  {
-    "id": "openai/gpt-6.2-astra",
-    "label": "GPT 6.2 Astra",
-    "pro": { "id": "openai/gpt-6.2-astra-pro", "label": "GPT 6.2 Astra Pro" },
     "tiers": { "fast": ["openai/fast"], "ultrafast": ["openai/ultrafast"] },
     "provider": "OpenAI",
     "verbosity": "low",
@@ -110,17 +95,5 @@
     "default_context": { "limit": 272000, "compact_percent": 80 },
     "max_output": 128000,
     "reasoning_passback": true
-  },
-  {
-    "id": "openai/gpt-oss-120b",
-    "label": "GPT OSS 120B",
-    "provider": "OpenAI",
-    "provider_order": ["cerebras/fp16"],
-    "efforts": ["low", "medium"],
-    "default_effort": "medium",
-    "vision": false,
-    "context_length": 131072,
-    "max_output": 8192,
-    "note": "Only for very simple, small tasks: a quick lookup, a short edit, a small file well under 300 lines, a short summary. Very fast (about 1500 to 2200 output tokens per second), but OpenRouter caps every response on this route at 8192 output tokens including reasoning, so larger files or answers get cut off. In tests it reported results inaccurately and once claimed success after a failed tool call, so check its work. Use a stronger model for anything multi-step, large or tricky."
   }
 ]

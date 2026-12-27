@@ -126,6 +126,9 @@ const arg_chars = 600;
 
 const command_chars = 300;
 
+const group_names = (args: Record<string, unknown>): string =>
+  Array.isArray(args.agents) ? args.agents.map((agent) => (typeof agent?.name === "string" ? agent.name : "?")).join(", ") : "";
+
 const string_arg = (args: Record<string, unknown>): string => {
   const first = Object.values(args).find((value) => typeof value === "string");
   return typeof first === "string" ? first : JSON.stringify(args);
@@ -180,7 +183,7 @@ const render_actions = (steps: ReviewStep[], feed: FeedLine[]): ActionLine[] => 
       const full = content ? JSON.stringify({ ...base, text: content }) : path_only;
       return { key, kind: "write", full, text, path_only };
     }
-    const arg = string_arg(step.args);
+    const arg = (step.name === "deploy_agents" && group_names(step.args)) || string_arg(step.args);
     const text = JSON.stringify({ tool: step.name, arg: arg.length > arg_chars ? `${arg.slice(0, arg_chars)}…` : arg, status: step.status });
     return { key, kind: "other", full: JSON.stringify({ tool: step.name, arg, status: step.status }), text, path_only: text };
   });

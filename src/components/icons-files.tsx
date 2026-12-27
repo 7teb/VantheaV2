@@ -72,6 +72,15 @@ export const OutlineIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const PinFileIcon = ({ filled, ...props }: IconProps & { filled: boolean }) => (
+  <Icon plain strokeWidth={1.3} {...props}>
+    <g transform="rotate(38 8 8)">
+      <path d="M5 2h6l-.8 4.7 2.2 2.5a.6.6 0 0 1-.45 1H4.05a.6.6 0 0 1-.45-1l2.2-2.5Z" fill={filled ? "currentColor" : "none"} />
+      <path d="M8 10.2v4.4" />
+    </g>
+  </Icon>
+);
+
 export const PaperclipIcon = (props: IconProps) => (
   <Icon {...lucide} {...props}>
     <path d="M14.09 8.3v6.7a2.09 2.09 0 0 1-4.18 0V6.58a4.18 4.18 0 0 1 8.36 0v8.17a6.27 6.27 0 0 1-12.54 0V8.4" />

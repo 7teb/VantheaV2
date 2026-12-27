@@ -79,6 +79,7 @@ export const public_summary = (record: AgentRecord): AgentSummary => ({
   profile: record.profile,
   without_tools: record.without_tools,
   runs: record.runs.map(public_run),
+  ...(record.fast ? { fast: true as const } : {}),
   ...(record.workflow ? { workflow: record.workflow } : {}),
   ...(record.lead_id ? { lead_id: record.lead_id } : {}),
 });
@@ -162,6 +163,7 @@ const parse_agent = (value: unknown, now: string): AgentRecord | null => {
     held: as_array(raw.held)
       .map(parse_held)
       .filter((entry): entry is HeldEntry => entry !== null),
+    ...(raw.fast === true ? { fast: true as const } : {}),
     ...parse_workflow_link(raw.workflow),
     ...parse_lead_link(raw, agent_id, profile),
     ...(claude_session ? { claude_session } : {}),

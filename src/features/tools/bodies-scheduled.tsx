@@ -1,6 +1,6 @@
 import { has_major } from "../../../shared/models.ts";
 import type { ScheduledCard, ScheduledTaskView } from "../../../shared/scheduled.ts";
-import { CalendarClockIcon } from "../../components/icons.tsx";
+import { ScheduledIcon } from "../../components/icons.tsx";
 import { use_language, use_t } from "../../i18n/index.ts";
 import { clock_label } from "../scheduled/scheduled-time.ts";
 import type { BodyProps } from "./body-types.ts";
@@ -27,7 +27,7 @@ const TaskList = ({ tasks }: { tasks: ScheduledTaskView[] }) => {
     <ul className="tool-body-list tool-card scheduled-tool-list">
       {tasks.map((task) => (
         <li key={task.id} className="scheduled-tool-item" data-enabled={task.enabled}>
-          <CalendarClockIcon className="scheduled-tool-icon" />
+          <ScheduledIcon className="scheduled-tool-icon" />
           <span className="scheduled-tool-name">{task.name}</span>
           <span className="scheduled-tool-every">{t(`scheduled.every_${task.interval}`)}</span>
           <span className="scheduled-tool-next">{task.enabled ? t("scheduled.next_run", { time: clock_label(task.next_run_at, now, language) }) : t("scheduled.paused")}</span>

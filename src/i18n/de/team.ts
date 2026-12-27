@@ -1,7 +1,6 @@
 import type { team as en } from "../en/team.ts";
 
 export const team: Record<keyof typeof en, string> = {
-  "team.open": "Team öffnen",
   "team.stop": "Team stoppen",
   "team.size_one": "1 Agent",
   "team.size_other": "{n} Agents",
@@ -9,7 +8,7 @@ export const team: Record<keyof typeof en, string> = {
   "team.running_other": "{n} laufen",
   "team.failed": "{n} fehlgeschlagen",
   "team.done": "{n} fertig",
-  "team.more": "+{n}",
+  "team.more": "{n} weitere",
   "team.main": "Hauptagent",
   "team.main_stop": "Alle Agents stoppen",
   "team.main_stop_title": "Alle Agents stoppen?",

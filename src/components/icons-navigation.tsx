@@ -52,14 +52,6 @@ export const NavComposeIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const NavScheduledIcon = (props: IconProps) => (
-  <Icon {...line} {...props}>
-    <path d="M5.35 13.6h-2a1.8 1.8 0 0 1-1.8-1.8V4.6a1.8 1.8 0 0 1 1.8-1.8H11a1.8 1.8 0 0 1 1.8 1.8v.25M4.55 1.4v2.7m5.4-2.7v2.7M1.75 6.45h4.5" />
-    <circle cx="10.9" cy="10.8" r="3.65" />
-    <path d="M10.9 9.2v1.65l1.05.68" strokeWidth="1.15" />
-  </Icon>
-);
-
 export const NavFolderIcon = (props: IconProps) => (
   <Icon {...line} {...props}>
     <path d={folder} />

@@ -99,11 +99,11 @@ test("an effort stored as major maps to the model's Major effort and unknown eff
   assert.equal(resolve_effort(gpt, major_effort), "max");
   const claude = find_model(catalog, "anthropic/claude-opus-5.5");
   const gemini = find_model(catalog, "google/gemini-4-neon");
-  const grok = find_model(catalog, "x-ai/grok-4.7");
-  assert.ok(claude && gemini && grok);
+  const qwen = find_model(catalog, "qwen/qwen4-max");
+  assert.ok(claude && gemini && qwen);
   assert.equal(resolve_effort(claude, major_effort), "xhigh");
   assert.equal(resolve_effort(gemini, major_effort), "medium");
-  assert.equal(resolve_effort(grok, major_effort), "xhigh");
+  assert.equal(resolve_effort(qwen, major_effort), "xhigh");
   assert.equal(resolve_effort(claude, "max"), "max");
   assert.equal(resolve_effort(deepseek, "high"), "high");
   assert.equal(resolve_effort(deepseek, "minimal"), "high");
@@ -111,7 +111,7 @@ test("an effort stored as major maps to the model's Major effort and unknown eff
   assert.equal(find_model(catalog, "missing/model"), null);
 });
 
-test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6, Gemini 4, DeepSeek, Kimi K3.1 Pro and MiniMax M4 models", () => {
+test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6, Gemini, DeepSeek, Kimi K3.1 Pro and MiniMax M4 models", () => {
   assert.equal(parse_catalog(minimal()).models[0]?.reasoning_passback, false);
   const catalog = parse_catalog(shipped());
   const passback = catalog.models.filter((model) => model.reasoning_passback).map((model) => model.id);
@@ -127,15 +127,13 @@ test("reasoning passback defaults to off and is on for the shipped Claude, GPT-6
     "anthropic/claude-opus-4.6",
     "openai/gpt-6.3-astra",
     "openai/gpt-6.2-sol",
-    "openai/gpt-6.2-astra",
     "openai/gpt-6.1-sol",
     "openai/gpt-6.1-terra",
     "openai/gpt-6-luna",
     "openai/gpt-6-astra",
-    "google/gemini-4-argon",
     "google/gemini-4-carbon",
     "google/gemini-4-neon",
-    "google/gemini-4-hydrogen",
+    "google/gemini-helium",
     "moonshotai/kimi-k3.1-pro",
     "deepseek/deepseek-v4.1-flash-1214",
     "minimax/minimax-m4",
@@ -150,7 +148,6 @@ test("verbosity is optional and set to low only on the shipped GPT-6 models", ()
   assert.deepEqual(low, [
     "openai/gpt-6.3-astra",
     "openai/gpt-6.2-sol",
-    "openai/gpt-6.2-astra",
     "openai/gpt-6.1-sol",
     "openai/gpt-6.1-terra",
     "openai/gpt-6-luna",
@@ -258,9 +255,9 @@ test("parse_plan_side refuses unknown and non-OpenAI models, unknown efforts and
   );
   assert.throws(
     with_plan_side((plan_side) => {
-      plan_side.git_text = { model: "openai/gpt-oss-120b", effort: "low" };
+      plan_side.git_text = { model: "google/gemini-helium", effort: "low" };
     }),
-    /plan_side\.git_text\.model: openai\/gpt-oss-120b does not route to OpenAI/,
+    /plan_side\.git_text\.model: google\/gemini-helium does not route to OpenAI/,
   );
   assert.throws(
     with_plan_side((plan_side) => {
@@ -304,7 +301,7 @@ test("plan_slug strips the OpenAI prefix and the flex suffix and plan_eligible n
   assert.equal(plan_slug("openai/gpt-6.2-sol"), "gpt-6.2-sol");
   assert.equal(plan_slug("openai/gpt-6-astra:floor"), "gpt-6-astra");
   assert.equal(plan_slug("openai/gpt-6-luna-pro"), "gpt-6-luna-pro");
-  assert.equal(plan_slug("google/gemini-4-argon"), null);
+  assert.equal(plan_slug("google/gemini-helium"), null);
   assert.equal(plan_slug("gpt-6-luna"), null);
   assert.equal(plan_slug("openai/"), null);
   const catalog = parse_catalog(shipped());
@@ -314,8 +311,8 @@ test("plan_slug strips the OpenAI prefix and the flex suffix and plan_eligible n
     return entry;
   };
   assert.equal(plan_eligible(shipped_entry("openai/gpt-6-luna")), true);
-  assert.equal(plan_eligible(shipped_entry("openai/gpt-oss-120b")), false);
-  assert.equal(plan_eligible(shipped_entry("google/gemini-4-argon")), false);
+  assert.equal(plan_eligible({ id: "openai/gpt-oss-120b", provider_order: ["cerebras/fp16"] }), false);
+  assert.equal(plan_eligible(shipped_entry("google/gemini-helium")), false);
   assert.equal(plan_eligible({ id: "openai/gpt-6.1-sol:floor", provider_order: ["openai/flex", "openai"] }), true);
   assert.equal(plan_eligible({ id: "anthropic/claude-opus-5.5", provider_order: ["openai"] }), false);
   assert.equal(routes_to_openai({ provider_order: ["openai/fast"] }), true);
@@ -335,7 +332,7 @@ test("plan_served needs a plan eligible model the account lists, or an account l
   assert.equal(plan_served(luna, listed("gpt-6-luna")), true);
   assert.equal(plan_served(luna, listed("gpt-6.2-sol")), false);
   assert.equal(plan_served(luna, []), false);
-  assert.equal(plan_served(shipped_entry("openai/gpt-oss-120b"), listed("gpt-oss-120b")), false);
+  assert.equal(plan_served({ id: "openai/gpt-oss-120b", provider_order: ["cerebras/fp16"] }, listed("gpt-oss-120b")), false);
   assert.equal(plan_served({ id: "openai/gpt-6.1-sol:floor", provider_order: ["openai/flex", "openai"] }, listed("gpt-6.1-sol")), true);
-  assert.equal(plan_served(shipped_entry("google/gemini-4-argon"), null), false);
+  assert.equal(plan_served(shipped_entry("google/gemini-helium"), null), false);
 });

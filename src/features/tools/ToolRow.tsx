@@ -14,7 +14,7 @@ import { is_reviewing } from "./review-phase.ts";
 import { ReviewingLabel } from "./ReviewPending.tsx";
 import { RowDetail } from "./RowMeta.tsx";
 import { has_body, is_agent_message, opens_by_itself } from "./tool-body.ts";
-import { is_active_status, started_run, text_arg, tool_label, tool_meta } from "./tool-meta.ts";
+import { is_active_status, started_runs, text_arg, tool_label, tool_meta } from "./tool-meta.ts";
 import { WorkingLetters } from "../../components/WorkingLetters.tsx";
 import { WebSearchRow, shows_web_row } from "./WebSearchRow.tsx";
 import { workflow_view } from "./workflow-model.ts";
@@ -55,7 +55,7 @@ const PlainToolRow = ({ chat_id, step, running = false, main_chat = false }: Too
   const reviewing = is_reviewing(step);
   const expandable = has_body(t, step);
   const run = !expandable && step.view?.kind === "agent" && !is_agent_message(step) ? step.view : null;
-  const started = started_run(step);
+  const started = started_runs(step);
   const open = expandable && (chosen ?? (running && opens_by_itself(step, main_chat)));
   if (open && !seen) {
     set_seen(true);
@@ -81,7 +81,7 @@ const PlainToolRow = ({ chat_id, step, running = false, main_chat = false }: Too
         {edit && <span className="tool-stat-add">+{edit.added}</span>}
         {edit && <span className="tool-stat-remove">-{edit.removed}</span>}
         {drafted > 0 && <DraftLines count={drafted} />}
-        {started && <AgentRunMark run_id={started.run_id} />}
+        {started.length > 0 && <AgentRunMark run_ids={started.map((entry) => entry.run_id)} />}
         <StatusMark step={step} />
         <span className="tool-row-meta">
           {!edit && !drafted && <RowDetail chat_id={chat_id} step={step} />}

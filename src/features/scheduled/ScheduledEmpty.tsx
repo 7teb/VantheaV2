@@ -1,5 +1,5 @@
 import { Button } from "../../components/Button.tsx";
-import { CalendarClockIcon, PlusIcon } from "../../components/icons.tsx";
+import { ScheduledIcon, PlusIcon } from "../../components/icons.tsx";
 import { use_t } from "../../i18n/index.ts";
 import "./ScheduledEmpty.css";
 
@@ -23,7 +23,7 @@ const EmptyDial = () => (
         <circle className="empty-sweep" cx="60" cy="60" r="42" transform="rotate(-90 60 60)" />
       </g>
     </svg>
-    <CalendarClockIcon size={32} />
+    <ScheduledIcon size={32} />
   </div>
 );
 

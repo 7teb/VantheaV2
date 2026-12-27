@@ -40,7 +40,7 @@ const offered = (profile: ToolProfile): Tool[] => main.tools_for(profile, main.d
 
 const names = (profile: ToolProfile): string[] => offered(profile).map((tool) => tool.spec.name);
 
-const team_tools = ["deploy_agent", "continue_agent", "cancel_agent", "message_agent"];
+const team_tools = ["deploy_agent", "deploy_agents", "continue_agent", "cancel_agent", "message_agent"];
 
 test("a lead gets every worker tool plus the team tools, and none of the main agent's own tools", () => {
   const lead = names("lead");

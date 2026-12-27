@@ -1,7 +1,7 @@
 import type { SceneProps } from "./scene-types.ts";
 import { base, dark, forest, low, shade, mid, ink, lit, white, random, stars, Stand, Mark } from "./primitives.tsx";
 
-export const Rail = ({ id }: SceneProps) => {
+export const Rail = ({ id, lettered }: SceneProps) => {
   const url = (s: string) => "url(#" + id + s + ")";
   const snow = random(7721);
   return (
@@ -57,8 +57,8 @@ export const Rail = ({ id }: SceneProps) => {
       <g mask={url("vb")}>
         <ellipse cx="273" cy="111" rx="226" ry="107" fill={url("aura")} />
         <g fill={lit}>{stars}</g>
-        <g transform="translate(322 89)">
-          <circle r="71" fill={url("sun")} opacity="0.32" />
+        <g transform={lettered ? "translate(322 89)" : "translate(322 106) scale(1.24)"}>
+          <circle r="71" fill={url("sun")} opacity={lettered ? 0.32 : 0.93} />
           <path
             d="M-82-36h51m-59 5h34m87-12h63M-97-23h72M-80-9h49m75-11h48M-84 6h162m-156 10h156m-168 11h173"
             stroke={dark}
@@ -80,8 +80,12 @@ export const Rail = ({ id }: SceneProps) => {
           d="M90 95l16-24 14-1 7-11 20 24-19-17-10 17 1-8-10 2-3 6Zm91-10 25-34 21 24 12-4 19 16-22-9-7 6-10-11-15-16-9 24-2-10Zm208 2 4-5 14 6 31-37 16 17 10-1 13 14-15-9-6 4-16-18-8 18 2-11-24 29Z"
           fill={mid}
         />
-        <rect width="640" height="148" fill={url("shadow")} />
-        <Mark id={id} x={109} y={65} w={422} />
+        {lettered && (
+          <>
+            <rect width="640" height="148" fill={url("shadow")} />
+            <Mark id={id} x={109} y={65} w={422} />
+          </>
+        )}
         <path
           d="M0 145l96-49 57 43 23-5 46 18 70 31 66-4 73-25 34-21 27 3 54-45 19 6 43-21 32 42v115H0Z"
           fill={low}

@@ -318,6 +318,7 @@
     --duration-height-open: 300ms;
     --duration-height-close: 200ms;
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-sine: cubic-bezier(0.37, 0, 0.63, 1);
     --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-expand: cubic-bezier(0.19, 1, 0.22, 1);
     --ease-in: cubic-bezier(0.4, 0, 1, 1);

@@ -4,7 +4,7 @@ const sizing =
   "Size the workflow to the request: \"look for bugs\" is a few finders with one verifier each, \"audit this thoroughly\" is a larger finder pool, three to five adversarial votes per finding and a synthesis stage.";
 
 const when_normal = [
-  "Run a workflow only when the user explicitly asks for one or names a saved workflow. A task that is large or splits into several parts is not such a request: deploy its independent parts with deploy_agent, in parallel in one response, and do small work yourself.",
+  "Run a workflow only when the user explicitly asks for one or names a saved workflow. A task that is large or splits into several parts is not such a request: deploy its independent parts together with deploy_agents, and do small work yourself.",
   sizing,
 ].join(" ");
 

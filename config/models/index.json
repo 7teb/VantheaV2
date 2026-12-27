@@ -3,7 +3,6 @@
     "anthropic.json",
     "openai.json",
     "google.json",
-    "x-ai.json",
     "moonshotai.json",
     "qwen.json",
     "deepseek.json",

@@ -8,7 +8,7 @@ import { can_see, lead_of } from "../../agents/team.ts";
 import { require_string } from "../browser/common.ts";
 import { ToolArgumentError, type ToolContext } from "../types.ts";
 
-export const agent_id_property = { type: "string", description: "Agent id from deploy_agent or list_agents, its short form Name#xxxxxxxx or xxxxxxxx, or a unique leading part of the id." };
+export const agent_id_property = { type: "string", description: "Agent id from deploy_agent, deploy_agents or list_agents, its short form Name#xxxxxxxx or xxxxxxxx, or a unique leading part of the id." };
 
 export const agent_view = (agent: Pick<AgentSummary, "agent_id" | "name">, run: AgentRunSummary): ToolView => ({
   kind: "agent",

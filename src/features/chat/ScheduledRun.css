@@ -47,7 +47,7 @@
     text-overflow: ellipsis;
   }
 
-  .run-divider-head:hover:not(:disabled) {
+  button.run-divider-head:hover:not(:disabled) {
     background: var(--fill-hover);
     color: var(--text-primary);
   }
@@ -62,18 +62,6 @@
 
   .run-divider[data-open="true"] > .run-divider-line .run-divider-chevron {
     transform: rotate(90deg);
-  }
-
-  .run-divider-prompt {
-    max-width: 560px;
-    margin: 8px auto 0;
-    padding: 10px 14px;
-    border-radius: var(--radius-xl);
-    color: var(--text-secondary);
-    font-size: var(--font-size-ui);
-    line-height: 19.5px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 
   .quiet-run-work {

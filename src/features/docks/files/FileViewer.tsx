@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useRef, type RefObject } from "react";
 import type { GitFileDiff } from "../../../../shared/git-view.ts";
 import { max_view_bytes, type FileView } from "../../../../shared/ipc/files.ts";
 import { file_language, highlightable } from "../../../components/code-language.ts";
@@ -13,6 +13,7 @@ import { DockEmpty } from "../DockPanel.tsx";
 import { DockTabs } from "../DockTabs.tsx";
 import { conflict_title } from "./git/GitBadge.tsx";
 import { ChangeBars, conflict_text, diff_meta, DiffBody, use_tab_git, ViewerModeSwitch, ViewerNote, type TabGit } from "./git/ViewerDiff.tsx";
+import { SelectionPath } from "./SelectionPath.tsx";
 import { PathBar, ViewerSkeleton } from "./ViewerParts.tsx";
 
 type TextView = Extract<FileView, { kind: "text" }>;
@@ -21,9 +22,9 @@ type DiffLoad = GitLoad<GitFileDiff> | null;
 
 const highlight_limit = 200_000;
 
-type CodeViewProps = { path: string; text: string; lines: number; diff: DiffLoad; conflict: boolean };
+type CodeViewProps = { source: RefObject<HTMLPreElement | null>; path: string; text: string; lines: number; diff: DiffLoad; conflict: boolean };
 
-const CodeView = memo(({ path, text, lines, diff, conflict }: CodeViewProps) => {
+const CodeView = memo(({ source, path, text, lines, diff, conflict }: CodeViewProps) => {
   const language = file_language(path);
   const html = use_highlight(text, language, !conflict && highlightable(language) && text.length <= highlight_limit);
   const numbers = useMemo(() => Array.from({ length: lines }, (_, index) => index + 1).join("\n"), [lines]);
@@ -40,7 +41,9 @@ const CodeView = memo(({ path, text, lines, diff, conflict }: CodeViewProps) => 
         {numbers}
         <ChangeBars load={diff} lines={lines} />
       </pre>
-      <pre className="files-text" data-select-all>{code()}</pre>
+      <pre ref={source} className="files-text" data-select-all>
+        {code()}
+      </pre>
     </div>
   );
 });
@@ -49,14 +52,15 @@ const text_meta = (t: Translate, view: TextView, lines: number): string => `${li
 
 const TextBody = ({ view, git }: { view: TextView; git: TabGit | null }) => {
   const t = use_t();
+  const source = useRef<HTMLPreElement>(null);
   const conflict = git?.entry.status === "conflicted";
   const lines = useMemo(() => line_count(view.text), [view.text]);
   return (
     <>
-      <PathBar path={view.path} meta={text_meta(t, view, lines)} />
+      <SelectionPath key={view.path} source={source} path={view.path} meta={text_meta(t, view, lines)} />
       {view.truncated && <ViewerNote text={t("files.truncated", { shown: format_size(max_view_bytes), size: format_size(view.size) })} />}
       {conflict && <ViewerNote tone="conflict" text={conflict_title(t, git.entry.conflict)} />}
-      <CodeView path={view.path} text={view.text} lines={lines} diff={git?.bars ? git.load : null} conflict={conflict} />
+      <CodeView source={source} path={view.path} text={view.text} lines={lines} diff={git?.bars ? git.load : null} conflict={conflict} />
     </>
   );
 };

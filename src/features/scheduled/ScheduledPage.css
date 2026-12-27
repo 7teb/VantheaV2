@@ -1,5 +1,6 @@
 @layer components {
   .scheduled-page {
+    container-type: inline-size;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -33,11 +34,30 @@
     line-height: var(--leading-tight);
   }
 
-  .scheduled-count {
-    margin-left: 10px;
-    color: var(--text-detail);
-    font-weight: var(--weight-regular);
-    font-variant-numeric: tabular-nums;
+  .agenda-title {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .agenda-title .button {
+    border-radius: var(--radius-full);
+    padding-inline: 12px 15px;
+  }
+
+  @container (max-width: 520px) {
+    .scheduled-column {
+      padding-inline: var(--space-3);
+    }
+
+    .agenda-title {
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: wrap;
+      width: 100%;
+      justify-content: space-between;
+    }
   }
 
   .scheduled-list {
@@ -47,7 +67,11 @@
   }
 
   .scheduled-section-label {
-    padding: 18px 2px 10px;
+    margin: 0;
+    font-weight: 400;
+    color: var(--text-secondary);
+    font-size: var(--font-size-ui);
+    padding: 24px 4px 9px;
   }
 
   .scheduled-section-label:first-child {
@@ -79,7 +103,7 @@
     overflow: hidden;
   }
 
-  .scheduled-slot[data-leaving="true"] .scheduled-card {
+  .scheduled-slot[data-leaving="true"] .agenda-row {
     pointer-events: none;
     animation: fade-out var(--duration-fast) var(--ease-out) forwards;
   }
@@ -96,6 +120,33 @@
   @media (max-width: 600px) {
     .scheduled-column {
       padding: var(--space-6) var(--space-3) calc(var(--space-8) + var(--safe-bottom));
+    }
+  }
+
+  .scheduled-train {
+    flex: none;
+    width: min(285px, 46%);
+  }
+
+  @container (max-width: 520px) {
+    .scheduled-train {
+      display: none;
+    }
+  }
+
+  @container (max-width: 410px) {
+    .agenda-title .button {
+      width: var(--size-control);
+      height: var(--size-control);
+      padding: 0;
+    }
+
+    .agenda-title .button-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 }

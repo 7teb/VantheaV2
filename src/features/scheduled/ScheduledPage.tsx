@@ -3,25 +3,27 @@ import type { ScheduledTaskView } from "../../../shared/scheduled.ts";
 import { Button } from "../../components/Button.tsx";
 import { PlusIcon } from "../../components/icons.tsx";
 import { use_minute_clock } from "../../components/use-clock.ts";
-import { use_t } from "../../i18n/index.ts";
+import { use_language, use_t } from "../../i18n/index.ts";
 import { chats_store } from "../../state/chats.ts";
 import { load_scheduled, scheduled_store } from "../../state/scheduled.ts";
 import { settings_store } from "../../state/settings.ts";
 import { use_store } from "../../state/use-store.ts";
 import { use_leaving_rows } from "../composer/use-leaving-rows.ts";
+import { StartScene } from "../shell/scenes/StartScene.tsx";
 import { chat_label, project_path_label } from "../sidebar/sidebar-model.ts";
+import { agenda_day, by_next_run } from "./agenda.ts";
 import { ScheduledDialog } from "./ScheduledDialog.tsx";
 import { ScheduledEmpty } from "./ScheduledEmpty.tsx";
 import { ScheduledRow } from "./ScheduledRow.tsx";
 import { ScheduledSkeleton } from "./ScheduledSkeleton.tsx";
 import { soonest_id } from "./scheduled-time.ts";
-import { page_order } from "./task-state.ts";
 import "./ScheduledPage.css";
 
 type DialogState = { open: boolean; task: ScheduledTaskView | null };
 
 export const ScheduledPage = () => {
   const t = use_t();
+  const language = use_language();
   const now = use_minute_clock();
   const scheduled = use_store(scheduled_store, (state) => state);
   const chats = use_store(chats_store, (state) => state.list);
@@ -34,10 +36,10 @@ export const ScheduledPage = () => {
       return chat ? { ...task, name: chat.title, project_path: chat.project_path } : task;
     });
   }, [scheduled.items, chats]);
-  const ordered = useMemo(() => [...live].sort(page_order), [live]);
+  const ordered = useMemo(() => [...live].sort(by_next_run), [live]);
   const soonest = useMemo(() => soonest_id(live), [live]);
   const { rows, finish } = use_leaving_rows(ordered);
-  const first_paused = rows.find((row) => !row.item.enabled)?.item.id ?? null;
+  const labels = rows.map(({ item }) => agenda_day(item, now, language, t));
   const loading = scheduled.status === "loading";
   const empty = scheduled.status === "ready" && live.length === 0 && rows.length === 0;
 
@@ -70,7 +72,7 @@ export const ScheduledPage = () => {
       <div className="scheduled-list">
         {rows.map(({ item, leaving }, index) => (
           <Fragment key={item.id}>
-            {item.id === first_paused && <div className="scheduled-section-label section-label">{t("scheduled.paused")}</div>}
+            {labels[index] !== labels[index - 1] && <h2 className="scheduled-section-label">{labels[index]}</h2>}
             <div className="scheduled-slot" data-leaving={leaving} onAnimationEnd={leaving ? left(item.id) : undefined}>
               <div className="scheduled-slot-clip">
                 <ScheduledRow
@@ -94,14 +96,18 @@ export const ScheduledPage = () => {
     <div className="scheduled-page">
       <div className="scheduled-column">
         <div className="scheduled-head enter-fade-up">
-          <h1 className="scheduled-title">
-            {t("scheduled.title")}
-            {live.length > 0 && <span className="scheduled-count">{live.length}</span>}
-          </h1>
-          {!empty && scheduled.status !== "failed" && (
-            <Button icon={<PlusIcon />} disabled={loading} onClick={() => open_dialog(null)}>
-              {t("scheduled.new")}
-            </Button>
+          <div className="agenda-title">
+            <h1 className="scheduled-title">{t("scheduled.title")}</h1>
+            {!empty && scheduled.status !== "failed" && (
+              <Button icon={<PlusIcon />} disabled={loading} onClick={() => open_dialog(null)}>
+                {t("scheduled.new")}
+              </Button>
+            )}
+          </div>
+          {!empty && (
+            <div className="scheduled-train">
+              <StartScene scene="rail" lettered={false} />
+            </div>
           )}
         </div>
         {body()}
