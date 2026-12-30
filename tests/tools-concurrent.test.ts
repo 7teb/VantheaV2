@@ -86,7 +86,6 @@ const sequential = [
   "start_background_task",
   "cancel_background_task",
   ...browser,
-  "check_page",
   "add_mcp_server",
   "remember",
   "forget",

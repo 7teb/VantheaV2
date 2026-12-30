@@ -8,13 +8,12 @@ import { create_window } from "./app/window.ts";
 import { init_dock } from "./browser/dock.ts";
 import { start_auto_resume } from "./auto-resume/index.ts";
 import { settle_chatgpt } from "./chatgpt/service.ts";
-import { check_scheme } from "./check/session.ts";
 import { emit } from "./ipc/handle.ts";
 import { register_ipc } from "./ipc/index.ts";
 import { media_scheme } from "./media/protocol.ts";
 import { start_scheduled_tasks } from "./scheduled/index.ts";
 
-protocol.registerSchemesAsPrivileged([media_scheme, check_scheme]);
+protocol.registerSchemesAsPrivileged([media_scheme]);
 app.commandLine.appendSwitch("disable-lcd-text");
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 

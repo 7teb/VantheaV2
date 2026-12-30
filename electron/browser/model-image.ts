@@ -15,8 +15,6 @@ export const fit_native = (image: NativeImage, rules: NativeSize[]): NativeImage
   return resized(image, fit_image(size.width, size.height, rules));
 };
 
-export const model_jpeg = (image: NativeImage, rules: NativeSize[]): Buffer => fit_native(image, rules).toJPEG(jpeg_quality);
-
 const has_alpha = (image: NativeImage): boolean => {
   const pixels = image.toBitmap();
   for (let at = 3; at < pixels.length; at += 4) {

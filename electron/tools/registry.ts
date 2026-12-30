@@ -6,7 +6,6 @@ import { read_attachment_tool } from "./attachments/index.ts";
 import { listen_audio_tool } from "./audio/listen.ts";
 import { browser_tools } from "./browser/index.ts";
 import { computer_tools } from "./computer/index.ts";
-import { check_page_tool } from "./check/index.ts";
 import { fs_tools } from "./fs/index.ts";
 import { hook_tools } from "./hooks/index.ts";
 import { generate_image_tool } from "./image/index.ts";
@@ -45,7 +44,6 @@ const groups: Tool[][] = [
   [read_attachment_tool],
   memory_tools,
   skill_tools,
-  [check_page_tool],
   agent_tools,
   workflow_tools,
 ];

@@ -45,19 +45,6 @@ test("node --check, node -c, py_compile and compileall parse files without start
   assert.deepEqual(fact_rows(lint).map((row) => row[0]), ["python", "node", "py_compile", "compileall"]);
 });
 
-test("the bundled effects-lab lint sends check.py, and its node --check call on the page scripts leaves no gap", async () => {
-  const setup = await fixture_env();
-  const tools = path.join(setup.temp, "app resources", "effects-lab", "tools");
-  await fs.cp(path.join(import.meta.dirname, "..", "skills", "design", "effects-lab", "tools"), tools, { recursive: true });
-  await on_path(setup, "node.exe", "python.exe");
-  const check = await inspect(setup, `python "${path.join(tools, "check.py")}" out/wireframe_3d`);
-  assert.deepEqual(check.files.filter(send_candidate).map((file) => [file.path, file.role]), [[path.join(tools, "check.py"), "started"]]);
-  assert.deepEqual(check.gaps, []);
-  assert.deepEqual(fact_rows(check).map((row) => row.slice(0, 2)), [["python", "PATH"], ["node", "PATH"]]);
-  const scaffold = await inspect(setup, `python "${path.join(tools, "scaffold.py")}" wireframe_3d out/wireframe_3d`);
-  assert.deepEqual(scaffold.gaps, []);
-});
-
 test("a call-site value of the started script is a gap once a loaded module reaches into __main__", async () => {
   const run = "import subprocess\nimport helper\n\ndef tool(name):\n    subprocess.run([name, '--version'])\n\ntool('node')\n";
   const quiet = await fixture_env({ "tools/run.py": run, "tools/helper.py": "VALUE = 1\n" });
