@@ -143,10 +143,12 @@ const has_plan = (message: Message): boolean => {
   return found;
 };
 
-type PlanState = { last_plan_id: string | null; accepted: Set<string> };
+export type AcceptedPlans = ReadonlyMap<string, string | null>;
+
+type PlanState = { last_plan_id: string | null; accepted: AcceptedPlans };
 
 export const plan_state = (messages: Message[]): PlanState => {
-  const accepted = new Set<string>();
+  const accepted = new Map<string, string | null>();
   let last_plan_id: string | null = null;
   let pending: string | null = null;
   for (const message of messages) {
@@ -156,7 +158,7 @@ export const plan_state = (messages: Message[]): PlanState => {
       continue;
     }
     if (message.role === "user" && message.origin === "plan_accept" && pending) {
-      accepted.add(pending);
+      accepted.set(pending, message.plan_call_id ?? null);
       pending = null;
     }
   }

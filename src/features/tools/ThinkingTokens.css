@@ -1,0 +1,9 @@
+@layer components {
+  .thinking-tokens {
+    margin-left: var(--space-1);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-detail);
+    white-space: nowrap;
+    animation: fade-in var(--duration-base) var(--ease-out) backwards;
+  }
+}

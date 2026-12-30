@@ -22,6 +22,15 @@ const brotli_options = { params: { [zlib_constants.BROTLI_PARAM_QUALITY]: 4 } };
 
 export const chat_id_pattern = /^[A-Za-z0-9_-]{1,64}$/;
 
+const workspaces_prefix = "workspaces/";
+
+export const shared_workspace = (meta: ChatMeta): string => (meta.project_path || meta.workspace ? meta.workspace : `${workspaces_prefix}${meta.id}`);
+
+export const workspace_owner = (workspace: string): string | null => {
+  const chat_id = workspace.startsWith(workspaces_prefix) ? workspace.slice(workspaces_prefix.length) : "";
+  return chat_id_pattern.test(chat_id) ? chat_id : null;
+};
+
 const max_search_chars = 120_000;
 
 export const chat_file = (chat_id: string) => path.join(chat_dirs().data_dir, `${chat_id}.vxc`);
@@ -203,7 +212,13 @@ export const parse_claude_session = (value: unknown): ClaudeSessionRef | null =>
   const session_id = as_string(raw.session_id);
   const cwd = as_string(raw.cwd);
   const through_message_id = as_string(raw.through_message_id);
-  return session_id && cwd && through_message_id ? { session_id, cwd, through_message_id } : null;
+  if (!session_id || !cwd || !through_message_id) {
+    return null;
+  }
+  const unread = as_record(raw.unread);
+  const turn_id = as_string(unread.turn_id);
+  const texts = as_array(unread.texts).filter((text) => typeof text === "string");
+  return { session_id, cwd, through_message_id, ...(turn_id ? { unread: { turn_id, texts } } : {}) };
 };
 
 export const parse_body = (value: unknown, chat_id: string): ChatBody | null => {
@@ -291,6 +306,7 @@ export const read_search_text = async (chat_id: string): Promise<string> => {
 
 export const serialize_index = (clean: boolean) => ({
   version: 1,
+  saved_at: new Date().toISOString(),
   clean,
   chats: sorted_metas().map((meta) => ({ ...meta, streaming: false })),
   refs: Object.fromEntries(refs),

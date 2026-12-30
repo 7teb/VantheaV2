@@ -83,8 +83,40 @@ export const git_location = async (root: string): Promise<GitLocation | null> =>
   }
 };
 
+const outside_repository = /not a git repository \(or any of the parent directories\)/i;
+
+const is_missing = async (file: string): Promise<boolean> => {
+  try {
+    await fs.stat(file);
+    return false;
+  } catch (error) {
+    if (!missing_path(error)) console.warn(`[git] checking ${file} failed: ${error_code(error) || String(error)}`);
+    return missing_path(error);
+  }
+};
+
+const gitfile_repository_gone = async (dir: string): Promise<boolean> => {
+  const location = await git_location(dir);
+  if (location?.dot_git !== "file" || !(await is_missing(location.git_dir))) {
+    return false;
+  }
+  const holder = path.dirname(location.git_dir);
+  return path.basename(holder) !== "worktrees" || is_missing(path.join(path.dirname(holder), "HEAD"));
+};
+
+export const has_repository = async (tool: GitTool, dir: string): Promise<boolean> => {
+  const output = await exec_git(tool, { cwd: dir, args: ["rev-parse", "--git-dir"], flags: fsmonitor_off });
+  if (output.code === 0) {
+    return true;
+  }
+  if (outside_repository.test(output.stderr)) {
+    return false;
+  }
+  return !/not a git repository/i.test(output.stderr) || !(await gitfile_repository_gone(dir));
+};
+
 export const classify_detect_failure = async (stderr: string, root: string): Promise<RepoDetect> => {
-  if (/not a git repository \(or any of the parent directories\)/i.test(stderr)) {
+  if (outside_repository.test(stderr)) {
     return { kind: "none" };
   }
   const owner = /detected dubious ownership in repository at '([^']+)'/i.exec(stderr);

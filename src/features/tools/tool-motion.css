@@ -24,6 +24,10 @@
     }
   }
 
+  .work-group[data-live] .work-group-body > .thought-row[data-pending]:not(:first-child) {
+    transition-delay: 0.6s, 0.6s, 0.6s, calc(0.6s + var(--duration-slow));
+  }
+
   .tool-row-icon {
     transition: color var(--duration-base) var(--ease-out);
   }

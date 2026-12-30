@@ -138,6 +138,20 @@ test("draft deltas reach the live transcript while the journal keeps tool_draft 
   assert.deepEqual(called?.args, { path: "x.py", content: "a\nb" });
 });
 
+test("the thinking count reaches the live transcript but never the journal", async () => {
+  const agent = create_agent(fields("chat-t", "Thinker"));
+  const run = begin_run(agent, "think it", "parent");
+  const live = create_live(agent.agent_id, run.run_id, agent.chat_id);
+  live.emit({ type: "thinking_tokens", round: 0, tokens: 12_400 });
+  assert.equal(live.transcript.thinking_tokens, 12_400);
+  live.emit({ type: "text", round: 0, delta: "Done." });
+  live.emit({ type: "end", status: "done", error: null });
+  forget_live(run.run_id);
+  const file = run_file(agent.agent_id, run.run_id);
+  await close_journal(file);
+  assert.deepEqual(((await read_journal(file)) as Record<string, unknown>[]).map((entry) => [entry.seq, entry.type]), [[2, "text"], [3, "end"]]);
+});
+
 test("a legacy capped report is recovered from its journal into a complete report file", async () => {
   const agent = create_agent(fields("chat-legacy", "Reader"));
   const run = begin_run(agent, "read it all", "parent");
@@ -193,4 +207,22 @@ test("restoring a missing report retains the original answer alongside its follo
   end_run(agent.agent_id, run.run_id, "completed", retained);
   const file = await ensure_report_file(agent, run);
   assert.equal(await fs.readFile(file, "utf8"), retained);
+});
+
+test("a transcript opened between the end event and the final save shows the run as ended", async () => {
+  const ends = [["done", "completed"], ["stopped", "cancelled"], ["interrupted", "interrupted"], ["failed", "failed"], ["blocked", "failed"]] as const;
+  for (const [status, expected] of ends) {
+    const agent = create_agent(fields("chat-ending", "Scout"));
+    const run = begin_run(agent, "go", "parent");
+    const live = create_live(agent.agent_id, run.run_id, "chat-ending");
+    live.emit({ type: "text", round: 0, delta: "answer" });
+    assert.equal((await read_agent_run(agent, run)).status, "running");
+    live.emit({ type: "end", status, error: null });
+    const view = await read_agent_run(agent, run);
+    assert.deepEqual([view.status, view.last_seq, typeof view.ended_at], [expected, 2, "string"]);
+    assert.equal(run.status, "running");
+    await close_journal(run_file(agent.agent_id, run.run_id));
+    forget_live(run.run_id);
+    end_run(agent.agent_id, run.run_id, "completed", "answer");
+  }
 });

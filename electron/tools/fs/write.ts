@@ -67,7 +67,7 @@ const apply_edit = async (ctx: ToolContext, tool: string, prepared: PreparedEdit
 export const write_file_tool = define_tool<{ path: string; content: string }>({
   spec: {
     name: "write_file",
-    description: "Create a file or overwrite it with the given text. A new file is written as UTF-8; an existing file keeps its encoding (UTF-8, UTF-16 or Windows-1252). Missing folders are created. To overwrite an existing file you must have read it with read_file, and it must not have changed on disk since your last read or write of it; otherwise the call fails and nothing is written. Prefer replace_in_file for small changes to an existing file. Before you write code, read the writing_code and code_comments sections of your instructions again and follow their rules carefully.",
+    description: "Create a file or overwrite it with the given text. A new file is written as UTF-8; an existing file keeps its encoding (UTF-8, UTF-16 or Windows-1252). When most lines of an existing file end in CRLF, the line breaks in content are written as CRLF too, unless content has carriage returns itself. Missing folders are created. To overwrite an existing file you must have read it with read_file, and it must not have changed on disk since your last read or write of it; otherwise the call fails and nothing is written. Prefer replace_in_file for small changes to an existing file. Before you write code, read the writing_code and code_comments sections of your instructions again and follow their rules carefully.",
     parameters: {
       type: "object",
       properties: {
@@ -83,16 +83,16 @@ export const write_file_tool = define_tool<{ path: string; content: string }>({
   run: (ctx, args) =>
     guarded(ctx, "write_file", async () => {
       const prepared = await prepared_write(ctx, args.path, args.content);
-      if (prepared.previous === args.content && prepared.previous_sha256 !== null) {
+      if (prepared.previous === prepared.next && prepared.previous_sha256 !== null) {
         await record_read(ctx.chat_id, ctx.review.actor.id, prepared.target.target, prepared.previous_sha256);
-        return { status: "done", text: `${prepared.target.relative} already has exactly this content; nothing was written.`, view: edit_view(prepared) };
+        return { status: "done", text: `${prepared.target.relative} already has exactly this content; nothing was written.`, view: null };
       }
       const verb = prepared.previous === null ? "Created" : "Overwrote";
-      const result = await apply_edit(ctx, "write_file", prepared, `${verb} ${prepared.target.relative} (${Buffer.byteLength(args.content, "utf8")} bytes)`);
+      const result = await apply_edit(ctx, "write_file", prepared, `${verb} ${prepared.target.relative} (${Buffer.byteLength(prepared.next, "utf8")} bytes)`);
       if (result.status !== "done") {
         return result;
       }
-      const note = await style_check(ctx, prepared.target.relative, prepared.previous, args.content);
+      const note = await style_check(ctx, prepared.target.relative, prepared.previous, prepared.next);
       return note ? { ...result, text: `${result.text}\n\n${note}` } : result;
     }),
 });
@@ -133,6 +133,9 @@ export const replace_in_file_tool = define_tool<ReplaceArgs>({
   run: (ctx, args) =>
     guarded(ctx, "replace_in_file", async () => {
       const prepared = await prepared_replace(ctx, args);
+      if (prepared.next === prepared.previous) {
+        return { status: "done", text: `${prepared.target.relative} already has the text of new_string at this place; nothing was written.`, view: null };
+      }
       const flexible = prepared.flexible ? ", matched with flexible whitespace" : "";
       const count = prepared.replaced === 1 ? "1 occurrence" : `${prepared.replaced} occurrences`;
       return apply_edit(ctx, "replace_in_file", prepared, `Replaced ${count} in ${prepared.target.relative}${flexible}`);

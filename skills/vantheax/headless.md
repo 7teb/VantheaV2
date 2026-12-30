@@ -29,7 +29,7 @@ A prompt chooses the permission mode (default Choose for me) and an approval pol
 - `reject` (default): nobody is asked. Every approval the main turn or a sub-agent would wait for is denied at once, and the model is told that the run has no one to approve actions and should continue without that action. This also covers requests for approval when automatic review is unavailable.
 - `client`: approvals wait for the calling program, which sees them as events and answers or holds them, as a person would in the app. An approval the review raised skips itself after 15 seconds without an answer or a hold, as in the app.
 
-Full skips automatic command review. Skill installs, hook changes, new MCP servers and file tools reading secret paths still go through review. The approval policy applies whenever an action needs approval. `ask_user` does not block: the model keeps working, the run can end done with the open questions in its result, and answering them after the turn starts a new run. The mode, model and policy of a prompt stay with the session for the turns that follow, question answers and plan accepts.
+Full skips automatic command review. Skill installs, hook changes, new MCP servers and file tools reading secret paths still go through review. The approval policy applies whenever an action needs approval. `ask_user` does not block: the model keeps working, the run can end done with the open questions in its result, and answering them after the turn starts a new run. The mode, model and policy of a prompt stay with the session for the turns that follow, question answers and plan accepts, also after the instance restarts (`data\v2\api-sessions.json` holds them).
 
 ## SDK and CLI
 

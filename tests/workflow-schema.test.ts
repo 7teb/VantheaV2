@@ -49,6 +49,47 @@ test("unsupported and unsatisfiable schemas are rejected before an agent starts"
   }
 });
 
+const with_value = (value: unknown) => ({ type: "object", properties: { v: value }, required: ["v"] });
+
+test("a schema whose required parts contradict each other is rejected with the place of the contradiction", () => {
+  const cases: [unknown, string][] = [
+    [{ type: "integer", minimum: 0.1, maximum: 0.2 }, "schema.properties.v"],
+    [{ type: "string", enum: [1, 2] }, "schema.properties.v"],
+    [{ const: "abc", maxLength: 2 }, "schema.properties.v"],
+    [{ enum: ["low", "high"], pattern: "^x" }, "schema.properties.v"],
+    [{ type: "string", allOf: [{ type: "integer" }] }, "schema.properties.v"],
+    [{ type: "number", allOf: [{ minimum: 5 }, { maximum: 4 }] }, "schema.properties.v"],
+    [{ type: "number", anyOf: [{ type: "string" }, { type: "integer", minimum: 0.1, maximum: 0.2 }] }, "schema.properties.v"],
+    [{ oneOf: [{ type: "string" }, { type: "string" }] }, "schema.properties.v"],
+    [{ type: "array", minItems: 1, items: { type: "integer", minimum: 0.1, maximum: 0.2 } }, "schema.properties.v.items"],
+    [with_value({ type: "boolean", enum: ["yes"] }), "schema.properties.v.properties.v"],
+    [{ type: "object", allOf: [{ properties: { a: { type: "string" } }, required: ["a"] }, { properties: { a: { type: "null" } } }] }, "schema.properties.v"],
+  ];
+  for (const [value, place] of cases) {
+    assert.equal(check_schema(with_value(value)), `${place} contradicts itself, so no value can satisfy it`, JSON.stringify(value));
+  }
+});
+
+test("a schema with a narrow but valid value is accepted", () => {
+  const cases: [unknown, unknown][] = [
+    [{ type: "integer", minimum: 0.1, maximum: 1 }, 1],
+    [{ type: ["integer", "null"], minimum: 0.1, maximum: 0.2 }, null],
+    [{ minimum: 0.1, maximum: 0.2 }, 0.15],
+    [{ type: "number", minimum: 2, maximum: 2 }, 2],
+    [{ type: "array", items: { type: "integer", minimum: 0.1, maximum: 0.2 } }, []],
+    [{ type: "object", properties: { a: { type: "string", enum: [1] } } }, {}],
+    [{ enum: [1, "abc"], type: "string", minLength: 3 }, "abc"],
+    [{ anyOf: [{ type: "string", enum: [1] }, { type: "boolean" }] }, true],
+    [{ oneOf: [{ type: "integer" }, { type: "number" }] }, 1.5],
+    [{ type: "integer", minimum: 9007199254740993, maximum: 9007199254740993 }, 9007199254740992],
+  ];
+  for (const [value, sample] of cases) {
+    const schema = with_value(value);
+    assert.deepEqual(validate_result(schema, { v: sample }), [], JSON.stringify(value));
+    assert.equal(check_schema(schema), null, JSON.stringify(value));
+  }
+});
+
 test("validation reports every mismatch with a JSON pointer", () => {
   assert.deepEqual(validate_result(findings, { findings: [{ file: "src/a.ts", line: 3, severity: "high" }], note: null }), []);
   const errors = validate_result(findings, { findings: [{ file: "lib/a.ts", line: 0, severity: "mid", extra: 1 }, { line: 2.5 }], note: 4 });

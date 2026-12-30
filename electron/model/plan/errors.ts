@@ -1,4 +1,4 @@
-import { context_limit_message, context_phrase, ModelError } from "../errors.ts";
+import { context_limit_message, context_phrase, gives_no_reason, ModelError } from "../errors.ts";
 import { as_record, as_string, type JsonRecord } from "../json.ts";
 
 export type PlanErrorBody = { code: string; message: string; param: string; type: string };
@@ -21,7 +21,14 @@ const blocked_codes = new Set([
   "subscription_sharing_client_not_enabled",
 ]);
 
-const unavailable_codes = new Set(["subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable", "server_error"]);
+const unavailable_codes = new Set([
+  "subscription_sharing_usage_unavailable",
+  "subscription_sharing_user_unavailable",
+  "server_error",
+  "server_is_overloaded",
+  "service_unavailable_error",
+  "slow_down",
+]);
 
 const policy_codes = new Set(["content_policy_violation", "cyber_policy"]);
 
@@ -106,7 +113,9 @@ const code_kind = (code: string, body: PlanErrorBody | null): PlanErrorKind | nu
   return code === unsupported_code ? "bad_request" : null;
 };
 
-const status_kind = (status: number | null): PlanErrorKind => {
+const expired_hint = " OpenAI also answers this way when the ChatGPT sign-in has just expired. Sending the message again renews it.";
+
+const status_kind = (status: number | null, body: PlanErrorBody | null): PlanErrorKind => {
   if (status === 401) {
     return "plan_auth";
   }
@@ -119,7 +128,13 @@ const status_kind = (status: number | null): PlanErrorKind => {
   if (status === 408 || status === 504) {
     return "timeout";
   }
-  return status !== null && status >= 500 ? "provider_unavailable" : "bad_request";
+  if (status !== null && status >= 500) {
+    return "provider_unavailable";
+  }
+  if (status === 413) {
+    return "too_large";
+  }
+  return !body?.code && !body?.param && gives_no_reason(body?.message ?? "") ? "unexplained" : "bad_request";
 };
 
 const error_detail = (body: PlanErrorBody | null): string => {
@@ -129,10 +144,10 @@ const error_detail = (body: PlanErrorBody | null): string => {
 };
 
 export const plan_error = (status: number | null, body: PlanErrorBody | null, context: PlanErrorContext): ModelError => {
-  const kind = code_kind(normalized_code(body), body) ?? status_kind(status);
+  const kind = code_kind(normalized_code(body), body) ?? status_kind(status, body);
   const prefix = status === null ? "ChatGPT plan" : `ChatGPT plan ${status}`;
   const request = context.request_id ? ` (request ${context.request_id})` : "";
-  const text = `${prefix}: ${error_detail(body)}${request}`;
+  const text = `${prefix}: ${error_detail(body)}${request}${kind === "unexplained" && status === 400 ? `.${expired_hint}` : ""}`;
   const core = (context.token ? text.replaceAll(context.token, "[redacted]") : text).slice(0, 1200);
   const retry_after_ms = kind === "rate_limited" || kind === "provider_unavailable" ? context.retry_after_ms : 0;
   return new ModelError(kind, kind === "context_limit" ? context_limit_message(core) : core, status, retry_after_ms);

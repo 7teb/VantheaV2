@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { PermissionMode } from "../../../shared/chat.ts";
 import { schedule_intervals, type ScheduledTaskView, type ScheduleInterval } from "../../../shared/scheduled.ts";
 import { Button } from "../../components/Button.tsx";
@@ -31,9 +31,14 @@ export const ScheduledDialog = ({ open, task, on_close }: ScheduledDialogProps) 
   const [opened, set_opened] = useState(false);
   const [error, set_error] = useState<string | null>(null);
   const [busy, set_busy] = useState(false);
+  const [session, set_session] = useState(0);
+  const shown_session = useRef(session);
+  shown_session.current = session;
   if (open !== opened) {
     set_opened(open);
+    set_session(session + 1);
     if (open) {
+      set_busy(false);
       set_form(null);
       set_error(null);
     }
@@ -61,12 +66,18 @@ export const ScheduledDialog = ({ open, task, on_close }: ScheduledDialogProps) 
     set_error(null);
     try {
       await save_scheduled(form_input(form, task?.enabled ?? true), task?.id ?? null);
-      on_close();
+      if (shown_session.current === session) {
+        on_close();
+      }
     } catch (failure) {
       console.error(`[scheduled] scheduled:save failed for task ${task?.id ?? "(new)"}`, failure);
-      set_error(t("scheduled.save_failed", { x: ipc_error_text(failure) }));
+      if (shown_session.current === session) {
+        set_error(t("scheduled.save_failed", { x: ipc_error_text(failure) }));
+      }
     } finally {
-      set_busy(false);
+      if (shown_session.current === session) {
+        set_busy(false);
+      }
     }
   };
 

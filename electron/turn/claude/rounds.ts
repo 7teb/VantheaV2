@@ -11,11 +11,11 @@ import type { CallRegistry } from "./calls.ts";
 
 type StreamEvent = SDKPartialAssistantMessage["event"];
 
-type StartUsage = Extract<StreamEvent, { type: "message_start" }>["message"]["usage"];
+export type StartUsage = Extract<StreamEvent, { type: "message_start" }>["message"]["usage"];
 
 type DeltaUsage = Extract<StreamEvent, { type: "message_delta" }>["usage"];
 
-type Tokens = { input: number; output: number; cache_read: number; cache_creation: number };
+type Tokens = { input: number; output: number; cache_read: number; cache_creation: number; reasoning: number };
 
 type ToolDraft = { call: RoundToolCall; decoder: DraftDecoder | null };
 
@@ -38,12 +38,14 @@ export type Round = {
 };
 
 export type Rounds = {
-  begin: (usage: StartUsage) => Round;
-  open_round: () => Round;
+  begin: (usage: StartUsage | null) => Round;
+  resume: (usage: StartUsage | null) => Round;
+  drop_drafts: () => void;
+  open: () => Round | null;
   current: () => Round | null;
   number: () => number;
   usage: (usage: DeltaUsage) => void;
-  reasoning_to_text: () => void;
+  reasoning_to_text: (at: number) => void;
   complete: (stop_reason: string) => void;
   stop: () => void;
   cut: () => void;
@@ -56,7 +58,7 @@ export type Rounds = {
   close: () => void;
 };
 
-const restart_reason = "response restarted";
+const restart_reason = "stream_interrupted";
 
 const finish_reasons: Record<string, string> = { end_turn: "stop", tool_use: "tool_calls", max_tokens: "length", refusal: "content_filter" };
 
@@ -65,6 +67,7 @@ const start_tokens = (usage: StartUsage | null): Tokens => ({
   output: usage?.output_tokens ?? 0,
   cache_read: usage?.cache_read_input_tokens ?? 0,
   cache_creation: usage?.cache_creation_input_tokens ?? 0,
+  reasoning: 0,
 });
 
 export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], calls: CallRegistry): Rounds => {
@@ -83,10 +86,12 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
       on_text: (delta) => {
         status?.close();
         round.text += delta;
+        round.retried = false;
         session.emit({ type: "text", round: number, delta });
       },
       on_reasoning: (delta) => {
         round.reasoning += delta;
+        round.retried = false;
         session.emit({ type: "reasoning", round: number, delta });
         status?.reasoning(delta);
       },
@@ -149,10 +154,25 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
     return current;
   };
 
+  const drop_drafts = () => {
+    if (!current) {
+      return;
+    }
+    calls.forget_open(current.number);
+    for (const [index, { call }] of current.tools) {
+      if (!calls.known(call.id)) {
+        current.tools.delete(index);
+      }
+    }
+    session.emit({ type: "response_cut", round: current.number });
+  };
+
+  const open_round = (): Round | null => (current && !current.completed && !current.flushed && calls.announced_in(current.number) === 0 ? current : null);
+
   return {
     begin: (usage) => {
-      const open = current;
-      if (!open || open.completed || calls.announced_in(open.number) > 0) {
+      const open = open_round();
+      if (!open) {
         return next_round(usage);
       }
       if (!open.retried) {
@@ -163,7 +183,16 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
       current = make_round(open.number, usage);
       return current;
     },
-    open_round: () => next_round(null),
+    resume: (usage) => {
+      if (!current) {
+        return next_round(usage);
+      }
+      drop_drafts();
+      current.tokens = start_tokens(usage);
+      return current;
+    },
+    drop_drafts,
+    open: open_round,
     current: () => current,
     number: () => current?.number ?? -1,
     usage: (usage) => {
@@ -176,14 +205,16 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
         output: usage.output_tokens ?? tokens.output,
         cache_read: usage.cache_read_input_tokens ?? tokens.cache_read,
         cache_creation: usage.cache_creation_input_tokens ?? tokens.cache_creation,
+        reasoning: usage.output_tokens_details?.thinking_tokens ?? tokens.reasoning,
       };
     },
-    reasoning_to_text: () => {
+    reasoning_to_text: (at) => {
       if (!current) {
         return;
       }
       current.status?.drop();
-      current.text = current.reasoning + current.text;
+      const before = current.text.slice(0, at);
+      current.text = `${before}${before && "\n\n"}${current.reasoning}${current.text.slice(at)}`;
       current.reasoning = "";
       session.emit({ type: "reasoning_to_text", round: current.number });
     },
@@ -202,10 +233,10 @@ export const create_rounds = (session: TurnSession, api_messages: ApiMessage[], 
       }
       current.drafts.flush(true);
       current.status?.close();
-      const { input, output, cache_read, cache_creation } = current.tokens;
+      const { input, output, cache_read, cache_creation, reasoning } = current.tokens;
       const prompt = input + cache_read + cache_creation;
       used = prompt + output;
-      session.emit({ type: "usage", round: current.number, prompt_tokens: prompt, completion_tokens: output, reasoning_tokens: 0, cached_tokens: cache_read, cache_write_tokens: cache_creation });
+      session.emit({ type: "usage", round: current.number, prompt_tokens: prompt, completion_tokens: output, reasoning_tokens: reasoning, cached_tokens: cache_read, cache_write_tokens: cache_creation });
       session.emit({ type: "context", usage: context_usage(used, session.model, null, 0) });
     },
     cut: () => {

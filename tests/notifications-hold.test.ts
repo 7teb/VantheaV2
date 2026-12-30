@@ -42,7 +42,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 before(async () => {
   const result = await build({
     stdin: {
-      contents: ['export { hold_events_for, notify_background_finished, take_background_notes } from "./electron/app/notifications.ts";', 'export { started } from "./electron/turn/run.ts";'].join("\n"),
+      contents: ['export { hold_events_for, notify_agent, notify_background_finished, take_background_notes } from "./electron/app/notifications.ts";', 'export { started } from "./electron/turn/run.ts";'].join("\n"),
       resolveDir: process.cwd(),
       loader: "ts",
     },
@@ -93,6 +93,53 @@ test("a running turn takes a finished background task as a hidden note, and no e
   notes.hold_events_for("window", []);
   await settle();
   assert.deepEqual(notes.started, []);
+});
+
+const agent_run = (chat_id: string, run_id: string) => ({ chat_id, agent_id: `agent_${run_id}`, run_id, name: "Reviewer" });
+
+const agent_update = (chat_id: string, run_id: string, text: string) => ({ kind: "update", update: { ...agent_run(chat_id, run_id), text } });
+
+const agent_report = (chat_id: string, run_id: string, status: string) => ({
+  kind: "report",
+  report: { ...agent_run(chat_id, run_id), profile: "worker", model: "test/model", status, started_at: "2026-10-15T10:00:00.000Z", ended_at: "2026-10-15T10:01:00.000Z", report_path: null, stop_reason: "" },
+});
+
+for (const status of ["failed", "interrupted", "cancelled"]) {
+  test(`an update that waits in a held chat is delivered once, before the notice, when its run ends as ${status}`, async () => {
+    const chat_id = `held-${status}`;
+    notes.started.length = 0;
+    notes.hold_events_for("window", [chat_id]);
+    notes.notify_agent(agent_update(chat_id, "r1", "finding one"));
+    notes.notify_agent(agent_report(chat_id, "r1", status));
+    await settle();
+    assert.deepEqual(notes.started, []);
+    notes.hold_events_for("window", []);
+    await settle();
+    notes.hold_events_for("window", [chat_id]);
+    notes.hold_events_for("window", []);
+    await settle();
+    assert.deepEqual(notes.started.map((entry: { origin: string }) => entry.origin), ["agent_update", "agent_report"]);
+    assert.match(notes.started[0].text, /finding one/);
+    assert.ok(notes.started[1].text.includes(`Status: ${status}`));
+  });
+}
+
+test("the report of a completed run replaces only the updates of that run that wait in a held chat", async () => {
+  notes.started.length = 0;
+  notes.hold_events_for("window", ["held-completed"]);
+  notes.notify_agent(agent_update("held-completed", "r1", "finding one"));
+  notes.notify_agent(agent_update("held-completed", "r2", "finding two"));
+  notes.notify_agent(agent_report("held-completed", "r1", "completed"));
+  await settle();
+  notes.hold_events_for("window", []);
+  await settle();
+  notes.hold_events_for("window", ["held-completed"]);
+  notes.hold_events_for("window", []);
+  await settle();
+  const texts = notes.started.map((entry: { text: string }) => entry.text).join("\n");
+  assert.doesNotMatch(texts, /finding one/);
+  assert.equal(texts.split("finding two").length, 2);
+  assert.equal(texts.split("Status: completed").length, 2);
 });
 
 test("the composer holds a chat while it has a queued message that is not steering or while it is sending", () => {

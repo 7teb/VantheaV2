@@ -3,7 +3,7 @@ import { api } from "../api/bridge.ts";
 import { ipc_error_text } from "../features/settings/panes/ipc-error.ts";
 import { create_store } from "./create-store.ts";
 import { action_target } from "./git-actions.ts";
-import { branch_of, git_store } from "./git.ts";
+import { branch_of, git_store, seen_branch } from "./git.ts";
 import { github_store, github_view_of } from "./github.ts";
 
 export type PrIssue =
@@ -72,7 +72,7 @@ export const create_pr = async () => {
   const pending = pr_of(git_pr_store.get(), at.root);
   let change: Partial<PrDraft>;
   try {
-    const result = await api.invoke("github:create_pr", at.scope, { title: draft.title, body: draft.body, base: draft.base });
+    const result = await api.invoke("github:create_pr", at.scope, { title: draft.title, body: draft.body, base: draft.base }, { ...seen_branch(at.root), branch: draft.branch ?? "" });
     if (result.kind === "done") {
       if (pr_of(git_pr_store.get(), at.root) === pending) close_pr(at.root);
       return;

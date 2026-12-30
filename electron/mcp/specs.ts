@@ -16,8 +16,20 @@ const safe_part = (value: string, fallback: string) =>
     .replace(/_+/g, "_")
     .replace(/^_+|_+$/g, "") || fallback;
 
+const server_part = (server: string) => safe_part(server, "server");
+
+export const server_label = (server: string, configured: string[], used: Set<string>): string => {
+  const base = server_part(server);
+  const reserved = new Set([...used, ...configured.map(server_part).filter((part) => part !== base)]);
+  let label = base;
+  for (let index = 2; reserved.has(label); index += 1) {
+    label = `${base}_${index}`;
+  }
+  return label;
+};
+
 export const build_spec_name = (server: string, tool: string, used: Set<string>) => {
-  const prefix = `mcp__${safe_part(server, "server")}__`;
+  const prefix = `mcp__${server_part(server)}__`;
   const base = `${prefix}${safe_part(tool, "tool")}`.slice(0, max_spec_name);
   let name = base;
   for (let index = 2; used.has(name); index += 1) {

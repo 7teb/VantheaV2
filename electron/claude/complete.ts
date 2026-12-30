@@ -1,9 +1,10 @@
 import type { EffortLevel, SDKMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
+import { limit_error, stops_on_limit } from "../turn/claude/errors.ts";
 import { claude_runtime } from "./runtime.ts";
 
 export type ClaudeCompleteRequest = { model: string; cwd: string; system: string; prompt: string; schema: Record<string, unknown>; effort: EffortLevel };
 
-export type ClaudeCompleteUsage = { input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number };
+export type ClaudeCompleteUsage = { input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number; reasoning_tokens?: number };
 
 export type ClaudeCompleteResult = { text: string; usage: ClaudeCompleteUsage };
 
@@ -17,6 +18,7 @@ const usage_of = (result: SDKResultMessage): ClaudeCompleteUsage => ({
   output_tokens: result.usage.output_tokens,
   cache_read_tokens: result.usage.cache_read_input_tokens,
   cache_write_tokens: result.usage.cache_creation_input_tokens,
+  ...(result.usage.output_tokens_details ? { reasoning_tokens: result.usage.output_tokens_details.thinking_tokens } : {}),
 });
 
 const result_of = (result: SDKResultMessage, model: string, notice: string): ClaudeCompleteResult => {
@@ -58,6 +60,9 @@ export const claude_complete = async (request: ClaudeCompleteRequest, signal: Ab
     for await (const message of query) {
       if (message.type === "assistant" && message.message.model === synthetic_model) {
         notice = assistant_text(message) || notice;
+      }
+      if (message.type === "rate_limit_event" && stops_on_limit(message.rate_limit_info)) {
+        throw limit_error("", message.rate_limit_info);
       }
       if (message.type === "result") {
         return result_of(message, request.model, notice);

@@ -107,6 +107,14 @@ export const resolve_data_root = async (user_data: string): Promise<ResolvedRoot
   return { root: location.path, moved_from: null };
 };
 
+export const require_data_drive = async (root: string): Promise<void> => {
+  try {
+    await fs.stat(path.parse(root).root);
+  } catch (error) {
+    throw new Error(`Your data folder ${root} can't be reached. Connect the drive and start VantheaX again.`, { cause: error });
+  }
+};
+
 let sweep: Promise<void> = Promise.resolve();
 
 export const sweep_old_root = (user_data: string): Promise<void> => {

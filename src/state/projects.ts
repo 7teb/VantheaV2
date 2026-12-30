@@ -38,8 +38,10 @@ export const remove_all_projects = async () => {
 };
 
 export const remove_project = async (path: string) => {
+  const was_selected = ui_store.get().project_path === path;
   await apply_settings_reply(api.invoke("projects:remove", path));
-  if (ui_store.get().project_path === path && ui_store.get().active_chat_id === null) {
+  const { project_path, active_chat_id } = ui_store.get();
+  if (active_chat_id === null && (project_path === path || (was_selected && project_path === ""))) {
     start_new_chat("");
   }
 };

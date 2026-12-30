@@ -3,6 +3,7 @@ import type { StoredContext } from "../context/calibration.ts";
 import { harness_facts } from "../context/facts.ts";
 import { chat_project } from "../hooks/store.ts";
 import { turn_hooks } from "../hooks/turn-hooks.ts";
+import { is_headless } from "../app/runtime.ts";
 import { wait_for_decision } from "../permissions/approvals.ts";
 import { chat_decisions, merge_decisions, mirror_decision } from "../permissions/decisions.ts";
 import { agent_review } from "../permissions/review-records.ts";
@@ -102,6 +103,17 @@ const lead_idle = async (agent: AgentRecord, live: LiveRun): Promise<boolean> =>
   return !signal.aborted && input();
 };
 
+const noting_media = (tool: Tool, live: LiveRun): Tool => ({
+  ...tool,
+  execute: async (ctx, raw) => {
+    const result = await tool.execute(ctx, raw);
+    if ((result.images?.length && ctx.model.vision) || result.audio) {
+      live.media_calls.add(ctx.call_id);
+    }
+    return result;
+  },
+});
+
 const agent_facts = (live: LiveRun, project_root: string): string =>
   [harness_facts(live.transcript.steps, [], project_root), roster_facts(live.chat_id, live.agent_id)].filter(Boolean).join("\n\n");
 
@@ -119,7 +131,7 @@ export const agent_session = (
   const lead = lead_of(agent);
   let inherited = prefix?.specs ?? null;
   const own_tools = (profile: ToolProfile): Tool[] => {
-    const offered = allowed_tools(resolve_tools(profile, request.settings, model), agent);
+    const offered = allowed_tools(resolve_tools(profile, request.settings, model), agent).map((tool) => noting_media(tool, live));
     return request.workflow ? workflow_agent_tools(offered, request.workflow) : offered;
   };
   const refusal = (name: string): string =>
@@ -153,14 +165,15 @@ export const agent_session = (
     resolve_tools: (profile) => (inherited ? inherited_tools(inherited, own_tools(profile), refusal) : own_tools(profile)),
     without_tools: { names: agent.without_tools, removed_by: parent_phrase(agent) },
     side_model,
-    wait_decision: (call_id, request, on_hold, call_signal) =>
+    wait_decision: (call_id, request, on_update, call_signal) =>
       wait_for_decision({
         key: agent_approval_key(run.run_id),
         chat_id: agent.chat_id,
         call_id,
         request,
         signal: call_signal,
-        on_hold,
+        on_update,
+        queue: is_headless() ? undefined : agent.chat_id,
         reject_feedback: run_options(agent.chat_id)?.approvals === "reject" ? reject_feedback : undefined,
       }),
     review: agent_review(

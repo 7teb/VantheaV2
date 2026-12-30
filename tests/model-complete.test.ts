@@ -180,3 +180,14 @@ test("read_balance is null without a key and cached per key", async () => {
   assert.equal(seen[0]?.url, "https://openrouter.ai/api/v1/key");
   set_key_source(() => "sk-or-test-key");
 });
+
+test("an error finish without an error object is a failure that is tried again, not a partial answer", async () => {
+  const cut = JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content: "Fix the pars" }, finish_reason: "error" }] });
+  const recovered = transport([{ status: 200, body: cut }, { status: 200, body: completion("Fix the parser") }]);
+  assert.equal((await complete({ model_id: "m", messages: [] }, undefined, recovered.overrides)).text, "Fix the parser");
+  const failed = transport([{ status: 200, body: cut }]);
+  await assert.rejects(
+    complete({ model_id: "m", messages: [] }, undefined, { ...failed.overrides, max_attempts: 1 }),
+    (error: unknown) => error instanceof ModelError && error.kind === "stream_interrupted",
+  );
+});

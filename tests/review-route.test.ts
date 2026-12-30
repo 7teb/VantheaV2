@@ -111,3 +111,10 @@ test("a Claude plan completion without structured output fails with what Claude 
     await assert.rejects(claude_complete(request, new AbortController().signal), /ended the claude-haiku-5-5 request without a result/);
   });
 });
+
+test("a Claude plan completion reports the reasoning part of its output", async () => {
+  await with_runtime([result({ structured_output: {}, usage: { ...usage, output_tokens_details: { thinking_tokens: 25 } } })], async () => {
+    const reply = await claude_complete(request, new AbortController().signal);
+    assert.equal(reply.usage.reasoning_tokens, 25);
+  });
+});

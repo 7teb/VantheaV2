@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { AssistantMessage, Attachment, Chat, Message, PermissionMode, UserMessage } from "../../shared/chat.ts";
 import { file_changes, undoable_turn } from "../../shared/file-changes.ts";
 import { passed_prompts } from "../../shared/hook-notes.ts";
+import { presented_plan } from "../../shared/presented-plan.ts";
 import type { StreamEventBody } from "../../shared/events.ts";
 import type { CompactResult, SendRequest, TurnStarted } from "../../shared/ipc/chats.ts";
 import type { CommandOrigin, UserOrigin } from "../../shared/chat.ts";
@@ -64,6 +65,7 @@ type BeginInput = {
   plan: boolean;
   origin: UserOrigin;
   command_arg?: string;
+  plan_call_id?: string;
   trigger: Trigger;
   notes?: OpeningNotes;
   quiet_end?: QuietEnd;
@@ -86,6 +88,19 @@ const with_reservation = async <T>(chat_id: string, work: () => Promise<T>): Pro
 export type Launched = { started: TurnStarted; finished: Promise<void> };
 
 export type InternalTurn = Pick<BeginInput, "notes" | "quiet_end" | "keep_order" | "watch"> & { choice?: ModelChoice; mode?: PermissionMode; plan?: boolean };
+
+export type FollowUpTurn = Pick<InternalTurn, "mode" | "watch">;
+
+let follow_up_turn: ((chat: Chat) => FollowUpTurn | null) | null = null;
+
+export const set_follow_up_hook = (fn: typeof follow_up_turn): void => {
+  follow_up_turn = fn;
+};
+
+const in_plan_mode = (messages: Message[]): boolean => {
+  const answer = messages.findLast((message, at) => message.role === "assistant" && messages[at - 1]?.role === "user");
+  return answer?.role === "assistant" && answer.plan;
+};
 
 const last_request = (messages: Message[]): string => passed_prompts(messages).findLast((message) => message.origin === "user")?.text ?? "";
 
@@ -132,6 +147,7 @@ const launch = async (input: BeginInput, prepared?: PreparedTurn): Promise<Launc
       attachments: input.trigger.attachments,
       origin: input.origin,
       ...(input.command_arg === undefined ? {} : { command_arg: input.command_arg }),
+      ...(input.plan_call_id === undefined ? {} : { plan_call_id: input.plan_call_id }),
       created_at: iso(),
     };
     user_message_id = new_user.id;
@@ -216,29 +232,25 @@ export const launch_internal_turn = async (chat_id: string, origin: UserOrigin, 
   }
   return with_reservation(chat_id, async () => {
     const request = await chat_request(chat_id);
+    const chat = await get_chat(chat_id);
+    const follow_up = chat && follow_up_turn?.(chat);
     return launch({
       chat_id,
       choice: turn.choice ?? request.choice,
-      mode: turn.mode ?? request.mode,
-      plan: turn.plan ?? false,
+      mode: turn.mode ?? follow_up?.mode ?? request.mode,
+      plan: turn.plan ?? (origin !== "scheduled" && in_plan_mode(chat?.messages ?? [])),
       origin,
       trigger: { kind: "new", text, attachments: [] },
       notes: turn.notes,
       quiet_end: turn.quiet_end,
       keep_order: turn.keep_order,
-      watch: turn.watch,
+      watch: turn.watch ?? follow_up?.watch,
     });
   });
 };
 
-export const start_internal_turn = async (chat_id: string, origin: UserOrigin, text: string): Promise<TurnStarted | null> => {
-  try {
-    return (await launch_internal_turn(chat_id, origin, text))?.started ?? null;
-  } catch (error) {
-    console.error(`[turn] internal turn for chat ${chat_id} did not start:`, error);
-    return null;
-  }
-};
+export const start_internal_turn = async (chat_id: string, origin: UserOrigin, text: string): Promise<TurnStarted | null> =>
+  (await launch_internal_turn(chat_id, origin, text))?.started ?? null;
 
 export const edit_turn = (chat_id: string, message_id: string, text: string): Promise<TurnStarted> =>
   with_reservation(chat_id, async () => {
@@ -269,23 +281,18 @@ export const continue_turn = async (chat_id: string): Promise<TurnStarted> => {
   return begin({ chat_id, choice, mode, plan: interrupted?.plan ?? false, origin: "continue", trigger: { kind: "new", text: "Continue.", attachments: [] } });
 };
 
-const plan_text_of = (message: Message | undefined): string => {
-  if (!message || message.role !== "assistant") {
-    return "";
-  }
-  const step = message.steps.find((entry) => entry.kind === "tool" && entry.name === "present_plan");
-  return step && step.kind === "tool" && step.view?.kind === "plan" ? step.view.text : "";
-};
-
-export const accept_plan = async (chat_id: string, message_id: string): Promise<TurnStarted> => {
+export const accept_plan = async (chat_id: string, message_id: string, call_id: string | null): Promise<TurnStarted> => {
   const chat = await get_chat(chat_id);
   if (!chat) {
     throw new Error(`chat ${chat_id} not found`);
   }
-  const plan = plan_text_of(chat.messages.find((message) => message.id === message_id));
-  const text = plan ? `Here is the plan you presented:\n\n${plan}\n\nImplement this plan now. Write the files and make the changes.` : "Implement the plan you presented now. Write the files and make the changes.";
+  const plan = presented_plan(chat.messages.find((message) => message.id === message_id), call_id);
+  if (!plan) {
+    throw new Error(`message ${message_id} in chat ${chat_id} presented no plan${call_id === null ? "" : ` with the call id ${call_id}`}`);
+  }
+  const text = plan.text ? `Here is the plan you presented:\n\n${plan.text}\n\nImplement this plan now. Write the files and make the changes.` : "Implement the plan you presented now. Write the files and make the changes.";
   const { choice, mode } = await chat_request(chat_id);
-  return begin({ chat_id, choice, mode, plan: false, origin: "plan_accept", trigger: { kind: "new", text, attachments: [] } });
+  return begin({ chat_id, choice, mode, plan: false, origin: "plan_accept", plan_call_id: plan.call_id, trigger: { kind: "new", text, attachments: [] } });
 };
 
 export const undo_turn = (chat_id: string, message_id: string): Promise<TurnStarted> =>

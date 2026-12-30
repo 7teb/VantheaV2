@@ -2,7 +2,7 @@ import type { Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { remove_tree } from "../worktrees/links.ts";
-import { missing_path } from "./coerce.ts";
+import { error_code, missing_path } from "./coerce.ts";
 
 export type MirrorProgress = { done: number; total: number };
 
@@ -77,9 +77,21 @@ const same_shape = (left: TreeEntry, right: TreeEntry): boolean => {
   return left.kind === right.kind;
 };
 
-const copy_file = async (source: string, target: string, stamp_ms: number): Promise<boolean> => {
+const replace_file = async (source: string, target: string): Promise<void> => {
   try {
     await fs.copyFile(source, target);
+  } catch (error) {
+    if (error_code(error) !== "EPERM" || !(await lstat_present(target))) {
+      throw error;
+    }
+    await remove_tree(target);
+    await fs.copyFile(source, target);
+  }
+};
+
+const copy_file = async (source: string, target: string, stamp_ms: number): Promise<boolean> => {
+  try {
+    await replace_file(source, target);
   } catch (error) {
     if (missing_path(error) && !(await lstat_present(source))) {
       return false;

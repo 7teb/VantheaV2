@@ -48,7 +48,7 @@ export const session_routes = {
     const cwd = await project_directory(context, required_text(body, "cwd", 2000));
     const options = await parse_session_options(context, body);
     const meta = await context.invoke("chats:create", cwd);
-    remember_session_options(meta.id, options);
+    await remember_session_options(meta.id, options);
     return json_reply(meta);
   },
   "sessions.get": async ({ context, params }) => {
@@ -62,7 +62,7 @@ export const session_routes = {
   "sessions.remove": async ({ context, params }) => {
     require_session(context, params.id);
     await context.invoke("chats:delete", params.id);
-    forget_session_options(params.id);
+    await forget_session_options(params.id);
     forget_session_runs(params.id);
     return empty_reply(204);
   },

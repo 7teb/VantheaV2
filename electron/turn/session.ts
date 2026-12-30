@@ -2,6 +2,7 @@ import type { ApprovalDecision, HumanDecision, PendingApprovalRequest } from "..
 import type { Attachment, NoticeKind, PermissionMode, SteerMessage } from "../../shared/chat.ts";
 import type { StreamEventBody } from "../../shared/events.ts";
 import type { ModelEntry } from "../../shared/models.ts";
+import type { QuestionState } from "../../shared/questions.ts";
 import type { Language, Settings } from "../../shared/settings.ts";
 import type { StoredContext } from "../context/calibration.ts";
 import type { CompactAudience } from "../context/compact-text.ts";
@@ -19,7 +20,7 @@ export type StreamFn = (request: RoundRequest, callbacks: RoundCallbacks, signal
 export type SteerSource = {
   next: () => SteerMessage | null;
   noted: (steer: SteerMessage) => Promise<Attachment[]>;
-  take: (steer_id: string) => void;
+  take: (steer_id: string, answer: Extract<QuestionState, "answered"> | null) => void;
 };
 
 export type TurnNote = { content: string } & ({ kind: "steer"; text: string; user?: { steer_id: string; at: number } } | { kind: "notice"; notice: NoticeKind; text: string });
@@ -60,7 +61,7 @@ export type TurnSession = {
   wait_decision: (
     call_id: string,
     request: PendingApprovalRequest,
-    on_hold: (request: PendingApprovalRequest) => void,
+    on_update: (request: PendingApprovalRequest) => void,
     signal: AbortSignal,
   ) => Promise<ApprovalDecision>;
   review: ActorReview;

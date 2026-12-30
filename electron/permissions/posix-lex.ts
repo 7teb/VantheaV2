@@ -258,9 +258,9 @@ export const body_end = (source: string, from: number, tag: string, dashed: bool
 
 export const token_boundary = (char: string | undefined): boolean => char === undefined || /[\s;|&()]/.test(char);
 
-export type CaseGroup = { branches: { start: number; end: number }[]; expansions: string[]; expressions: { text: string; start: number }[] };
+export type CaseGroup = { subject: string; branches: { start: number; end: number; pattern: string }[]; expansions: string[]; expressions: { text: string; start: number }[] };
 
-export type CaseFrame = { group: CaseGroup; pattern: boolean; body: number; root: CaseGroup };
+export type CaseFrame = { group: CaseGroup; pattern: boolean; choice: string; body: number; root: CaseGroup };
 
 const skip_blank = (source: string, start: number): number => {
   let index = start;

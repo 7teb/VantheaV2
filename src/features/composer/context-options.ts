@@ -1,7 +1,8 @@
+import type { CompactResult } from "../../../shared/ipc/chats.ts";
 import { compact_percent_of, with_context_setting, type ModelEntry } from "../../../shared/models.ts";
 import { min_context_limit, type ModelContext } from "../../../shared/settings.ts";
 import { compact_tokens } from "../../components/token-count.ts";
-import type { Translate } from "../../i18n/translate.ts";
+import type { MessageKey, Translate } from "../../i18n/translate.ts";
 import type { CommandOption } from "./command-menu.ts";
 
 export type ContextOption = { id: string; label: string; hint: string; selected: boolean };
@@ -58,3 +59,9 @@ export const chosen_hint = (t: Translate, model: ModelEntry, options: ContextOpt
 
 export const command_options = <O extends ContextOption>(options: O[], apply: (option: O) => Promise<void>): CommandOption[] =>
   options.map((option) => ({ id: option.id, label: option.label, hint: option.hint, checked: option.selected, run: () => apply(option) }));
+
+export const compact_notes: Record<Exclude<CompactResult["status"], "done">, { key: MessageKey; tone: "note" | "error" }> = {
+  nothing: { key: "context.compact_nothing", tone: "note" },
+  busy: { key: "context.compact_busy", tone: "note" },
+  failed: { key: "context.compaction_failed", tone: "error" },
+};

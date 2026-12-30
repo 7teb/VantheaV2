@@ -48,8 +48,8 @@ export type InputRequest = {
 export const review_input = async (request: InputRequest, git: GitRunner = run_git): Promise<ReviewInput> => {
   const humans = human_requests_of(request.chat_id);
   const chat_key = chat_fold_key(humans, request.custom_instructions);
-  const profile = stored_profile(request.chat_id, chat_key) ?? (await read_profile(request.project_root));
-  const snapshot = await instruction_snapshot(request.chat_id, request.project_root, humans);
+  const profile = stored_profile(request.chat_id, request.project_root, chat_key) ?? (await read_profile(request.project_root));
+  const snapshot = await instruction_snapshot(request.chat_id, request.project_root, humans, git);
   const edits = await agent_edits(request.chat_id, request.project_root);
   const { action } = request;
   const targets = action.call.kind !== "command" ? null : await command_targets(action.subject, action.cwd, action.files, action.shell === "posix" ? bash_env(process.env) : process.env, action.shell);

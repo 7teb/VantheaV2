@@ -1,24 +1,39 @@
 import type { CommandOrigin } from "../../shared/chat.ts";
+import type { ModelChoice } from "../../shared/models.ts";
 import { api } from "../api/bridge.ts";
 import { error_text } from "../api/error-text.ts";
 import { t, type MessageKey } from "../i18n/index.ts";
 import { init_turn } from "./chat-actions.ts";
 import { draft_key, move_draft, restore_draft, set_error, type OutgoingMessage } from "./chat-drafts.ts";
+import { set_chat_choice } from "./chats.ts";
 import { composer_store, set_sending } from "./composer.ts";
 import { adopt_files } from "./files.ts";
 import { adopt_git } from "./git.ts";
 import { adopt_terminals } from "./terminal.ts";
-import { set_choice, take_new_chat_choice } from "./model-choice.ts";
-import { open_chat } from "./ui.ts";
+import { choice_for } from "./model-choice.ts";
+import { open_chat, ui_store } from "./ui.ts";
 import { clear_worktree_choice, worktree_choice } from "./worktree.ts";
 
+const draft_on_screen = (project_paths: string[]): boolean => {
+  const { active_chat_id, project_path, scheduled_open } = ui_store.get();
+  return active_chat_id === null && !scheduled_open && project_paths.includes(project_path);
+};
+
+const keep_choice = async (chat_id: string, choice: ModelChoice) => {
+  try {
+    await set_chat_choice(chat_id, choice);
+  } catch (error) {
+    console.error(`[models] saving the model choice ${choice.model} for chat ${chat_id} failed`, error);
+  }
+};
+
 export const create_chat = async (project_path: string, key: string, message: OutgoingMessage | null, worktree: boolean): Promise<string | null> => {
+  const choice = choice_for(null);
   set_sending(key, true);
   try {
     const meta = worktree ? await api.invoke("worktrees:create_chat", project_path, message?.text ?? "") : await api.invoke("chats:create", project_path);
-    const choice = take_new_chat_choice();
     if (choice) {
-      await set_choice(meta.id, choice);
+      await keep_choice(meta.id, choice);
     }
     composer_store.update((state) => move_draft(state, key, meta.id));
     if (!worktree) {
@@ -27,7 +42,9 @@ export const create_chat = async (project_path: string, key: string, message: Ou
       adopt_git(key, meta.id);
     }
     clear_worktree_choice(key);
-    open_chat(meta.id, meta.project_path);
+    if (draft_on_screen([project_path, meta.project_path])) {
+      open_chat(meta.id, meta.project_path);
+    }
     return meta.id;
   } catch (error) {
     console.error(`[composer] ${worktree ? "worktrees:create_chat" : "chats:create"} failed for project ${project_path}`, error);

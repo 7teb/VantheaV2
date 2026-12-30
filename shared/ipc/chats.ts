@@ -43,7 +43,7 @@ export const chats_channels = {
   "turn:edit": invoke<[chat_id: string, message_id: string, text: string], TurnStarted>(),
   "turn:continue": invoke<[chat_id: string], TurnStarted>(),
   "turn:auto_resume": invoke<[chat_id: string, message_id: string, enabled: boolean], void>(),
-  "turn:accept_plan": invoke<[chat_id: string, message_id: string], TurnStarted>(),
+  "turn:accept_plan": invoke<[chat_id: string, message_id: string, call_id: string | null], TurnStarted>(),
   "turn:undo": invoke<[chat_id: string, message_id: string], TurnStarted>(),
   "turn:init": invoke<[chat_id: string, command: CommandOrigin, argument: string | null], TurnStarted>(),
   "turn:stop": invoke<[chat_id: string], void>(),

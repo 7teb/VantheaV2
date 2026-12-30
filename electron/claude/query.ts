@@ -42,9 +42,10 @@ export const create_claude_runtime = (deps: ClaudeRuntimeDeps): ClaudeRuntime =>
         }
       }
     };
+    const interrupt: (options: { cancelQueued: boolean }) => Promise<unknown> = running.interrupt.bind(running);
     return {
       [Symbol.asyncIterator]: messages,
-      interrupt: () => running.interrupt(),
+      interrupt: () => interrupt({ cancelQueued: true }),
       close: () => running.close(),
       account: () => running.accountInfo(),
       usage: () => running.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }),

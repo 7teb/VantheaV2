@@ -1,4 +1,4 @@
-import type { CreatePrResult, PrCli, PrRequest, PrTextResult } from "../../shared/ipc/git-actions.ts";
+import type { CreatePrResult, PrCli, PrRequest, PrTextResult, SeenBranch } from "../../shared/ipc/git-actions.ts";
 import { pr_head, push_needed } from "../../shared/git/push-state.ts";
 import { git_service } from "../git/index.ts";
 import { git_text_room, pr_text_system, split_pr_text, write_git_text } from "../side/git-text.ts";
@@ -48,12 +48,14 @@ export const write_pr = async (root: string): Promise<PrTextResult> => {
   }
 };
 
-export const create_pr = async (root: string, request: PrRequest): Promise<CreatePrResult> => {
+export const create_pr = async (root: string, request: PrRequest, seen: SeenBranch): Promise<CreatePrResult> => {
   const { data } = bound_of(root);
   require_default_base(request, data);
   if (await git_service.checkout_busy(root)) return { kind: "busy" };
   const ready = await cli_ready(data.repo.host);
   if ("kind" in ready) return ready;
+  const moved = await git_service.moved(root, seen);
+  if (moved) return { kind: "failed", error: moved };
   const view = git_service.repo_view(root);
   const head = view && pr_head(view);
   if (!view || !head) {
@@ -61,7 +63,7 @@ export const create_pr = async (root: string, request: PrRequest): Promise<Creat
   }
   let branch = head;
   if (push_needed(view)) {
-    const pushed = await git_service.push(root);
+    const pushed = await git_service.push(root, seen);
     if (pushed.kind !== "done") return { kind: "push", result: pushed };
     branch = pushed.branch;
   }

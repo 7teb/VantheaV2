@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { build, type Plugin } from "esbuild";
-import type { ChatMeta } from "../shared/chat.ts";
+import type { ChatMeta, ToolStep } from "../shared/chat.ts";
 import { assistant_message, chat_dirs_in, make_root, user_message } from "./fixtures/legacy/harness.ts";
 
 const stubs: Record<string, string> = {
@@ -37,11 +37,30 @@ const model = "deepseek/deepseek-v4.1-flash-1214";
 
 const send = (chat_id: string, text: string, model_id = model) => ({ chat_id, text, attachment_ids: [], model: model_id, effort: "", mode: "auto", plan: false, origin: "user" });
 
+const plan_step: ToolStep = {
+  id: "tool:0:c0_0",
+  round: 0,
+  kind: "tool",
+  index: 0,
+  call_id: "c0_0",
+  name: "present_plan",
+  args: {},
+  status: "done",
+  progress: null,
+  approval: null,
+  view: { kind: "plan", text: "1. Do it" },
+  error: null,
+  result_text: "",
+  started_at: 1,
+  ended_at: 2,
+};
+
 const archived_chat = async (seed: "empty" | "worked" = "empty"): Promise<string> => {
   const meta: ChatMeta = await main.create_chat("");
   if (seed === "worked") {
     await main.append_message(meta.id, user_message("u1", "look around"));
-    await main.append_message(meta.id, assistant_message("a1", "looked"));
+    const answer = assistant_message("a1", "looked");
+    await main.append_message(meta.id, { ...answer, steps: [...answer.steps, plan_step] });
   }
   await main.update_meta(meta.id, { archived: true });
   assert.equal(main.chat_meta(meta.id)?.archived, true);
@@ -97,7 +116,7 @@ test("Initialize, Continue, accepting a plan and an agent report turn unarchive 
   const starts: [string, (chat_id: string) => Promise<unknown>][] = [
     ["init", (chat_id) => main.init_turn(chat_id, "init")],
     ["continue", (chat_id) => main.continue_turn(chat_id)],
-    ["plan", (chat_id) => main.accept_plan(chat_id, "a1")],
+    ["plan", (chat_id) => main.accept_plan(chat_id, "a1", null)],
     ["report", (chat_id) => main.start_internal_turn(chat_id, "agent_report", "agent finished")],
   ];
   for (const [name, start] of starts) {

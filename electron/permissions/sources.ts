@@ -4,7 +4,7 @@ import { is_inside, project_real_root } from "../project/scope.ts";
 import { error_code_or_text, error_text, missing_path } from "../storage/coerce.ts";
 import { path_key } from "../storage/paths.ts";
 import { build_description, build_references } from "./build-inputs.ts";
-import { against_location, join_states, resolved, source_depth, unresolved, walk_command, type Effect, type Step, type Value, type WalkState } from "./command-walk.ts";
+import { against_location, join_states, reached_from, resolved, source_depth, unresolved, walk_command, type Branch, type Effect, type Step, type Value, type WalkState } from "./command-walk.ts";
 import { floor_reason, type FloorScope } from "./floor.ts";
 import { launch_resolver, placed_state, type LaunchInput } from "./launch-resolver.ts";
 import { launch_gap, location_matches, type ProgramFact } from "./launch-targets.ts";
@@ -41,6 +41,8 @@ export type CommandSources = { files: ScriptFile[]; gaps: string[]; catastrophic
 
 export type SourceScope = { chat_id: string; chat_started_at: number; env?: Record<string, string | undefined>; shell?: Dialect; app_roots?: readonly string[] };
 
+type ScriptWrite = { text: string; whole: boolean; branch: Branch | null };
+
 type Start = { dialect: Dialect | null; origin: string; state: WalkState; walk_depth: number; language?: SourceLanguage | null; entry?: boolean };
 
 const no_scope: SourceScope = { chat_id: "", chat_started_at: Number.POSITIVE_INFINITY };
@@ -59,7 +61,8 @@ export const inspect_command_sources = async (project_root: string, cwd: string,
   const follows = new Map<string, WalkState | null>();
   const loads = new Set<string>();
   const quiet_loads = new Set<string>();
-  const written_now = new Map<string, string>();
+  const written_now = new Map<string, ScriptWrite[]>();
+  let branch: Branch | null = null;
   const reaching_main: string[] = [];
   let callers_resolved = false;
   const opaque: string[] = [];
@@ -140,39 +143,48 @@ export const inspect_command_sources = async (project_root: string, cwd: string,
       }
     }
   };
+  const written_before = (file: string): { texts: string[]; whole: boolean } => {
+    const writes = written_now.get(path_key(file)) ?? [];
+    const last = writes.findLastIndex((write) => write.whole && reached_from(write.branch, branch));
+    return { texts: [...new Set(writes.slice(Math.max(last, 0)).map((write) => write.text))], whole: last >= 0 };
+  };
+  const pin_written = async (file: string): Promise<boolean> => {
+    try {
+      pin(file, await file_sha256(file));
+      return true;
+    } catch (error) {
+      if (missing_path(error)) pin(file, null);
+      else gap("Source is unavailable: " + file + " (" + error_code_or_text(error) + ")");
+      return false;
+    }
+  };
   const follow = async (file: string, depth: number, dialect: Dialect | null, state: WalkState, same: boolean, language: SourceLanguage | null = null): Promise<WalkState | null> => {
     if (depth >= source_depth) {
       gap("Script inspection depth exceeded (" + source_depth + "): " + file);
       return null;
     }
-    const key = path_key(file) + "\n" + same + "\n" + (quiet.length > 0) + "\n" + state_key(state);
+    const write = written_before(file);
+    const key = path_key(file) + "\n" + same + "\n" + (quiet.length > 0) + "\n" + JSON.stringify(write) + "\n" + state_key(state);
     if (follows.has(key)) return follows.get(key) ?? null;
     follows.set(key, null);
-    const written = written_now.get(path_key(file));
-    if (written !== undefined) {
-      note("script written by this command before it runs: " + file);
-      try {
-        pin(file, await file_sha256(file));
-      } catch (error) {
-        if (missing_path(error)) pin(file, null);
-        else gap("Source is unavailable: " + file + " (" + error_code_or_text(error) + ")");
-      }
-      if (!command.includes(written)) add_payload(written, dialect ?? "powershell");
-      const exit = (await inspect(written, depth + 1, { dialect, origin: file, state, walk_depth: 0, language: language ?? source_language(file), entry: true })) ?? state;
+    const run = async (text: string): Promise<WalkState> => (await inspect(text, depth + 1, { dialect, origin: file, state, walk_depth: 0, language, entry: true })) ?? state;
+    const left = (exit: WalkState | null): WalkState | null => {
       follows.set(key, exit);
       return exit;
+    };
+    const written = write.texts;
+    if (written.length) {
+      const kept = (await pin_written(file)) && !write.whole;
+      note((kept ? "script on disk that this command may extend or replace before it runs: " : "script written by this command before it runs: ") + file);
+      for (const text of written) if (!command.includes(text)) add_payload(text, dialect ?? "powershell");
+      if (!kept) return left(await run(written.join("\n")));
     }
     const entry = await touch(file, "started", true);
-    if (!entry) return null;
-    if (entry.binary) {
-      gap((script_extension.test(file) ? "Source file is binary: " : "Launched file is binary and not an executable: ") + file);
-      return null;
-    }
-    if (entry.text === null) return null;
-    const exit = (await inspect(entry.text, depth + 1, { dialect, origin: file, state, walk_depth: 0, language, entry: true })) ?? state;
+    if (entry?.binary) gap((script_extension.test(file) ? "Source file is binary: " : "Launched file is binary and not an executable: ") + file);
+    if (!entry || entry.binary || entry.text === null) return left(written.length ? await run(written.join("\n")) : null);
+    const exit = await run([entry.text, ...written].join("\n"));
     for (const location of candidates(state.location.current) ?? [path.dirname(file)]) await load(entry, depth + 1, location, language);
-    follows.set(key, exit);
-    return exit;
+    return left(exit);
   };
   const named = async (values: Value[], depth: number, step: Step) => {
     const bases = candidates(step.location) ?? [];
@@ -242,7 +254,18 @@ export const inspect_command_sources = async (project_root: string, cwd: string,
   const on_step = async (step: Step, depth: number): Promise<Effect | undefined> => {
     if ("unresolved" in step.location) note(step.location.unresolved);
     const write = step_write(step);
-    for (const file of write?.files ?? []) written_now.set(path_key(file), write?.text ?? "");
+    for (const file of write?.files ?? []) {
+      written_now.set(path_key(file), [...(written_now.get(path_key(file)) ?? []), { text: write?.text ?? "", whole: write?.whole === true, branch: step.branch }]);
+    }
+    const outer = branch;
+    branch = step.branch;
+    try {
+      return await inspect_step(step, depth);
+    } finally {
+      branch = outer;
+    }
+  };
+  const inspect_step = async (step: Step, depth: number): Promise<Effect | undefined> => {
     const refs = step_refs(step, initial);
     refs.gaps.forEach(gap);
     refs.notes.forEach(note);
@@ -282,7 +305,7 @@ export const inspect_command_sources = async (project_root: string, cwd: string,
     const hit = start.origin ? floor_reason(text, floor_scope, start.dialect) : null;
     if (hit) add(catastrophic, start.origin + ": " + hit);
     await runtime_scan(text, depth, start.state, start.dialect);
-    const walk = walk_command(text, { location: "", dialect: start.dialect, env, script_path: start.origin, state: start.state, matches: location_matches, depth: start.walk_depth });
+    const walk = walk_command(text, { location: "", dialect: start.dialect, env, script_path: start.origin, state: start.state, matches: location_matches, depth: start.walk_depth, branch });
     let next = walk.next();
     while (!next.done) next = walk.next(await on_step(next.value, depth));
     return next.value;

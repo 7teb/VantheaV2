@@ -1,4 +1,3 @@
-import type { CompactResult } from "../../../shared/ipc/chats.ts";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -21,7 +20,6 @@ import {
   WormIcon,
   ZapIcon,
 } from "../../components/icons.tsx";
-import type { MessageKey } from "../../i18n/translate.ts";
 import { fork_chat } from "../../state/chat-actions.ts";
 import { start_command_turn } from "../../state/chat-create.ts";
 import { visualize_chip } from "../../state/chat-drafts.ts";
@@ -32,13 +30,7 @@ import { toggle_major, toggle_pro, toggle_tier } from "../../state/model-choice.
 import { set_auto_compact, set_context_limit } from "../../state/settings.ts";
 import { open_settings } from "../../state/ui.ts";
 import { command_row, type CommandContext, type ComposerCommand } from "./command-menu.ts";
-import { auto_compact_options, chosen_hint, command_options, context_limit_options } from "./context-options.ts";
-
-const compact_notes: Record<Exclude<CompactResult["status"], "done">, { key: MessageKey; tone: "note" | "error" }> = {
-  nothing: { key: "context.compact_nothing", tone: "note" },
-  busy: { key: "context.compact_busy", tone: "note" },
-  failed: { key: "context.compaction_failed", tone: "error" },
-};
+import { auto_compact_options, chosen_hint, command_options, context_limit_options, compact_notes } from "./context-options.ts";
 
 export const composer_commands: ComposerCommand[] = [
   {
@@ -193,17 +185,6 @@ export const composer_commands: ComposerCommand[] = [
     shown: ({ model, pro_locked }) => Boolean(model?.pro) || pro_locked,
     toggled: ({ pro, pro_locked }) => pro && !pro_locked,
     run: ({ chat_id }) => toggle_pro(chat_id),
-  },
-  {
-    id: "fast",
-    needs: "model",
-    icon: () => ZapIcon,
-    label: ({ t }) => t("commands.fast"),
-    keywords: ["gpt", "speed", "schnell"],
-    hint: ({ t }) => t("commands.fast_hint"),
-    shown: ({ tiers }) => Boolean(tiers?.fast),
-    toggled: ({ tier }) => tier === "fast",
-    run: ({ chat_id }) => toggle_tier(chat_id, "fast"),
   },
   {
     id: "ultrafast",

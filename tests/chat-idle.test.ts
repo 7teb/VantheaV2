@@ -93,9 +93,9 @@ before(async () => {
     stdin: {
       contents: [
         'export { chat_activity, chat_idle, when_idle } from "./electron/app/idle.ts";',
-        'export { drop_pending_events, notify_agent, pending_event_count } from "./electron/app/notifications.ts";',
+        'export { deliver_pending_events, drop_pending_events, notify_agent, pending_event_count } from "./electron/app/notifications.ts";',
         'export { deliver_report, deliver_workflow, drop_agent_notes, has_agent_notes, has_due_agent_notes, hold_update, set_agent_continuation } from "./electron/agents/reports.ts";',
-        'export { forget_user_stop, mark_user_stop, release_chat, reserve_chat } from "./electron/turn/active.ts";',
+        'export { forget_user_stop, mark_user_stop, register_active, release_chat, reserve_chat, unregister_active } from "./electron/turn/active.ts";',
         'export { fire, taps } from "./electron/ipc/handle.ts";',
         'export { set_next_start, starts } from "./electron/turn/run.ts";',
         'export { tasks } from "./electron/background/manager.ts";',
@@ -291,4 +291,97 @@ test("a failing agent end is logged and still re-checks", async (t) => {
   assert.deepEqual(state, { settled: true, error: null });
   assert.equal(error.mock.callCount(), 1);
   assert.match(String(error.mock.calls[0]?.arguments[0]), /chat c8/);
+});
+
+test("a follow-up turn that fails to start lets the chat settle and its events go out with the next one", async () => {
+  const chat_id = "c-failed";
+  const errors: unknown[][] = [];
+  const print = console.error;
+  console.error = (...args: unknown[]) => void errors.push(args);
+  try {
+    vx.starts.length = 0;
+    const gate = deferred<null>();
+    vx.set_next_start(() => gate.promise);
+    vx.notify_agent({ kind: "report", report: report(chat_id, "run_a") });
+    const waiting = tracked(vx.when_idle(chat_id, new AbortController().signal));
+    await tick();
+    assert.equal(waiting.settled, false);
+    gate.reject(new Error("saving the chat failed"));
+    await tick();
+    assert.deepEqual(waiting, { settled: true, error: null });
+    assert.equal(vx.chat_idle(chat_id), true);
+    assert.equal(vx.starts.length, 1);
+    assert.match(String(errors[0]?.[0]), /^\[notify\] .*c-failed/);
+    vx.set_next_start(() => Promise.resolve({ user_message_id: "u", message_id: "m" }));
+    vx.notify_agent({ kind: "report", report: report(chat_id, "run_b") });
+    await tick();
+    assert.equal(vx.starts.length, 2);
+    assert.match(vx.starts[1].text, /run_a[\s\S]*run_b/);
+    assert.equal(vx.pending_event_count(chat_id), 0);
+  } finally {
+    console.error = print;
+    vx.set_next_start(null);
+    vx.drop_pending_events(chat_id);
+  }
+});
+
+test("an event that arrives while a follow-up fails to start gets its own attempt", async () => {
+  const chat_id = "c-late";
+  const print = console.error;
+  console.error = () => undefined;
+  try {
+    vx.starts.length = 0;
+    const gate = deferred<null>();
+    vx.set_next_start(() => (vx.starts.length === 1 ? gate.promise : Promise.resolve({ user_message_id: "u", message_id: "m" })));
+    vx.notify_agent({ kind: "report", report: report(chat_id, "run_a") });
+    vx.notify_agent({ kind: "report", report: report(chat_id, "run_b") });
+    gate.reject(new Error("saving the chat failed"));
+    await tick();
+    assert.equal(vx.starts.length, 2);
+    assert.match(vx.starts[1].text, /run_a[\s\S]*run_b/);
+    assert.equal(vx.chat_idle(chat_id), true);
+  } finally {
+    console.error = print;
+    vx.set_next_start(null);
+    vx.drop_pending_events(chat_id);
+  }
+});
+
+test("a run stays open after its turn until the delivery of an event kept from a failed follow-up was tried again", async () => {
+  const chat_id = "c-kept";
+  const print = console.error;
+  console.error = () => undefined;
+  const begin_turn = (message_id: string) => vx.register_active(chat_id, message_id, () => undefined, { id: "test/model" }, "high");
+  const run_after_prompt = async (message_id: string) => {
+    begin_turn(message_id);
+    const waiting = tracked(vx.when_idle(chat_id, new AbortController().signal));
+    vx.unregister_active(chat_id, message_id);
+    await tick();
+    assert.equal(waiting.settled, false);
+    vx.deliver_pending_events(chat_id);
+    await tick();
+    return waiting;
+  };
+  try {
+    vx.starts.length = 0;
+    vx.set_next_start(() => Promise.reject(new Error("saving the chat failed")));
+    vx.notify_agent({ kind: "report", report: report(chat_id, "run_a") });
+    await tick();
+    assert.equal(vx.chat_idle(chat_id), true);
+    assert.deepEqual(await run_after_prompt("first"), { settled: true, error: null });
+    vx.set_next_start(() => {
+      begin_turn("follow-up");
+      return Promise.resolve({ user_message_id: "u", message_id: "follow-up" });
+    });
+    const waiting = await run_after_prompt("second");
+    assert.equal(vx.starts.length, 3);
+    assert.equal(waiting.settled, false);
+    vx.unregister_active(chat_id, "follow-up");
+    await tick();
+    assert.deepEqual(waiting, { settled: true, error: null });
+  } finally {
+    console.error = print;
+    vx.set_next_start(null);
+    vx.drop_pending_events(chat_id);
+  }
 });

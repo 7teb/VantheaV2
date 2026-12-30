@@ -92,7 +92,7 @@ const type_in_field = (scenario: string) => {
   return { events, focused: () => (root.activeElement === overlay ? "opened input" : "other"), result: type_ref(tab, request, new AbortController().signal) };
 };
 
-const sequence = ["rawKeyDown a", "keyUp a", "rawKeyDown Backspace", "keyUp Backspace", "example", "rawKeyDown Enter", "keyUp Enter"];
+const sequence = ["rawKeyDown a", "keyUp a", "rawKeyDown Backspace", "keyUp Backspace", "example", "keyDown Enter", "keyUp Enter"];
 
 for (const [scenario, count, message] of [
   ["redirect", 0, /nothing was typed/],

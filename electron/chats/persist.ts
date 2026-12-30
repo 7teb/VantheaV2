@@ -1,7 +1,7 @@
 import type { ChatMeta } from "../../shared/chat.ts";
 import { write_file_atomic, write_file_atomic_sync, write_json, write_json_sync } from "../storage/json-file.ts";
 import { chat_file, delete_chat_file, encode_chat, encode_chat_sync, search_file, search_text, serialize_index } from "./files.ts";
-import { bodies, chat_dirs, metas, type ChatBody } from "./state.ts";
+import { bodies, chat_dirs, chats_loaded, metas, type ChatBody } from "./state.ts";
 
 type SaveState = { dirty: boolean; writing: boolean; timer: ReturnType<typeof setTimeout> | null; last_write: number; chain: Promise<void> };
 
@@ -152,13 +152,18 @@ export const reset_saves = () => {
 
 export const persist_index = () => write_json(chat_dirs().index_file, serialize_index(false));
 
+export const mark_import_started = () => write_json(chat_dirs().index_file, { ...serialize_index(false), importing: true });
+
 export const write_chat_direct = async (meta: ChatMeta, body: ChatBody) => {
-  await write_file_atomic(chat_file(meta.id), await encode_chat(meta, body));
   await write_file_atomic(search_file(meta.id), search_text(body.messages));
+  await write_file_atomic(chat_file(meta.id), await encode_chat(meta, body));
 };
 
 export const flush_all_sync = () => {
   closed = true;
+  if (!chats_loaded()) {
+    return;
+  }
   let clean = true;
   for (const [chat_id, state] of saves) {
     if (!state.dirty && !state.writing && !state.timer) {

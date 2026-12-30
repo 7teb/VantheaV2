@@ -19,7 +19,7 @@ const read_legacy_chat = async (store_dir: string, chat_id: string): Promise<unk
   return JSON.parse((await decompress(packed)).toString("utf8"));
 };
 
-export const import_legacy_chats = async (legacy_root: string, adopt: (chat: Chat) => Promise<void>): Promise<number> => {
+export const import_legacy_chats = async (legacy_root: string, adopt: (chat: Chat) => Promise<void>, present: ReadonlySet<string> = new Set()): Promise<number> => {
   const store_dir = path.join(legacy_root, "chat-store");
   const index = await read_json(path.join(store_dir, "index.json"));
   if (index.status === "missing") {
@@ -44,11 +44,14 @@ export const import_legacy_chats = async (legacy_root: string, adopt: (chat: Cha
         console.error(`[chats] legacy chat ${legacy_id} appears twice in the legacy index, the duplicate was skipped`);
         continue;
       }
+      taken.add(chat.id);
+      if (present.has(chat.id)) {
+        continue;
+      }
       for (const ref of media) {
         await import_legacy_media(legacy_root, ref);
       }
       await adopt(chat);
-      taken.add(chat.id);
       imported += 1;
     } catch (error) {
       console.error(`[chats] legacy chat ${legacy_id} could not be imported and was skipped:`, error);

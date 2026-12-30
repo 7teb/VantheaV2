@@ -6,6 +6,10 @@ type Event = Sequenced & StreamEventBody;
 
 type DraftEvent = Extract<Event, { type: "tool_draft" }>;
 
+const after_thinking = new Set<Event["type"]>(["tool_draft", "tool_call", "retry", "response_cut", "end"]);
+
+const ends_thinking = (event: Event): boolean => (event.type === "text" || event.type === "reasoning" ? event.delta !== "" : after_thinking.has(event.type));
+
 const open_tool_statuses = new Set<ToolStep["status"]>(["queued", "running", "awaiting_approval"]);
 
 const end_reasoning = (step: ReasoningStep, at: number): ReasoningStep => ({ ...step, ended_at: at });
@@ -131,12 +135,23 @@ const settle_steps = (steps: Step[], at: number): Step[] =>
     .filter((step) => !(step.kind === "tool" && step.status === "drafting"))
     .map((step) => settle_step(step, at));
 
+const without_thinking = <T extends TranscriptState>(state: T): T => {
+  if (state.thinking_tokens === undefined) {
+    return state;
+  }
+  const next = { ...state };
+  delete next.thinking_tokens;
+  return next;
+};
+
 const apply_body = <T extends TranscriptState>(state: T, event: Event): T => {
   switch (event.type) {
     case "text":
       return event.delta ? { ...state, retry: null, steps: append_text(close_reasoning(state.steps, event.at), event) } : state;
     case "reasoning":
       return event.delta ? { ...state, retry: null, steps: append_reasoning(state.steps, event) } : state;
+    case "thinking_tokens":
+      return state.steps.some(open_reasoning) ? state : { ...state, retry: null, thinking_tokens: event.tokens };
     case "reasoning_status":
       return event.text ? { ...state, steps: set_reasoning_status(state.steps, event) } : state;
     case "reasoning_to_text":
@@ -316,7 +331,8 @@ export const apply_event = <T extends TranscriptState>(state: T, event: Event): 
   if (event.seq <= state.last_seq) {
     return state;
   }
-  return { ...apply_body(state, event), last_seq: event.seq };
+  const before = ends_thinking(event) ? without_thinking(state) : state;
+  return { ...apply_body(before, event), last_seq: event.seq };
 };
 
 export const apply_events = <T extends TranscriptState>(state: T, events: Event[]): T =>

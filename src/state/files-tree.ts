@@ -19,11 +19,13 @@ export const parent_dir = (file: string) => {
 
 const within = (target: string, changed: string) => target === changed || target.startsWith(`${changed}/`);
 
+export const dir_load = (dirs: Record<string, DirLoad>, path: string): DirLoad | null => (Object.hasOwn(dirs, path) ? dirs[path] : null);
+
 export const tree_rows = (dirs: Record<string, DirLoad>, expanded: string[]): TreeRow[] => {
   const open_dirs = new Set(expanded);
   const rows: TreeRow[] = [];
   const walk = (dir: string, depth: number) => {
-    const load = dirs[dir];
+    const load = dir_load(dirs, dir);
     if (!load || load.status === "loading") {
       rows.push({ kind: "loading", path: dir, depth });
       return;

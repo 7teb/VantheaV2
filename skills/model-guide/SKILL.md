@@ -1,6 +1,6 @@
 ---
 name: model-guide
-description: How to choose a model and effort in VantheaX, above all for deploy_agent, deploy_agents and continue_agent. Covers cost rules for sub-agents, public benchmarks of the catalog models (Artificial Analysis Intelligence Index with score and cost per effort, FrontierCode, Terminal-Bench, Vibe Code Bench, SWE-bench Multimodal, AutomationBench, HLE-Diamond), what "Flex" in a model name means, when a sub-agent may run on Fast, and which model fits which kind of task. Load it before you pick a model or effort for a sub-agent, and when the user asks which model is strongest, cheapest or best for something. Current prices per 1M tokens come from list_models; with the ChatGPT plan it marks the OpenAI models the plan serves as included in the plan, without a price.
+description: How to choose a model and effort in VantheaX, above all for deploy_agent, deploy_agents and continue_agent. Covers cost rules for sub-agents, public benchmarks of the catalog models (Artificial Analysis Intelligence Index with score and cost per effort, FrontierCode, Terminal-Bench, Vibe Code Bench, SWE-bench Multimodal, AutomationBench, HLE-Diamond), the default effort of each provider, what "Flex" in a model name means, when a sub-agent may run on Fast, and which model fits which kind of task. Load it before you pick a model or effort for a sub-agent, and when the user asks which model is strongest, cheapest or best for something. Current prices per 1M tokens come from list_models; with the ChatGPT plan it marks the OpenAI models the plan serves as included in the plan, without a price.
 ---
 
 # Model guide
@@ -87,6 +87,19 @@ AA Index and the average cost in USD of one task of that index, at list prices, 
 | Claude Haiku 5.5 | 17.2 / 0.18 | 22.1 / 0.46 | 26.3 / 0.84 | 31.2 / 1.33 | 34.2 / 2.28 |
 | MiMo V2.6 Pro (one setting) | - | - | 27.5 / 0.32 | - | - |
 | GPT 6 Luna | 8.9 / 0.00 | 16.3 / 0.05 | 18.8 / 0.11 | 20.6 / 0.16 | 24.4 / 0.27 |
+
+## Provider default effort
+
+The effort each provider uses when a request names none, from the providers' own documentation, read on 2026-12-30. It is not what a sub-agent gets when you leave `effort` out: that is your own effort. The model picker has its own preselected effort, which differs for some models.
+
+| Default | Models |
+|---|---|
+| medium | Claude Opus 5.6, Claude Opus 5.5, Claude Sonnet 5.6, Claude Haiku 5.5, GPT 6.3 Astra, GPT 6.1 Sol, GPT 6.1 Terra, GPT 6 Luna, Gemini 4 Carbon |
+| high | Claude Fable 5.2, Claude Sonnet 5.5, Claude Opus 5, Claude Opus 4.7, Claude Opus 4.6, Gemini 4 Neon, Gemini Helium, DeepSeek V4.1 Flash, Qwen 4 Max |
+| max | MiniMax M4, Kimi K3.1 Pro, Kimi K3.2 Flash, GLM 5.4 |
+| not stated | GPT 6.2 Sol and GPT 6 Astra (OpenRouter lists medium for both), MiMo V2.6 Pro (Xiaomi says low, medium and high behave the same for now) |
+
+Start with the provider default and set it explicitly. Go higher only when the task needs it or a run at the default was not good enough, and lower for simple work. Where the default is max, the table above shows what a lower effort saves.
 
 ## What "Flex" means
 

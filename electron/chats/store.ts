@@ -3,12 +3,12 @@ import type { Chat, ChatMeta, ChatSummary, ChatWorktree, Message } from "../../s
 import { delete_attachment } from "../media/files.ts";
 import { path_key } from "../storage/paths.ts";
 import { load_chat_index } from "./boot.ts";
-import { compose_chat, delete_search_file, open_chat_file } from "./files.ts";
+import { compose_chat, delete_search_file, open_chat_file, shared_workspace } from "./files.ts";
 import { delete_saved_chat, flush_chat, persist_index, reset_saves, save_edit, save_now, save_pending, schedule_save } from "./persist.ts";
 import { stored_question_states } from "./question-coerce.ts";
 import { attachment_ids, change_refs, same_ids } from "./refs.ts";
 import { settle_streaming } from "./settle.ts";
-import { bodies, chat_events, metas, reset_chat_state, sorted_metas, type ChatBody, type ChatDirs, type ChatEvents, type ChatRemovedListener } from "./state.ts";
+import { announce, bodies, chat_events, mark_chats_loaded, metas, reset_chat_state, sorted_metas, type ChatBody, type ChatDirs, type ChatEvents, type ChatRemovedListener } from "./state.ts";
 
 export { flush_all_sync, flush_chat } from "./persist.ts";
 export { search_chats } from "./search.ts";
@@ -29,6 +29,7 @@ export const init_chats = async (options: ChatsInit) => {
   deleting.clear();
   reset_chat_state(options.dirs, options.events);
   await load_chat_index(options.dirs, options.legacy_root);
+  mark_chats_loaded();
 };
 
 const now_iso = () => new Date().toISOString();
@@ -39,13 +40,6 @@ const require_meta = (chat_id: string): ChatMeta => {
     throw new Error(`chat ${chat_id} not found`);
   }
   return meta;
-};
-
-const announce = (chat_id: string) => {
-  const meta = metas.get(chat_id);
-  if (meta) {
-    chat_events().changed({ ...meta });
-  }
 };
 
 const queue_index = () => {
@@ -306,6 +300,7 @@ export const fork_chat = async (chat_id: string, message_id: string): Promise<Ch
     ...meta,
     id: randomUUID(),
     title: meta.title ? `${meta.title} (fork)` : "",
+    workspace: shared_workspace(meta),
     pinned: false,
     created_at: now,
     updated_at: now,

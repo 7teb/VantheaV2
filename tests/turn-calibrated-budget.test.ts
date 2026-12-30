@@ -31,7 +31,7 @@ test("a round leaves output room for the calibrated prompt, so prompt plus max_t
   assert.ok(!h.events.some((event) => event.type === "compaction"));
   const max_tokens = Number(calls[0]?.request.max_tokens);
   assert.ok(calibrated >= 179_000 && calibrated < ling.context_length * 0.7, String(calibrated));
-  assert.ok(max_tokens <= ling.context_length - Math.ceil(calibrated * 1.05), String(max_tokens));
+  assert.ok(max_tokens <= ling.context_length - Math.ceil(calibrated * 1.02), String(max_tokens));
   assert.ok(calibrated + max_tokens <= ling.context_length);
   assert.equal(ends(h.events)[0]?.type === "end" && ends(h.events)[0]?.status, "done");
 });

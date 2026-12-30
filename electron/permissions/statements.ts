@@ -1,4 +1,5 @@
 import { quote_of, skip_group, skip_quoted, comment_end } from "./powershell-lex.ts";
+import { plain_cmd } from "./cmd-text.ts";
 import { shell_words, type Word } from "./shell-words.ts";
 import { powershell_entry } from "./powershell-arguments.ts";
 import { split_pipelines_posix, split_statements_posix, statement_parts_posix } from "./statements-posix.ts";
@@ -242,10 +243,12 @@ const word_text = (word: Word): string => {
   return word.raw;
 };
 
-const nested_payloads = (statement: string): string[] => {
+type Payload = { text: string; cmd: boolean };
+
+const nested_payloads = (statement: string): Payload[] => {
   const expression = expression_launch.exec(statement.trim());
   if (expression) {
-    return [unquote(expression[1] ?? "")];
+    return [{ text: unquote(expression[1] ?? ""), cmd: false }];
   }
   const words = shell_words(statement.trim(), "powershell");
   const at = words[0]?.raw === "&" ? 1 : 0;
@@ -255,27 +258,32 @@ const nested_payloads = (statement: string): string[] => {
   const rest = statement.trim().slice((head?.start ?? 0) + (head?.raw.length ?? 0));
   if (exe === "cmd") {
     const payload = /(?:^|\s)\/[ck]\s+([\s\S]*)$/i.exec(rest);
-    return payload ? [unquote(payload[1] ?? "").replace(/(?<!&)&(?!&)/g, ";")] : [];
+    return payload ? [{ text: plain_cmd(unquote(payload[1] ?? "")).replace(/(?<!&)&(?!&)/g, ";"), cmd: true }] : [];
   }
   const args = words.slice(at + 1).filter((word, index, all) => !word.op && !all[index - 1]?.op).map(word_text);
   const entry = powershell_entry(exe, args);
   if (!entry || entry.kind === "file") return [];
   const text = entry.kind === "encoded" ? Buffer.from(args[entry.at] ?? "", "base64").toString("utf16le") : args.slice(entry.at).join(" ");
-  return text ? [text] : [];
+  return text ? [{ text, cmd: false }] : [];
 };
 
-const split_recursive = (command: string, split_pipes: boolean): string[] => {
-  const statements: string[] = [];
-  const pending = [command];
-  while (pending.length) {
-    const source = pending.shift() ?? "";
-    for (const statement of split_top_level(source, split_pipes)) {
-      statements.push(statement);
-      pending.push(...inner_groups(statement), ...nested_payloads(statement));
+export type NestedStatement = Payload & { parent: number };
+
+export const split_nested = (command: string, split_pipes: boolean, cmd = false): NestedStatement[] => {
+  const statements: NestedStatement[] = [];
+  const pending: NestedStatement[] = [{ text: command, cmd, parent: -1 }];
+  for (let source = pending.shift(); source; source = pending.shift()) {
+    for (const text of split_top_level(source.text, split_pipes)) {
+      const { cmd } = source;
+      const parent = statements.push({ text, cmd, parent: source.parent }) - 1;
+      const groups = inner_groups(text).map((inner, index) => ({ text: inner, cmd: cmd && !(index === 0 && /^for\s/i.test(text)) }));
+      pending.push(...[...groups, ...nested_payloads(text)].map((inner) => ({ ...inner, parent })));
     }
   }
   return statements;
 };
+
+const split_recursive = (command: string, split_pipes: boolean): string[] => split_nested(command, split_pipes).map((statement) => statement.text);
 
 export const split_statements = (command: string, dialect: Dialect = "powershell"): string[] => (dialect === "posix" ? split_statements_posix(command) : split_recursive(command, true));
 

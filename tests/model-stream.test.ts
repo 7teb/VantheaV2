@@ -191,11 +191,11 @@ test("rate limits honor Retry-After up to the cap", async () => {
   assert.deepEqual(budget.log[0], "retry:2/9:rate_limited");
 });
 
-test("a missing key fails with auth before any request", async () => {
+test("a missing key fails with no_key before any request", async () => {
   set_key_source(() => "  ");
   const missing = await run([{ frames: [] }]);
   set_key_source(() => "sk-or-test-key");
-  assert.equal(missing.error?.kind, "auth");
+  assert.equal(missing.error?.kind, "no_key");
   assert.equal(missing.posts, 0);
 });
 

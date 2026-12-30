@@ -70,7 +70,7 @@ test("holding a card stops its deadline once and keeps it waiting for the human"
     call_id: "c0_0",
     request: { ...reviewer_down, request_id: "request-1", expires_at: Date.now() + 30 },
     signal,
-    on_hold: (held) => {
+    on_update: (held) => {
       assert.equal(held.request_id, "request-1");
       assert.equal(held.expires_at, undefined);
       holds += 1;

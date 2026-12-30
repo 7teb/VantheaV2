@@ -197,3 +197,31 @@ test("run_in_terminal opens the panel, waits for the shell to start, then types 
   assert.equal(group("c3").active_id, group("c3").tabs[1].id);
   assert.deepEqual(sent, []);
 });
+
+test("typing, pasted text and special keys during the terminal start arrive in order, a command run meanwhile keeps its place", async () => {
+  client.ui_store.update((state: Record<string, unknown>) => ({ ...state, active_chat_id: "c7", project_path: "D:/p7" }));
+  const tab_id = client.add_terminal_tab("c7", "D:/p7");
+  const starting = start(tab_id, capture());
+  const pasted = "\x1b[200~echo one\recho two\x1b[201~";
+  for (const data of ["g", "i", "\x1b[D", "\x7f", pasted, "\x03"]) {
+    client.write_terminal(tab_id, data);
+  }
+  client.run_in_terminal("git status");
+  client.write_terminal(tab_id, "x");
+  assert.equal(sent.length, 0);
+  answer_create("p7");
+  assert.equal(await starting, true);
+  client.write_terminal(tab_id, "y");
+  assert.deepEqual(sent.map((entry) => entry.args[0]), ["p7", "p7"]);
+  assert.equal(sent.map((entry) => entry.args[1]).join(""), `gi\x1b[D\x7f${pasted}\x03git status\rxy`);
+});
+
+test("typing into a terminal that has exited is not kept", async () => {
+  const tab_id = client.add_terminal_tab("c8", "");
+  const starting = start(tab_id, capture());
+  answer_create("p8");
+  await starting;
+  emit("terminal:exit", { terminal_id: "p8", exit_code: 0 });
+  client.write_terminal(tab_id, "late");
+  assert.deepEqual(sent, []);
+});

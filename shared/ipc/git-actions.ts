@@ -42,6 +42,8 @@ export type PrTextResult =
   | { kind: "no_commits" }
   | { kind: "failed"; error: string };
 
+export type SeenBranch = { branch: string; head: string };
+
 export type PrRequest = { title: string; body: string; base: string };
 
 export type CreatePrResult =
@@ -57,7 +59,7 @@ export const git_actions_channels = {
   "git:write_guard": invoke<[scope: FilesScope], WriteGuard>(),
   "git:write_message": invoke<[scope: FilesScope], WriteTextResult>(),
   "git:commit_changes": invoke<[scope: FilesScope, message: string], CommitResult>(),
-  "git:push": invoke<[scope: FilesScope], PushResult>(),
+  "git:push": invoke<[scope: FilesScope, seen: SeenBranch], PushResult>(),
   "github:write_pr": invoke<[scope: FilesScope], PrTextResult>(),
-  "github:create_pr": invoke<[scope: FilesScope, request: PrRequest], CreatePrResult>(),
+  "github:create_pr": invoke<[scope: FilesScope, request: PrRequest, seen: SeenBranch], CreatePrResult>(),
 } as const;

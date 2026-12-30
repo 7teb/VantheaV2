@@ -38,7 +38,7 @@ const vx: Vx = {
 const stubs: Record<string, string> = {
   composer: 'import {create_store} from "./src/state/create-store.ts"; export const composer_store=create_store({drafts:{},queues:{},sending:{},errors:{},compacting:{}}); export const set_sending=(key,value)=>composer_store.update(state=>({...state,sending:{...state.sending,[key]:value}}));',
   terminal: 'export const adopt_terminals=()=>{};',
-  "model-choice": 'export const take_new_chat_choice=()=>null; export const set_choice=async()=>{};',
+  "model-choice": 'export const choice_for=()=>null; export const set_choice=async()=>{};',
   "chat-actions": 'export const init_turn=async()=>({ok:true});',
   worktree: 'export const clear_worktree_choice=()=>{}; export const worktree_choice=()=>true;',
 };

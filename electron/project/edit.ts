@@ -54,13 +54,23 @@ const check_size = (text: string, label: string) => {
   }
 };
 
+const with_file_endings = (content: string, previous: string | null): string => {
+  if (previous === null || content.includes("\r")) {
+    return content;
+  }
+  const breaks = previous.split("\n").length - 1;
+  const crlf = previous.split("\r\n").length - 1;
+  return crlf > breaks / 2 ? content.replaceAll("\n", "\r\n") : content;
+};
+
 export const prepare_write = async (project_root: string, relative: string, content: string): Promise<PreparedEdit> => {
   check_size(content, "The file content");
   const target = await resolve_write_target(project_root, relative);
   const existing = await read_existing(target);
   const previous = existing?.text ?? null;
-  const bytes = encode_text(content, existing?.encoding ?? plain_utf8);
-  return { project_root, target, previous, previous_sha256: existing?.sha256 ?? null, next: content, bytes, diff: line_diff(previous, content) };
+  const next = with_file_endings(content, previous);
+  const bytes = encode_text(next, existing?.encoding ?? plain_utf8);
+  return { project_root, target, previous, previous_sha256: existing?.sha256 ?? null, next, bytes, diff: line_diff(previous, next) };
 };
 
 export const prepare_replace = async (

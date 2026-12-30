@@ -74,14 +74,14 @@ export const GitActions = ({ view }: { view: GitRepoView }) => {
             remote !== null &&
             with_tip(
               push_block ?? push_tip(t, view, remote),
-              <Button size="sm" icon={<PushIcon />} disabled={actions.pushing || push_block !== null || draft.creating} onClick={() => void push_branch()}>
+              <Button size="sm" icon={<PushIcon />} disabled={actions.pushing || actions.commit.committing || push_block !== null || draft.creating} onClick={() => void push_branch()}>
                 {actions.pushing ? <span className="is-working"><WorkingLetters text={t("git_actions.pushing")} /></span> : t("git_actions.push")}
               </Button>,
             )}
           {show_pr &&
             with_tip(
               busy ? t("commands.turn_running") : null,
-              <Button size="sm" icon={<GitPullRequestIcon />} aria-expanded={draft.open} disabled={busy || actions.pushing} onClick={() => (draft.open ? close_pr(root) : void open_pr())}>
+              <Button size="sm" icon={<GitPullRequestIcon />} aria-expanded={draft.open} disabled={busy || actions.pushing || draft.creating} onClick={() => (draft.open ? close_pr(root) : void open_pr())}>
                 {t("git_actions.pr")}
               </Button>,
             )}

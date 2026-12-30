@@ -16,6 +16,27 @@ const pending = new Map<string, PendingEvent[]>();
 
 const delivering = new Set<string>();
 
+const undelivered = new WeakSet<PendingEvent>();
+
+const change_listeners = new Set<() => void>();
+
+const announce_change = () => {
+  for (const listener of [...change_listeners]) {
+    listener();
+  }
+};
+
+export const on_pending_events_changed = (listener: () => void): (() => void) => {
+  change_listeners.add(listener);
+  return () => {
+    change_listeners.delete(listener);
+  };
+};
+
+const waiting_events = (chat_id: string): PendingEvent[] => (pending.get(chat_id) ?? []).filter((event) => !undelivered.has(event));
+
+export const requeue_kept_events = (chat_id: string): void => pending.get(chat_id)?.forEach((event) => undelivered.delete(event));
+
 const holds = new Map<ClientId, string[]>();
 
 let held = new Set<string>();
@@ -41,6 +62,7 @@ const settle = (chat_id: string, delivered: PendingEvent[]) => {
   } else {
     pending.delete(chat_id);
   }
+  announce_change();
 };
 
 const hold_updates = (chat_id: string) => {
@@ -54,12 +76,7 @@ const hold_updates = (chat_id: string) => {
 };
 
 const deliver = async (chat_id: string) => {
-  const live = (pending.get(chat_id) ?? []).filter((event) => !event.task_id || !result_was_read(event.task_id));
-  if (live.length) {
-    pending.set(chat_id, live);
-  } else {
-    pending.delete(chat_id);
-  }
+  settle(chat_id, (pending.get(chat_id) ?? []).filter((event) => event.task_id && result_was_read(event.task_id)));
   if (user_stopped(chat_id)) {
     hold_updates(chat_id);
   }
@@ -71,6 +88,7 @@ const deliver = async (chat_id: string) => {
   const other = queue.findIndex((event) => event.origin !== first.origin);
   const batch = other < 0 ? queue : queue.slice(0, other);
   delivering.add(chat_id);
+  let failed = false;
   try {
     const started = await start_internal_turn(chat_id, first.origin, batch.map((event) => event.text).join("\n\n"));
     if (started) {
@@ -78,10 +96,15 @@ const deliver = async (chat_id: string) => {
       hold_updates(chat_id);
     }
   } catch (error) {
-    console.error(`[notify] continuation turn for chat ${chat_id} failed, dropping ${batch.length} event(s):`, error);
-    settle(chat_id, batch);
+    console.error(`[notify] continuation turn for chat ${chat_id} did not start, keeping ${queue.length} event(s) for the next delivery:`, error);
+    queue.forEach((event) => undelivered.add(event));
+    failed = true;
   } finally {
     delivering.delete(chat_id);
+    announce_change();
+  }
+  if (failed && waiting_events(chat_id).length) {
+    await deliver(chat_id);
   }
 };
 
@@ -102,7 +125,7 @@ export const take_background_notes = (chat_id: string): TurnNote[] => {
 };
 
 const notify_agent_finished = (report: AgentReport): void => {
-  const superseded = (pending.get(report.chat_id) ?? []).filter((event) => event.update?.run_id !== report.run_id);
+  const superseded = (pending.get(report.chat_id) ?? []).filter((event) => report.status !== "completed" || event.update?.run_id !== report.run_id);
   pending.set(report.chat_id, superseded);
   queue_event(report.chat_id, { origin: "agent_report", text: agent_event_text(report) });
 };
@@ -131,7 +154,7 @@ export const deliver_pending_events = (chat_id: string): void => {
   void deliver(chat_id);
 };
 
-export const pending_event_count = (chat_id: string): number => (pending.get(chat_id)?.length ?? 0) + (delivering.has(chat_id) ? 1 : 0);
+export const pending_event_count = (chat_id: string): number => waiting_events(chat_id).length + (delivering.has(chat_id) ? 1 : 0);
 
 export const held_union = (entries: Iterable<[ClientId, string[]]>, connected: (client: ClientId) => boolean): Set<string> => {
   const union = new Set<string>();
@@ -168,4 +191,5 @@ on_client_gone((client) => {
 
 export const drop_pending_events = (chat_id: string): void => {
   pending.delete(chat_id);
+  announce_change();
 };

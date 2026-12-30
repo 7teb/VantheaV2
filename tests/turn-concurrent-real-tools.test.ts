@@ -47,7 +47,7 @@ test("real file tools of one response: parallel reads feed the read ledger, the 
   h.session.chat_id = "chat-real-tools";
   h.session.mode = "ask";
   h.session.project_root = project;
-  h.session.wait_decision = (call_id, request, on_hold) => wait_for_decision({ key: "chat-real-tools", chat_id: "chat-real-tools", call_id, request, signal: h.controller.signal, on_hold });
+  h.session.wait_decision = (call_id, request, on_update) => wait_for_decision({ key: "chat-real-tools", chat_id: "chat-real-tools", call_id, request, signal: h.controller.signal, on_update });
   const until = watch(h);
   void until(asked("c0_1"))
     .then(() => until(ended("c0_3")))

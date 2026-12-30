@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import type { GitView } from "../shared/git-view.ts";
@@ -115,6 +116,56 @@ test("git init in the folder detects again, later writes inside .git only read s
     });
     await sleep(1500);
     assert.equal(detects, after_init);
+  } finally {
+    tree.close();
+    session.stop();
+  }
+});
+
+test("a deleted git folder gives one detection and no flood of events", { skip: skip_without_git }, async () => {
+  const root = await repo_with("watch-gone", { "a.txt": "a\n" });
+  const seen: GitWatchKind[][] = [];
+  let failures = 0;
+  const watcher = watch_git_dirs([{ dir: path.join(root, ".git"), own_worktree: null }], (kinds) => seen.push(kinds), () => (failures += 1), { delay_ms: 50, max_wait_ms: 400 });
+  try {
+    await sleep(100);
+    await fs.rm(path.join(root, ".git"), { recursive: true, force: true });
+    for (let waited = 0; waited < 5000 && !seen.some((kinds) => kinds.includes("detect")); waited += 50) await sleep(50);
+    const started = process.cpuUsage();
+    await sleep(500);
+    const used = process.cpuUsage(started);
+    assert.ok(used.user + used.system < 300_000, `${(used.user + used.system) / 1000} ms CPU in 500 ms after the folder was deleted`);
+  } finally {
+    watcher.close();
+  }
+  assert.deepEqual(seen.filter((kinds) => kinds.includes("detect")), [["detect"]]);
+  assert.equal(failures, 0);
+});
+
+test("a .git folder that is deleted and created again is followed again", { skip: skip_without_git }, async () => {
+  const root = await repo_with("watch-reinit", { "a.txt": "a\n" });
+  const views: GitView[] = [];
+  const session = create_git_session({ path: root, name: path.basename(root), kind: "project" }, { readers: default_readers, publish: (_root, view) => views.push(view), window: quiet_window, fetcher: quiet_fetcher });
+  const tree = watch_tree(root, () => undefined, undefined, { path: (event, relative) => session.tree_event(event, relative), failed: () => session.tree_failed() });
+  const head = () => {
+    const last = views.at(-1);
+    return last?.kind === "repo" ? last.head : undefined;
+  };
+  const wait_for = async (done: () => boolean) => {
+    for (let waited = 0; waited < 10_000 && !done(); waited += 50) await sleep(50);
+  };
+  try {
+    await wait_for(() => typeof head() === "string");
+    await sleep(200);
+    await fs.rm(path.join(root, ".git"), { recursive: true, force: true });
+    git(root, "init", "-q", "-b", "main");
+    await wait_for(() => head() === null);
+    assert.equal(head(), null);
+    await sleep(1000);
+    git(root, "commit", "-q", "--allow-empty", "-m", "again");
+    const next = git(root, "rev-parse", "HEAD").trim();
+    await wait_for(() => head() === next);
+    assert.equal(head(), next);
   } finally {
     tree.close();
     session.stop();

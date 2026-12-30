@@ -4,7 +4,7 @@ import { round_reasoning_fields } from "./catalog.ts";
 import type { DraftTake } from "./draft-decoder.ts";
 import { affordable_tokens, classify_provider_error, is_retryable, min_affordable_tokens, ModelError } from "./errors.ts";
 import { prompt_cache_fields } from "./prompt-cache.ts";
-import { create_sse_parser } from "./sse.ts";
+import { create_sse_parser, type SseItem } from "./sse.ts";
 import { attempt_failure, create_watchdog, send, transport_with, with_retries, type Transport } from "./transport.ts";
 import { to_api_tools, wire_messages, without_audio_facts, type RoundCallbacks, type RoundRequest, type RoundResult, type ToolDraftUpdate } from "./types.ts";
 
@@ -159,6 +159,17 @@ const run_attempt = async (
     finished ||= Boolean(outcome.finish_reason);
     done = outcome.finish_reason === "error";
   };
+  const consume_items = (items: SseItem[]) => {
+    for (const item of items) {
+      watchdog.arm(transport.idle_ms, "idle");
+      if (item.kind === "event") {
+        consume(item.data);
+      }
+      if (done) {
+        break;
+      }
+    }
+  };
   watchdog.arm(transport.first_byte_ms, "first_byte");
   try {
     const response = await send("POST", "/chat/completions", body, watchdog, transport);
@@ -178,17 +189,10 @@ const run_attempt = async (
         break;
       }
       if (read.done) {
+        consume_items([...parser.feed(decoder.decode()), ...parser.end()]);
         break;
       }
-      for (const item of parser.feed(decoder.decode(read.value, { stream: true }))) {
-        watchdog.arm(transport.idle_ms, "idle");
-        if (item.kind === "event") {
-          consume(item.data);
-        }
-        if (done) {
-          break;
-        }
-      }
+      consume_items(parser.feed(decoder.decode(read.value, { stream: true })));
       drafts.flush(false);
     }
   } catch (error) {

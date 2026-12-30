@@ -4,6 +4,23 @@ export const is_flag = (word: Word) => /^[-\u2013\u2014\u2015]/.test(word.raw) |
 
 export const flag_name = (word: Word): string => /^[-\u2013\u2014\u2015](\w+):?$/.exec(word.raw)?.[1]?.toLowerCase() ?? "";
 
+const has_flag = (args: Word[], test: (name: string) => boolean): boolean =>
+  args.some((word) => {
+    const name = flag_name(word);
+    return name !== "" && test(name);
+  });
+
+export const literal_paths = (args: Word[]): boolean => has_flag(args, (name) => "literalpath".startsWith(name) || name === "lp" || name === "pspath");
+
+export const selects_files = (args: Word[]): boolean => has_flag(args, (name) => /^(?:inc|filt)/.test(name));
+
+export const filters_files = (text: string): boolean =>
+  !/-or\b/i.test(text) &&
+  (/(?:!|-not\s)\s*\$(?:_|psitem)\.psiscontainer\b/i.test(text) ||
+    (!/!|-not\b/i.test(text) && /(?:^|[\s.])extension\s+-[ci]?(?:eq|in)\s+@?\(?\s*["']\./i.test(text)));
+
+export const recurses = (args: Word[]): boolean => has_flag(args, (name) => "recurse".startsWith(name)) || args.some((word) => /^\/s$/i.test(word.raw));
+
 export const move_sources = (args: Word[]): Word[] => {
   const named: Word[] = [];
   const positional: Word[] = [];

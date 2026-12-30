@@ -45,6 +45,26 @@ test("write_file creates, nests and overwrites files", async () => {
   assert.equal(await read(".env.example"), "KEY=value");
 });
 
+test("write_file keeps the line endings most lines of the file have, unless the text brings its own", async () => {
+  const overwritten = async (previous: string | Buffer, content: string) => {
+    await fs.writeFile(path.join(root, "endings.txt"), previous);
+    await write("endings.txt", content);
+    return fs.readFile(path.join(root, "endings.txt"));
+  };
+  assert.equal((await overwritten("a\r\nb\r\n", "a\nc\n\nd")).toString(), "a\r\nc\r\n\r\nd");
+  assert.equal((await overwritten("a\r\nb\r\nc\n", "a\nb\nd\n")).toString(), "a\r\nb\r\nd\r\n");
+  assert.equal((await overwritten("a\r\nb\nc\n", "a\nb\nd\n")).toString(), "a\nb\nd\n");
+  assert.equal((await overwritten("a\nb\n", "a\nc\n")).toString(), "a\nc\n");
+  assert.equal((await overwritten("a\nb\n", "a\r\nc\r\n")).toString(), "a\r\nc\r\n");
+  assert.equal((await overwritten("a\r\nb\r\n", "a\r\nc\n")).toString(), "a\r\nc\n");
+  assert.equal((await overwritten("one line", "a\nb\n")).toString(), "a\nb\n");
+  assert.equal((await overwritten("", "a\nb\n")).toString(), "a\nb\n");
+  assert.deepEqual(await overwritten(Buffer.from("\ufeffa\r\nb\r\n", "utf16le"), "a\nc\n"), Buffer.from("\ufeffa\r\nc\r\n", "utf16le"));
+  assert.deepEqual(await overwritten(Buffer.from("caf\u00e9\r\n", "latin1"), "th\u00e9\nx\n"), Buffer.from("th\u00e9\r\nx\r\n", "latin1"));
+  await write("fresh-endings.txt", "a\nb\n");
+  assert.equal(await read("fresh-endings.txt"), "a\nb\n");
+});
+
 test("write_file refuses secrets, oversize content and binary targets", async () => {
   await assert.rejects(prepare_write(root, ".env", "x"), /secret/);
   await assert.rejects(prepare_write(root, "big.txt", "a".repeat(max_write_bytes + 1)), /1 MB/);

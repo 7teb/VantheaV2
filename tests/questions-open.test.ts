@@ -102,3 +102,10 @@ test("answer_text quotes each answered question and leaves out skipped ones", ()
     'Answer to your question "Which port?":\n8080',
   );
 });
+
+test("an answer a hook blocked at the start of its turn leaves the question open", () => {
+  const blocked: AssistantMessage = { ...assistant("a2", []), status: "blocked", error: { kind: "hook", message: "no" } };
+  const messages: Message[] = [user("u1"), assistant("a1", [ask_step("c0_0", [runner])]), user("u2"), blocked];
+  assert.deepEqual(ids(messages), ["a1:c0_0:0"]);
+  assert.deepEqual(ids([...messages, user("u3")]), []);
+});

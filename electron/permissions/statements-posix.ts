@@ -9,7 +9,9 @@ type Separator = ";" | "&&" | "||" | "|" | "|&" | "&" | "\n" | "";
 
 type Segment = { text: string; start: number; end: number; after: Separator; group?: CaseGroup };
 
-export type PosixPipeline = { stages: StatementElement[]; nested: string[]; simple: boolean };
+export type CaseBranch = { subject: string; pattern: string; text: string };
+
+export type PosixPipeline = { stages: StatementElement[]; nested: string[]; branches: CaseBranch[]; joiner: StatementPart["joiner"]; simple: boolean };
 
 const scan_posix = (source: string, payloads: string[]): Segment[] => {
   const segments: Segment[] = [];
@@ -56,6 +58,7 @@ const scan_posix = (source: string, payloads: string[]): Segment[] => {
       } else {
         frame.pattern = false;
         frame.body = pattern.end;
+        frame.choice = source.slice(index, pattern.end - 1);
       }
       index = begin = pattern.end;
       continue;
@@ -91,8 +94,8 @@ const scan_posix = (source: string, payloads: string[]): Segment[] => {
     if (header >= 0) {
       cut("", index);
       const expressions: StatementElement[] = [];
-      const group: CaseGroup = { branches: [], expansions: inner_groups(source.slice(index, header), index, expressions), expressions };
-      cases.push({ group, root: cases[0]?.root ?? group, pattern: true, body: header });
+      const group: CaseGroup = { subject: shell_words(source.slice(index, header), "posix")[1]?.raw ?? "", branches: [], expansions: inner_groups(source.slice(index, header), index, expressions), expressions };
+      cases.push({ group, root: cases[0]?.root ?? group, pattern: true, choice: "", body: header });
       segments.push({ text: "", start: index, end: header, after: "", group: cases[0]?.root });
       if (cases.length > 1) {
         cases[0]?.root.expansions.push(...group.expansions);
@@ -104,7 +107,7 @@ const scan_posix = (source: string, payloads: string[]): Segment[] => {
     const closed = frame && char === "e" ? case_keyword(source, index, "esac") : -1;
     if (closed >= 0 && !source.slice(begin, index).replace(/\\\r?\n/g, "").trim()) {
       if (frame === cases[0]) {
-        frame.group.branches.push({ start: frame.body, end: index });
+        frame.group.branches.push({ start: frame.body, end: index, pattern: frame.choice });
       }
       cut("", index);
       cases.pop();
@@ -183,7 +186,7 @@ const scan_posix = (source: string, payloads: string[]): Segment[] => {
       const ending = frame ? /^(?:;;&|;;|;&)/.exec(source.slice(index))?.[0] : "";
       if (frame && ending) {
         if (frame === cases[0]) {
-          frame.group.branches.push({ start: frame.body, end: index });
+          frame.group.branches.push({ start: frame.body, end: index, pattern: frame.choice });
         }
         cut(";", index + ending.length);
         frame.pattern = true;
@@ -308,21 +311,26 @@ export const posix_script = (command: string): { pipelines: PosixPipeline[]; pay
   const payloads: string[] = [];
   const pipelines: PosixPipeline[] = [];
   let stages: StatementElement[] = [];
+  let joiner: StatementPart["joiner"] = "";
   const groups = new Set<CaseGroup>();
-  const flush = () => {
+  const flush = (next: StatementPart["joiner"]) => {
+    const joined = joiner;
+    joiner = next;
     if (!stages.length) return;
     const nested: string[] = [];
     for (const stage of stages) nested.push(...inner_groups(stage.text), ...command_payloads(stage.text));
     nested.push(...pipeline_fed(stages));
-    pipelines.push({ stages, nested, simple: stages.length === 1 });
+    pipelines.push({ stages, nested, branches: [], joiner: joined, simple: stages.length === 1 });
     stages = [];
   };
   for (const segment of scan_posix(String(command || ""), payloads)) {
     if (segment.group) {
-      flush();
+      flush("");
       if (!groups.has(segment.group)) {
+        const { subject, expansions } = segment.group;
+        const branches = segment.group.branches.map(({ start, end, pattern }) => ({ subject, pattern, text: command.slice(start, end) }));
         groups.add(segment.group);
-        pipelines.push({ stages: [], nested: [...segment.group.expansions, ...segment.group.branches.map((branch) => command.slice(branch.start, branch.end))], simple: false });
+        pipelines.push({ stages: [], nested: expansions, branches, joiner: "", simple: false });
       }
       continue;
     }
@@ -330,9 +338,9 @@ export const posix_script = (command: string): { pipelines: PosixPipeline[]; pay
     const lead = raw.length - raw.trimStart().length;
     if (raw.trim()) stages.push({ text: raw.trim(), start: segment.start + lead });
     if (segment.after === "|" || segment.after === "|&") continue;
-    flush();
+    flush(segment.after === "&&" || segment.after === "||" ? segment.after : "");
   }
-  flush();
+  flush("");
   return { pipelines, payloads };
 };
 

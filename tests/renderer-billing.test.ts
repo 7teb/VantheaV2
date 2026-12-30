@@ -143,7 +143,8 @@ before(async () => {
       'export { settings_store } from "./src/state/settings.ts";',
       'export { chatgpt_store, init_chatgpt } from "./src/state/chatgpt.ts";',
       'export { ChatgptRow } from "./src/features/settings/panes/ChatgptRow.tsx";',
-      'export { ErrorCard } from "./src/features/chat/TurnStatus.tsx";',
+      'export { ErrorCard } from "./src/features/chat/ErrorCard.tsx";',
+      'export { interrupted_text } from "./src/features/chat/TurnStatus.tsx";',
     ],
     [stub_components("none", {})],
   );
@@ -351,4 +352,11 @@ test("a plan limit error shows the account and Manage usage without a reset time
   assert.equal(button("Open settings").tagName, "BUTTON");
   render("ErrorCard", { error: { kind: "plan_model", message: "" } });
   assert.equal(container.matching((element) => element.tagName === "BUTTON").length, 0);
+});
+
+test("an interrupted turn names its cause", () => {
+  const key = (name: string) => name;
+  assert.equal(client.interrupted_text(key, { kind: "timeout", message: "" }), "chat.error_timeout chat.interrupted_kept");
+  assert.equal(client.interrupted_text(key, { kind: "stream_interrupted", message: "" }), "chat.interrupted_note_once");
+  assert.equal(client.interrupted_text(key, { kind: "app_closed", message: "" }), "chat.interrupted_restart");
 });

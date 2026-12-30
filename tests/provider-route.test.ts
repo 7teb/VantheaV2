@@ -227,7 +227,7 @@ test("plan billing without an OpenRouter key shows the missing-key error for mod
         const routed = capture();
         await assert.rejects(
           stream_model(round(model), callbacks, new AbortController().signal, routed.transport),
-          (error: unknown) => error instanceof ModelError && error.kind === "auth" && /No OpenRouter API key is set/.test(error.message),
+          (error: unknown) => error instanceof ModelError && error.kind === "no_key" && /No OpenRouter API key is set/.test(error.message),
         );
         assert.equal(routed.seen.length, 0, model.id);
       }

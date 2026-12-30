@@ -51,6 +51,9 @@ export const read_completion = (text: string): CompleteResult => {
   if (choice_error) {
     throw classify_provider_error(null, choice_error, "");
   }
+  if (choice.finish_reason === "error") {
+    throw new ModelError("stream_interrupted", "The model reported an error before completing the answer.");
+  }
   return { text: message_text(as_record(choice.message)?.content).trim(), usage: read_usage(body?.usage), meta: read_meta(body, choice) };
 };
 

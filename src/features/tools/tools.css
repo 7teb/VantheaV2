@@ -210,8 +210,7 @@
   }
 
   .tool-body-quote {
-    padding: 2px 0 2px var(--space-3);
-    box-shadow: inset 2px 0 0 var(--rail);
+    padding: 2px 0;
     color: var(--text-secondary);
     white-space: pre-wrap;
     overflow-wrap: anywhere;

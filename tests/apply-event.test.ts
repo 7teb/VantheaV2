@@ -282,3 +282,28 @@ test("tool_end images land on the step and a tool_end without images adds none",
   assert.deepEqual(tools[0]?.kind === "tool" && tools[0].images, images);
   assert.equal(tools[1]?.kind === "tool" && "images" in tools[1], false);
 });
+
+test("the thinking count grows until text, a tool or the end arrives, empty reasoning deltas keep it", () => {
+  const waiting = apply_events(message(), [
+    ev({ type: "retry", round: 0, attempt: 1, max: 3, reason: "overloaded", wait_ms: 0 }),
+    ev({ type: "thinking_tokens", round: 0, tokens: 50 }),
+    ev({ type: "reasoning", round: 0, delta: "" }),
+    ev({ type: "thinking_tokens", round: 0, tokens: 12_400 }),
+    ev({ type: "reasoning", round: 0, delta: "" }),
+  ]);
+  assert.equal(waiting.thinking_tokens, 12_400);
+  assert.equal(waiting.retry, null);
+  assert.deepEqual(waiting.steps, []);
+  const ends: StreamEventBody[] = [
+    { type: "text", round: 0, delta: "Hi" },
+    { type: "reasoning", round: 0, delta: "Plan" },
+    { type: "tool_draft", round: 0, index: 0, name: "write_file", lines: null },
+    { type: "retry", round: 0, attempt: 1, max: 3, reason: "overloaded", wait_ms: 0 },
+    { type: "end", status: "done", error: null },
+  ];
+  for (const event of ends) {
+    assert.equal("thinking_tokens" in apply_events(waiting, [ev(event)]), false, event.type);
+  }
+  const thought = apply_events(waiting, [ev({ type: "reasoning", round: 0, delta: "Plan" }), ev({ type: "thinking_tokens", round: 0, tokens: 13_000 })]);
+  assert.equal("thinking_tokens" in thought, false);
+});

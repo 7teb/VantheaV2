@@ -145,6 +145,17 @@ export class FakeBaseWindow extends EventEmitter {
   showInactive() {
     this.visible = true;
   }
+  show() {
+    this.visible = true;
+    this.emit("show");
+  }
+  hide() {
+    this.visible = false;
+    this.emit("hide");
+  }
+  isVisible() {
+    return this.visible && !this.minimized;
+  }
   setOpacity(value: number) {
     this.opacity = value;
   }

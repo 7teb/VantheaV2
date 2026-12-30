@@ -51,6 +51,7 @@ export const create_resumer = (deps: ResumeDeps): Resumer => {
   const working = new Set<string>();
   const failed_checks = new Map<string, number>();
   let running = false;
+  let clears = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const entries = (): { chat_id: string; entry: AutoResume }[] => deps.metas().flatMap((meta) => (meta.auto_resume ? [{ chat_id: meta.id, entry: meta.auto_resume }] : []));
@@ -156,11 +157,15 @@ export const create_resumer = (deps: ResumeDeps): Resumer => {
   };
 
   const arm = async (chat_id: string, message_id: string): Promise<boolean> => {
+    const clears_before = clears;
     const message = limited_message(await deps.chat(chat_id), message_id);
     const model = message ? await deps.plan_model(chat_id) : null;
     const at = message && model ? await reset_time(chat_id, message, model) : null;
     if (at === null || !limited_message(await deps.chat(chat_id), message_id)) {
       return false;
+    }
+    if (clears !== clears_before) {
+      return true;
     }
     await deps.save(chat_id, { message_id, at: iso(at) });
     schedule();
@@ -201,6 +206,7 @@ export const create_resumer = (deps: ResumeDeps): Resumer => {
       }
     },
     clear_all: async () => {
+      clears += 1;
       for (const { chat_id } of entries()) {
         await deps.save(chat_id, null);
       }

@@ -1,4 +1,4 @@
-import { max_commit_message, max_pr_body, max_pr_title, type PrRequest } from "../../shared/ipc/git-actions.ts";
+import { max_commit_message, max_pr_body, max_pr_title, type PrRequest, type SeenBranch } from "../../shared/ipc/git-actions.ts";
 import { git_service } from "../git/index.ts";
 import { create_pr, write_pr } from "../github/pr-flow.ts";
 import { parse_scope, require_root } from "../project/files-root.ts";
@@ -23,6 +23,11 @@ const require_pr_request = (value: unknown): PrRequest => {
   return { title, body: require_string(raw.body, "pull request description", max_pr_body), base: require_string(raw.base, "pull request base") };
 };
 
+const require_seen = (value: unknown): SeenBranch => {
+  const raw = require_record(value, "shown branch");
+  return { branch: require_string(raw.branch, "shown branch name"), head: require_string(raw.head, "shown commit") };
+};
+
 const root_of = async (scope: unknown): Promise<string> => require_root(parse_scope(scope));
 
 export const register_git_actions_ipc = () => {
@@ -32,10 +37,14 @@ export const register_git_actions_ipc = () => {
     const text = require_message(message);
     return git_service.commit_changes(await root_of(scope), text);
   });
-  handle("git:push", async (scope) => git_service.push(await root_of(scope)));
+  handle("git:push", async (scope, shown) => {
+    const seen = require_seen(shown);
+    return git_service.push(await root_of(scope), seen);
+  });
   handle("github:write_pr", async (scope) => write_pr(await root_of(scope)));
-  handle("github:create_pr", async (scope, request) => {
+  handle("github:create_pr", async (scope, request, shown) => {
     const checked = require_pr_request(request);
-    return create_pr(await root_of(scope), checked);
+    const seen = require_seen(shown);
+    return create_pr(await root_of(scope), checked, seen);
   });
 };

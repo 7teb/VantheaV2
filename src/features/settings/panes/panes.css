@@ -91,10 +91,8 @@ section + .pane-note {
 
 .pane-item-quote {
   margin-top: 6px;
-  padding-left: 10px;
   color: var(--text-tertiary);
   font-size: var(--font-size-caption);
-  box-shadow: inset 2px 0 0 var(--rail);
 }
 
 .pane-item-error {

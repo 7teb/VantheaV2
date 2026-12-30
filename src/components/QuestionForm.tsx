@@ -14,6 +14,7 @@ type QuestionFormProps = {
   preview?: ReactNode;
   options: string[];
   on_choose: (index: number) => Promise<ActionResult>;
+  on_commit?: () => void;
   on_other: (feedback: string) => Promise<ActionResult>;
   on_dismiss?: () => Promise<ActionResult>;
   on_navigate?: (step: -1 | 1) => void;
@@ -41,6 +42,7 @@ export const QuestionForm = ({
   preview,
   options,
   on_choose,
+  on_commit,
   on_other,
   on_dismiss,
   on_navigate,
@@ -126,6 +128,7 @@ export const QuestionForm = ({
     set_selected(index);
     set_advancing(index);
     set_error("");
+    on_commit?.();
     const send = () => {
       pending.current = null;
       void settle(on_choose(index));

@@ -143,7 +143,74 @@ export const check_schema = (schema: unknown): string | null => {
   if (missing.length) {
     return `schema.required names ${missing.join(", ")}, which schema.properties does not define`;
   }
-  return check_node(schema, "schema");
+  return check_node(schema, "schema") ?? unsatisfiable(schema, "schema");
+};
+
+const branch_lists = (schema: Schema): unknown[][] => {
+  const any = Array.isArray(schema.anyOf) ? [schema.anyOf] : [];
+  const one = Array.isArray(schema.oneOf) ? [schema.oneOf.filter((branch, at, all) => !all.some((other, index) => index !== at && isDeepStrictEqual(other, branch)))] : [];
+  return [...any, ...one];
+};
+
+const conjuncts = (schema: Schema): Schema[] => [schema, ...(Array.isArray(schema.allOf) ? schema.allOf.filter(is_record).flatMap(conjuncts) : [])];
+
+const property_schema = (parts: Schema[], name: string): Schema => ({
+  allOf: parts.flatMap((part) => {
+    const declared = is_record(part.properties) ? part.properties[name] : undefined;
+    if (is_record(declared)) return [declared];
+    return part.additionalProperties === false ? [{ enum: [] }] : [part.additionalProperties].filter(is_record);
+  }),
+});
+
+const required_names = (parts: Schema[]): string[] => [...new Set(parts.flatMap((part) => (Array.isArray(part.required) ? (part.required as string[]) : [])))];
+
+const item_schema = (parts: Schema[]): Schema => ({ allOf: parts.map((part) => part.items).filter(is_record) });
+
+const bounds = (parts: Schema[], low: string, high: string): [number, number] => {
+  const values = (key: string) => parts.map((part) => part[key]).filter((value) => typeof value === "number");
+  return [Math.max(-Infinity, ...values(low)), Math.min(Infinity, ...values(high))];
+};
+
+const possible_types = (schema: Schema): Set<TypeName> => {
+  const parts = conjuncts(schema);
+  const listed = parts.find((part) => part.const !== undefined || Array.isArray(part.enum));
+  if (listed) {
+    const values = listed.const !== undefined ? [listed.const] : (listed.enum as unknown[]);
+    return new Set(values.filter((value) => !validate_result(schema, value).length).map(type_of));
+  }
+  const possible = new Set<TypeName>(types);
+  const keep = (allowed: (name: TypeName) => boolean) => [...possible].filter((name) => !allowed(name)).forEach((name) => possible.delete(name));
+  for (const part of parts) {
+    const names = type_list(part);
+    if (names) keep((actual) => names.some((name) => type_matches(name, actual)));
+    for (const branches of branch_lists(part)) {
+      const reachable = new Set(branches.filter(is_record).flatMap((branch) => [...possible_types(branch)]));
+      keep((name) => reachable.has(name));
+    }
+  }
+  const [low, high] = bounds(parts, "minimum", "maximum");
+  if (Math.ceil(low) > Math.floor(high)) possible.delete("integer");
+  if (low > high || (low === high && Number.isInteger(low))) possible.delete("number");
+  const [shortest, longest] = bounds(parts, "minLength", "maxLength");
+  if (shortest > longest) possible.delete("string");
+  const [fewest, most] = bounds(parts, "minItems", "maxItems");
+  if (fewest > most || (fewest > 0 && possible.has("array") && !possible_types(item_schema(parts)).size)) possible.delete("array");
+  if (possible.has("object") && required_names(parts).some((name) => !possible_types(property_schema(parts, name)).size)) possible.delete("object");
+  return possible;
+};
+
+const unsatisfiable = (schema: Schema, at: string): string | null => {
+  if (possible_types(schema).size) {
+    return null;
+  }
+  const properties = is_record(schema.properties) ? schema.properties : {};
+  for (const name of required_names([schema])) {
+    const child = properties[name];
+    const problem = is_record(child) ? unsatisfiable(child, `${at}.properties.${name}`) : null;
+    if (problem) return problem;
+  }
+  const items = is_record(schema.items) ? unsatisfiable(schema.items, `${at}.items`) : null;
+  return items ?? `${at} contradicts itself, so no value can satisfy it`;
 };
 
 const type_of = (value: unknown): TypeName => {

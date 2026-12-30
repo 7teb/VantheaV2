@@ -4,6 +4,7 @@ import { plan_lists } from "../billing/catalog.ts";
 import { review_target, type ReviewTarget } from "../billing/review.ts";
 import { claude_complete } from "../claude/complete.ts";
 import { complete } from "../model/complete.ts";
+import { prompt_room } from "../context/window.ts";
 import { model_catalog } from "../model/catalog-file.ts";
 import { complete_plan } from "../model/plan/complete.ts";
 import { review_completion, review_limits } from "../model/review-call.ts";
@@ -20,8 +21,7 @@ const overseer_room = async (): Promise<number> => {
     return target.model.context_length - target.model.max_output;
   }
   const listed = (await plan_lists()).models.find((model) => model.id === target.model.id) ?? target.model;
-  const sized = context_model(listed);
-  return sized.context_length - sized.max_output;
+  return prompt_room(context_model(listed).context_length, listed);
 };
 
 const claude_review = async (target: ReviewTarget, call: ReviewCall, signal: AbortSignal): Promise<ReviewReply> => {
@@ -46,7 +46,7 @@ const claude_review = async (target: ReviewTarget, call: ReviewCall, signal: Abo
       cached_tokens: result.usage.cache_read_tokens,
       cache_write_tokens: result.usage.cache_write_tokens,
       completion_tokens: result.usage.output_tokens,
-      reasoning_tokens: 0,
+      reasoning_tokens: result.usage.reasoning_tokens ?? 0,
       cost: null,
       ms: Date.now() - started,
     },

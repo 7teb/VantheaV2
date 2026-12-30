@@ -15,8 +15,8 @@ const stubs: Record<string, string> = {
   Markdown: 'import { createElement } from "react"; export const Markdown = (props) => createElement("div", { className: "markdown-stub" }, props.text);',
 };
 
-const render = (steps: (ToolStep | ReasoningStep)[], streaming: boolean, pending = false) =>
-  client.flushSync(() => root.render(client.createElement(client.WorkGroup, { chat_id: "c1", steps, streaming, tail: true, pending })));
+const render = (steps: (ToolStep | ReasoningStep)[], streaming: boolean, pending = false, tokens?: number) =>
+  client.flushSync(() => root.render(client.createElement(client.WorkGroup, { chat_id: "c1", steps, streaming, tail: true, pending, tokens })));
 
 const clear = () => client.flushSync(() => root.render(null));
 
@@ -197,6 +197,45 @@ test("a group that waits for the next round keeps the dots and says Thinking ins
   assert.equal(group().getAttribute("data-running"), "true");
   assert.equal(with_class("dot-spinner", head()).length, 1);
   assert.equal(head_label(), "Thinking");
+  clear();
+});
+
+test("an open group that waits without a thinking count shows no Thinking row", () => {
+  const thoughts = () => with_class("thought-row").length;
+  render(finished(), true, true);
+  press(head());
+  const settled = thoughts();
+  assert.equal(with_class("work-group-body")[0].textContent.includes("Thinking"), false);
+  render(finished(), true, true, 1_000);
+  assert.equal(thoughts(), settled + 1);
+  render(finished(), true, true);
+  assert.equal(thoughts(), settled);
+  press(head());
+});
+
+test("an open group that waits for the model ends with a Thinking row and its live count, which turns into the thought", () => {
+  const thoughts = () => with_class("thought-row");
+  const label = (row: FakeElement | undefined) => (row ? with_class("tool-row-label", row)[0]?.textContent : null);
+  render(finished(), true, true, 12_400);
+  assert.equal(head_label(), "Thinking· 12k tokens");
+  press(head());
+  assert.notEqual(head_label(), "Thinking· 12k tokens");
+  assert.equal(with_class("thinking-tokens", head()).length, 0);
+  const body = with_class("work-group-body")[0] as FakeElement;
+  const row = thoughts().at(-1);
+  assert.equal(body.children.at(-1), row);
+  assert.equal(label(row), "Thinking· 12k tokens");
+  assert.equal(row?.getAttribute("data-pending"), "true");
+  render(finished(), true, true, 13_600);
+  assert.equal(label(thoughts().at(-1)), "Thinking· 14k tokens");
+  render([...finished(), thought("r9", now, null, "")], true, false, 13_600);
+  assert.equal(label(thoughts().at(-1)), "Thinking· 14k tokens");
+  render([...finished(), thought("r9", now, null, "Planning the hill", "Planning the hill")], true);
+  assert.equal(thoughts().at(-1), row);
+  assert.equal(label(row), "Planning the hill");
+  assert.equal(row?.getAttribute("data-pending"), null);
+  render([...finished(), thought("r9", now, now, "Planning the hill", "Planning the hill")], false);
+  assert.equal(thoughts().length, 3);
   clear();
 });
 

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { last_move_error, location_file, move_marker, read_location, resolve_data_root, sweep_old_root, write_location } from "../electron/storage/location.ts";
+import { last_move_error, location_file, move_marker, read_location, require_data_drive, resolve_data_root, sweep_old_root, write_location } from "../electron/storage/location.ts";
 import { mirror_tree, type MirrorProgress } from "../electron/storage/mirror.ts";
 import { default_data_root } from "../electron/storage/paths.ts";
 import { apply_data_move, plan_data_move } from "../electron/storage/relocate.ts";
@@ -126,6 +127,49 @@ test("a pending move finishes at startup, moves stored paths with the data excep
   assert.deepEqual(await read_location(user_data), { path: to });
 });
 
+test("a move with read-only and hidden files written moments before finishes after the restart, also into a folder that already holds their copies", async () => {
+  const user_data = await fresh("read-only-app");
+  const root = default_data_root(user_data);
+  const target = await fresh("read-only-target");
+  const objects = path.join("turn-diffs", "chat-1", "objects", "32");
+  const object = path.join(root, objects, "f95c");
+  const hidden = path.join(root, "workspaces", "chat-1", "hidden.txt");
+  await put(path.join(root, "settings.json"), "{}");
+  await put(object, "first");
+  await fs.chmod(object, 0o444);
+  await put(hidden, "hidden");
+  execFileSync("attrib", ["+h", hidden]);
+
+  assert.equal(await apply_data_move(user_data, root, target, () => undefined), "move");
+  await write_location(user_data, { path: root });
+  assert.equal(await apply_data_move(user_data, root, target, () => undefined), "move");
+  await fs.chmod(object, 0o666);
+  await fs.writeFile(object, "second");
+  await fs.chmod(object, 0o444);
+
+  assert.deepEqual(await resolve_data_root(user_data), { root: target, moved_from: root });
+  assert.equal(await fs.readFile(path.join(target, objects, "f95c"), "utf8"), "second");
+  assert.equal((await fs.stat(path.join(target, objects, "f95c"))).mode & 0o200, 0);
+  assert.equal(await fs.readFile(path.join(target, "workspaces", "chat-1", "hidden.txt"), "utf8"), "hidden");
+  await sweep_old_root(user_data);
+  assert.equal(await exists(root), false);
+});
+
+test("a source file that cannot be read still fails the copy with its own error", async () => {
+  const source = await fresh("locked-source");
+  const target = await fresh("locked-target");
+  await put(path.join(source, "a.txt"), "a");
+  const real_copy = fs.copyFile;
+  fs.copyFile = async () => {
+    throw Object.assign(new Error("EPERM: operation not permitted, copyfile"), { code: "EPERM" });
+  };
+  try {
+    await assert.rejects(mirror_tree(source, target, { keep: new Set(), live: false }), /EPERM: operation not permitted, copyfile/);
+  } finally {
+    fs.copyFile = real_copy;
+  }
+});
+
 test("a pending move whose source is gone keeps the old folder, drops the move and reports why", async () => {
   const user_data = await fresh("failed-app");
   const from = path.join(base, "failed-missing");
@@ -137,6 +181,18 @@ test("a pending move whose source is gone keeps the old folder, drops the move a
   assert.deepEqual(resolved, { root: from, moved_from: null });
   assert.match(last_move_error() ?? "", /does not exist/);
   assert.deepEqual(await read_location(user_data), { path: from });
+});
+
+test("a data folder on a drive that is gone stops the startup with a message that names the folder", async () => {
+  await require_data_drive(path.join(base, "not-created-yet"));
+  const letters = "ZYXWVUTSRQPONM".split("");
+  const present = await Promise.all(letters.map((letter) => fs.stat(`${letter}:\\`).then(() => true, () => false)));
+  const missing = letters[present.indexOf(false)];
+  assert.ok(missing);
+  const user_data = await fresh("missing-drive-app");
+  await write_location(user_data, { path: `${missing}:\\VantheaX` });
+  const { root } = await resolve_data_root(user_data);
+  await assert.rejects(require_data_drive(root), { message: `Your data folder ${missing}:\\VantheaX can't be reached. Connect the drive and start VantheaX again.` });
 });
 
 test("a corrupt pointer stops the startup instead of silently falling back to the default folder", async () => {

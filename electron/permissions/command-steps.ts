@@ -11,6 +11,8 @@ export type StepWord = { word: Word; value: Value; items: Value[] | null };
 
 export type Payload = { dialect: Dialect; value: Value; written: string; walked: boolean };
 
+export type Branch = { inside: Branch | null };
+
 export type Step = {
   text: string;
   words: StepWord[];
@@ -21,6 +23,7 @@ export type Step = {
   origin: string;
   line: number;
   depth: number;
+  branch: Branch | null;
   search: Search;
   payload: Payload | null;
   input: Value | null;
@@ -47,6 +50,7 @@ export type Context = {
   log: { writes: Write[] | null };
   logging: Write[] | null;
   silent: boolean;
+  branch: Branch | null;
   loop_vars: string;
 };
 
@@ -70,6 +74,12 @@ export const join_states = (a: WalkState, b: WalkState): WalkState => ({
   defined: new Set([...a.defined, ...b.defined]),
   joined: a.joined || b.joined,
 });
+
+export const reached_from = (branch: Branch | null, from: Branch | null): boolean => {
+  let at = from;
+  while (at && at !== branch) at = at.inside;
+  return at === branch;
+};
 
 export const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -116,7 +126,7 @@ export const block_at = (words: Word[], index: number): BlockPiece | null => {
 export const context = (root: string, dialect: Dialect, origin: string, script_path: string, depth: number, matches: Matcher | undefined, initial: WalkState, fixed_line: number | null): Context => {
   const lines: number[] = [];
   for (let index = root.indexOf("\n"); index >= 0; index = root.indexOf("\n", index + 1)) lines.push(index);
-  return { root, dialect, origin, script_path, depth, matches, initial: copy_state(initial), lines, fixed: null, fixed_line, log: { writes: null }, logging: null, silent: false, loop_vars: "" };
+  return { root, dialect, origin, script_path, depth, matches, initial: copy_state(initial), lines, fixed: null, fixed_line, log: { writes: null }, logging: null, silent: false, branch: null, loop_vars: "" };
 };
 
 export const line_at = (ctx: Context, offset: number): number => {
@@ -145,7 +155,7 @@ export const step_word = (word: Word, state: WalkState, ctx: Context, snapshot: 
 };
 
 export const make_step = (text: string, words: StepWord[], state: WalkState, ctx: Context, offset: number, command: boolean, in_process: boolean, search: Search, payload: Payload | null, input: Value | null = null): Step => ({
-  text, words, dialect: ctx.dialect, location: state.location.current, command, in_process, origin: ctx.origin, line: line_at(ctx, offset), depth: ctx.depth, search, payload, input, state: copy_state(state),
+  text, words, dialect: ctx.dialect, location: state.location.current, command, in_process, origin: ctx.origin, line: line_at(ctx, offset), depth: ctx.depth, branch: ctx.branch, search, payload, input, state: copy_state(state),
 });
 
 export const program_name = (value: Value, name: string): string => {

@@ -102,7 +102,9 @@ export const register_turn_ipc = () => {
   handle("turn:auto_resume", (chat_id, message_id, enabled) =>
     set_auto_resume(chat_id_of(chat_id), require_string(message_id, "message id", 200), require_boolean(enabled, "auto resume")),
   );
-  handle("turn:accept_plan", (chat_id, message_id) => accept_plan(chat_id_of(chat_id), require_string(message_id, "message id", 200)));
+  handle("turn:accept_plan", (chat_id, message_id, call_id) =>
+    accept_plan(chat_id_of(chat_id), require_string(message_id, "message id", 200), call_id === null || call_id === undefined ? null : require_string(call_id, "plan call id", 200)),
+  );
   handle("turn:undo", (chat_id, message_id) => undo_turn(chat_id_of(chat_id), require_string(message_id, "message id", 200)));
   handle("turn:init", (chat_id, command, argument) => {
     const parsed = command_of(command);

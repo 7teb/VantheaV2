@@ -3,7 +3,7 @@ import { calibration_scale, measure_request, output_budget } from "../context/ca
 import { compacted_messages } from "../context/compact.ts";
 import { compaction_request, note_continuation_text, removed_output_line } from "../context/compact-text.ts";
 import { estimate_tokens } from "../context/estimate.ts";
-import { drop_oldest_outputs, fit_window, type RemovedOutput } from "../context/window.ts";
+import { drop_oldest_outputs, fit_window, full_window, type RemovedOutput } from "../context/window.ts";
 import { is_retryable, ModelError } from "../model/errors.ts";
 import { abortable_sleep } from "../model/transport.ts";
 import type { ApiMessage, ApiUserMessage, RoundCallbacks, RoundRequest } from "../model/types.ts";
@@ -53,7 +53,7 @@ const list_removed = (session: TurnSession, note: NoteRequest, removed: RemovedO
 const fit_note = (session: TurnSession, note: NoteRequest, tools: ToolSpec[], calibration: ContextCalibration | null, fill: number): number => {
   const before = note.removed.length;
   const scale = calibration_scale(calibration);
-  const fit = () => fit_window(note.messages, session.model, measure_request(note.messages, tools, session.model, calibration), listed_tokens, fill, scale);
+  const fit = () => fit_window(note.messages, full_window(session.model), measure_request(note.messages, tools, session.model, calibration), listed_tokens, fill, scale);
   for (let removed = fit(); removed.length; removed = fit()) {
     list_removed(session, note, removed);
   }
@@ -74,7 +74,7 @@ const steady_rejections = 6;
 const drop_after_rejection = (session: TurnSession, note: NoteRequest): number => {
   note.rejections += 1;
   const share = note.rejections === 1 ? 0 : rejected_step * 2 ** Math.max(0, note.rejections - steady_rejections);
-  const removed = drop_oldest_outputs(note.messages, session.model, Math.max(1, Math.round(session.model.context_length * share)), listed_tokens);
+  const removed = drop_oldest_outputs(note.messages, session.model, Math.max(1, Math.round(full_window(session.model).context_length * share)), listed_tokens);
   list_removed(session, note, removed);
   return removed.length;
 };
@@ -85,7 +85,7 @@ const continue_note = (note: NoteRequest, text: string) => {
   note.messages.push({ role: "assistant", content: text }, { role: "user", steer: true, content: note_continuation_text });
 };
 
-const write_note = async (session: TurnSession, note: NoteRequest, tools: ToolSpec[], calibration: ContextCalibration | null): Promise<NoteReply> => {
+const write_note = async (session: TurnSession, round: number, note: NoteRequest, tools: ToolSpec[], calibration: ContextCalibration | null): Promise<NoteReply> => {
   const request: RoundRequest = {
     model: session.model,
     effort: session.effort,
@@ -104,6 +104,9 @@ const write_note = async (session: TurnSession, note: NoteRequest, tools: ToolSp
     on_retry: ignore,
   };
   const result = await session.stream(request, callbacks, session.signal, { max_attempts: 1 });
+  if (result.usage) {
+    session.emit({ type: "usage", round, ...result.usage });
+  }
   if (result.status !== "completed") {
     return { text: "", finish_reason: result.finish_reason, called_tools: false, room_bound };
   }
@@ -118,7 +121,7 @@ const attempt_note = async (session: TurnSession, round: number, note: NoteReque
   });
   try {
     for (;;) {
-      const reply = await write_note(session, note, tools, calibration);
+      const reply = await write_note(session, round, note, tools, calibration);
       if (session.signal.aborted) {
         return { status: "stopped" };
       }

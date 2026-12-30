@@ -3,6 +3,7 @@ import type { PromptStarted, WaitUntil } from "../../shared/api/contract.ts";
 import type { RouteId } from "../../shared/api/routes.ts";
 import { message_limits, type SendRequest, type TurnStarted } from "../../shared/ipc/chats.ts";
 import { attachment_limits } from "../../shared/ipc/media.ts";
+import { presented_plan } from "../../shared/presented-plan.ts";
 import { error_text } from "../storage/coerce.ts";
 import type { RunOptions } from "../turn/run-options.ts";
 import { empty_reply, invalid, json_reply, optional_choice, optional_flag, optional_list, read_json, RequestError, required_text } from "./body.ts";
@@ -56,10 +57,10 @@ const admitted = async (context: ApiContext, session_id: string, options: RunOpt
   }
 };
 
-const assistant_message = async (context: ApiContext, session_id: string, message_id: string) => {
+const require_plan = async (context: ApiContext, session_id: string, message_id: string, call_id: string | null) => {
   const chat = await context.invoke("chats:get", session_id);
-  if (!chat?.messages.some((message) => message.id === message_id && message.role === "assistant")) {
-    throw new RequestError(404, "not_found", `session ${session_id} has no assistant message ${message_id}`);
+  if (!presented_plan(chat?.messages.find((message) => message.id === message_id), call_id)) {
+    throw new RequestError(404, "not_found", `session ${session_id} has no presented plan in message ${message_id}${call_id === null ? "" : ` with the call id ${call_id}`}`);
   }
 };
 
@@ -101,10 +102,12 @@ export const turn_routes = {
   },
   "plan.accept": async ({ context, request, params }) => {
     require_session(context, params.id);
-    const message_id = required_text(await read_json(request), "message_id", 200);
-    await assistant_message(context, params.id, message_id);
+    const body = await read_json(request);
+    const message_id = required_text(body, "message_id", 200);
+    const call_id = body.call_id === undefined ? null : required_text(body, "call_id", 200);
+    await require_plan(context, params.id, message_id, call_id);
     const options = context.run_options(params.id) ?? (await resolve_run_options(context, params.id, {}));
-    const started = await admitted(context, params.id, options, () => context.invoke("turn:accept_plan", params.id, message_id));
+    const started = await admitted(context, params.id, options, () => context.invoke("turn:accept_plan", params.id, message_id, call_id));
     return json_reply(started, 202);
   },
 } satisfies Partial<Record<RouteId, Handler>>;

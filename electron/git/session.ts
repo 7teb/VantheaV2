@@ -3,7 +3,6 @@ import path from "node:path";
 import type { FetchState, GitRemote, GitView } from "../../shared/git-view.ts";
 import type { FilesRoot } from "../../shared/ipc/files.ts";
 import { error_text } from "../storage/coerce.ts";
-import { path_key } from "../storage/paths.ts";
 import type { GitReadAccess } from "./diff.ts";
 import { fetch_state, idle_fetch, link_fetch, type Fetcher, type FetchTarget, type GitWindow } from "./fetch.ts";
 import type { GitGuard } from "./guard.ts";
@@ -11,12 +10,12 @@ import { minimum_git, partial_clone_git, version_at_least } from "./locate.ts";
 import type { GitReaders } from "./readers.ts";
 import type { GitRef } from "./refs.ts";
 import { last_fetch_at } from "./remotes.ts";
-import { own_worktree, same_paths, type RepoPaths } from "./repo.ts";
+import { same_paths, type RepoPaths } from "./repo.ts";
 import { git_failure_line, type GitTool, type GitVersion } from "./run.ts";
 import { create_ssh_hosts } from "./ssh.ts";
-import { parse_project_status, same_status } from "./status.ts";
+import { list_new_files, parse_project_status, same_status } from "./status.ts";
 import { assemble_view, special_of, tool_special_of, type ViewParts } from "./view.ts";
-import { tree_collector, type GitDirWatch, type GitWatchDir, type GitWatchKind } from "./watch.ts";
+import { create_repo_watch, tree_collector, type GitWatchKind } from "./watch.ts";
 
 export type SessionDeps = {
   readers: GitReaders;
@@ -29,7 +28,7 @@ export type GitSession = {
   root: string;
   view: () => GitView;
   republish: () => void;
-  refresh: () => void;
+  refresh: () => Promise<void>;
   tree_event: (event: WatchEventType, relative: string | null) => void;
   tree_failed: () => void;
   read_access: () => Promise<GitReadAccess>;
@@ -50,14 +49,13 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
   const controller = new AbortController();
   const pending = new Set<Job>();
   const running = new Set<Job>();
+  const refreshes: (() => void)[] = [];
   const parts: ViewParts = { root_kind: root.kind, special: null, failures: new Map(), paths: null, status: null, operation: null, refs: null, remotes: null, refreshing: false, watch_failed: false };
   let stopped = false;
   let epoch = 0;
   let tool: GitTool | null = null;
   let guard: GitGuard | null = null;
   let needed: GitVersion = minimum_git;
-  let dir_watch: GitDirWatch | null = null;
-  let dir_key = "";
   let slow_runs = 0;
   let dirty = true;
   let published: GitView = { kind: "none" };
@@ -102,18 +100,12 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
     }
   };
 
-  const close_dir_watch = () => {
-    dir_watch?.close();
-    dir_watch = null;
-    dir_key = "";
-  };
-
   const settle_special = (view: GitView) => {
     tool = null;
     guard = null;
     Object.assign(parts, { paths: null, status: null, operation: null, refs: null, remotes: null });
     parts.failures.clear();
-    close_dir_watch();
+    repo_watch.close();
     set_special(view);
   };
 
@@ -156,7 +148,8 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
         const checked = guard_fresh ? current.guard : await accept_guard(ticket, current.tool, current.paths, current.guard);
         if (!checked) return;
         const raw = await readers.status(current.tool, root.path, checked.read_config, controller.signal);
-        const [next, operation] = await Promise.all([parse_project_status(raw, current.paths), readers.operation(current.paths.git_dir)]);
+        const new_files = () => list_new_files(current.tool, root.path, checked.read_config, controller.signal);
+        const [next, operation] = await Promise.all([parse_project_status(raw, current.paths, new_files), readers.operation(current.paths.git_dir)]);
         if (ticket !== epoch) return;
         if (!same_status(parts.status, next)) {
           parts.status = next;
@@ -201,22 +194,12 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
   const watcher_failed = () => {
     if (parts.watch_failed || stopped) return;
     parts.watch_failed = true;
-    close_dir_watch();
+    repo_watch.close();
     dirty = true;
     request(["detect_full"]);
   };
 
-  const watch_dirs = (paths: RepoPaths) => {
-    const key = `${path_key(paths.common_dir)}|${path_key(paths.git_dir)}`;
-    if (parts.watch_failed || (dir_watch && key === dir_key)) return;
-    close_dir_watch();
-    const dirs: GitWatchDir[] = [{ dir: paths.common_dir, own_worktree: own_worktree(paths) }];
-    const common = path_key(paths.common_dir);
-    const own = path_key(paths.git_dir);
-    if (own !== common && !own.startsWith(`${common}/`)) dirs.push({ dir: paths.git_dir, own_worktree: null });
-    dir_key = key;
-    dir_watch = readers.watch(dirs, (kinds) => request(kinds.map(job_of)), watcher_failed);
-  };
+  const repo_watch = create_repo_watch(readers.watch, (kinds) => request(kinds.map(job_of)), watcher_failed);
 
   const accept_guard = async (ticket: number, current: GitTool, paths: RepoPaths, previous: GitGuard | null): Promise<GitGuard | null> => {
     let next: GitGuard;
@@ -264,7 +247,7 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
       set_special(null);
       const guard_fresh = !same || full;
       if (guard_fresh && !(await accept_guard(ticket, current, detected.paths, null))) return flush();
-      watch_dirs(detected.paths);
+      if (!parts.watch_failed) repo_watch.follow(detected.paths);
       await read_parts(ticket, guard_fresh ? ["status", "refs", "remotes"] : ["status", "refs"], guard_fresh);
       flush();
     } catch (error) {
@@ -298,7 +281,8 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
       const full = pending.has("detect_full");
       const covered: Job[] = full ? ["detect", "detect_full", "status", "refs", "remotes"] : ["detect", "status", "refs"];
       for (const job of covered) pending.delete(job);
-      launch(full ? "detect_full" : "detect", () => detect_run(full));
+      const asked = full ? refreshes.splice(0) : [];
+      launch(full ? "detect_full" : "detect", () => detect_run(full).finally(() => asked.forEach((done) => done())));
       return;
     }
     for (const part of ["status", "refs", "remotes"] as const) {
@@ -374,8 +358,10 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
       if (published_any && !stopped) deps.publish(root.path, published, published_refs);
     },
     refresh: () => {
+      const shown = stopped ? Promise.resolve() : new Promise<void>((resolve) => refreshes.push(resolve));
       request(["detect_full"]);
       link.refresh();
+      return shown;
     },
     tree_event,
     tree_failed: watcher_failed,
@@ -386,8 +372,9 @@ export const create_git_session = (root: FilesRoot, deps: SessionDeps): GitSessi
       stopped = true;
       epoch += 1;
       pending.clear();
+      for (const done of refreshes.splice(0)) done();
       controller.abort(new Error(`the git session for ${root.path} stopped`));
-      close_dir_watch();
+      repo_watch.close();
       tree.close();
       focus_off();
       link.stop();

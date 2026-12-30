@@ -6,7 +6,8 @@ import type { ShellKind } from "../../shared/shell.ts";
 import { invalidate_index } from "../project/index.ts";
 import { resolve_inside } from "../project/scope.ts";
 import { output_collector, type OutputCollector, type OutputView } from "../shell/output.ts";
-import { exit_grace_ms, kill_tree, kill_tree_sync, shell_exit, shell_spawners, signal_note } from "../shell/process.ts";
+import { finish_kills_sync, kill_shell, kill_shell_sync } from "../shell/kill.ts";
+import { exit_grace_ms, shell_exit, shell_spawners, signal_note } from "../shell/process.ts";
 import type { ShellDetach } from "../shell/run.ts";
 import { error_text } from "../storage/coerce.ts";
 import { keep_corrupt, read_json, write_json, write_json_sync } from "../storage/json-file.ts";
@@ -18,8 +19,8 @@ export type BackgroundSpawner = (command: string, cwd: string, shell: ShellKind)
 export type BackgroundOptions = {
   data_file: string;
   spawner: BackgroundSpawner;
-  kill: (pid: number | null) => void;
-  kill_sync: (pid: number | null) => void;
+  kill: (pid: number | null, shell: ShellKind) => void;
+  kill_sync: (pid: number | null, shell: ShellKind) => void;
 };
 
 export type BackgroundStart = { chat_id: string; turn_id: string; project_root: string; cwd: string; name: string; command: string; shell: ShellKind; signal?: AbortSignal };
@@ -47,6 +48,8 @@ const changed_listeners = new Set<Listener>();
 const finished_listeners = new Set<Listener>();
 
 let options: BackgroundOptions | null = null;
+
+let loaded = false;
 
 const current_options = (): BackgroundOptions => {
   if (!options) {
@@ -151,12 +154,13 @@ const watch = (record: TaskRecord, child: ChildProcess) => {
 
 export const init_background = async (overrides: Partial<BackgroundOptions> = {}) => {
   pending_starts.clear();
+  loaded = false;
   const data_file = overrides.data_file ?? storage_paths().background;
   options = {
     data_file,
     spawner: overrides.spawner ?? ((command, cwd, shell) => shell_spawners[shell](command, cwd)),
-    kill: overrides.kill ?? kill_tree,
-    kill_sync: overrides.kill_sync ?? kill_tree_sync,
+    kill: overrides.kill ?? kill_shell,
+    kill_sync: overrides.kill_sync ?? kill_shell_sync,
   };
   for (const id of pending_emits.keys()) {
     cancel_emit(id);
@@ -165,8 +169,10 @@ export const init_background = async (overrides: Partial<BackgroundOptions> = {}
   const stored = await read_json(data_file);
   if (stored.status === "corrupt") {
     console.error(`[background] ${data_file} is not valid JSON (${stored.error}), keeping a copy at ${await keep_corrupt(data_file)}`);
+    loaded = true;
     return;
   }
+  loaded = true;
   if (stored.status === "missing") {
     return;
   }
@@ -281,7 +287,7 @@ export const cancel_background = (task_id: string): BackgroundTask => {
   if (record.status !== "running") {
     return public_task(record);
   }
-  current_options().kill(record.pid);
+  current_options().kill(record.pid, record.shell);
   record.status = "cancelled";
   record.ended_at = new Date().toISOString();
   record.pid = null;
@@ -339,8 +345,9 @@ export const on_background_finished = (listener: Listener): (() => void) => {
 };
 
 export const shutdown_background_sync = () => {
+  finish_kills_sync();
   pending_starts.clear();
-  if (!options) {
+  if (!options || !loaded) {
     return;
   }
   const now = new Date().toISOString();
@@ -348,7 +355,7 @@ export const shutdown_background_sync = () => {
     if (record.status !== "running") {
       continue;
     }
-    options.kill_sync(record.pid);
+    options.kill_sync(record.pid, record.shell);
     record.status = "interrupted";
     record.ended_at = now;
     record.pid = null;

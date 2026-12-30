@@ -35,12 +35,21 @@ export const message_copy = (message: ApiMessage): ApiMessage => {
   return { ...message };
 };
 
+const forked_message = (message: ApiMessage): ApiMessage => {
+  const copy = message_copy(message);
+  if (copy.role === "user") {
+    delete copy.instruction;
+    delete copy.steer;
+  }
+  return copy;
+};
+
 export const fork_of = (request: SentRequest): Fork => {
   const [first] = request.messages;
   return {
     system: first?.role === "system" ? first.content : "",
     specs: [...request.tools],
-    messages: request.messages.slice(1).map(message_copy),
+    messages: request.messages.slice(1).map(forked_message),
     ...(request.claude_session ? { claude_session: request.claude_session } : {}),
   };
 };

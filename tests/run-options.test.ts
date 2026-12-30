@@ -64,6 +64,11 @@ const asked = (id: string): AssistantMessage => {
   return { ...assistant_message(id, ""), steps: [step] };
 };
 
+const planned = (id: string): AssistantMessage => {
+  const message = asked(id);
+  return { ...message, steps: message.steps.map((step) => ({ ...step, name: "present_plan", view: { kind: "plan", text: "1. Do it" } }) as ToolStep) };
+};
+
 const worked_chat = async (last: AssistantMessage = assistant_message("a1", "looked")): Promise<string> => {
   const meta: ChatMeta = await main.create_chat("");
   await main.append_message(meta.id, user_message("u1", "look around"));
@@ -129,11 +134,11 @@ test("follow-up turns of a pinned chat use the pinned mode and model instead of 
   assert.notEqual(unpinned.model, pinned.choice.model);
   const starts: [string, (chat_id: string) => Promise<unknown>][] = [
     ["continue", (chat_id) => main.continue_turn(chat_id)],
-    ["plan", (chat_id) => main.accept_plan(chat_id, "a1")],
+    ["plan", (chat_id) => main.accept_plan(chat_id, "a1", null)],
     ["report", (chat_id) => main.launch_internal_turn(chat_id, "agent_report", "agent finished")],
   ];
   for (const [name, start] of starts) {
-    const chat_id = await worked_chat();
+    const chat_id = await worked_chat(name === "plan" ? planned("a1") : undefined);
     main.set_run_options(chat_id, pinned);
     try {
       assert.ok(await start(chat_id), `${name} did not start a turn`);
@@ -188,6 +193,7 @@ test("answering a question with no running turn starts the new turn with the pin
 });
 
 test("with ChatGPT plan billing an unpinned answer turn keeps the model it gets with API billing and pinned options stay", async () => {
+  await main.update_settings({ model: "deepseek/deepseek-v4.1-flash-1214", effort: "high" });
   const api_chat = await worked_chat(asked("a1"));
   await main.answer_questions(api_chat, [{ id: "a1:c0_0:0", answer: "vitest" }]);
   const api_model = (await newest_turn(api_chat)).model;
@@ -199,7 +205,7 @@ test("with ChatGPT plan billing an unpinned answer turn keeps the model it gets 
     assert.equal((await newest_turn(plan_chat)).model, api_model);
     const starts: [string, () => Promise<string>, (chat_id: string) => Promise<unknown>][] = [
       ["continue", () => worked_chat(), (chat_id) => main.continue_turn(chat_id)],
-      ["plan", () => worked_chat(), (chat_id) => main.accept_plan(chat_id, "a1")],
+      ["plan", () => worked_chat(planned("a1")), (chat_id) => main.accept_plan(chat_id, "a1", null)],
       ["report", () => worked_chat(), (chat_id) => main.launch_internal_turn(chat_id, "agent_report", "agent finished")],
       ["answer", () => worked_chat(asked("a1")), (chat_id) => main.answer_questions(chat_id, [{ id: "a1:c0_0:0", answer: "vitest" }])],
     ];

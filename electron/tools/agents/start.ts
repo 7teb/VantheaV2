@@ -143,7 +143,7 @@ export const continue_agent_tool = define_tool<{ agent_id: string; prompt: strin
   spec: {
     name: "continue_agent",
     description:
-      "Start another background run of an existing agent on its kept context and return at once. Use it when the same agent benefits from what it already found. It keeps its name, topic, scope, profile, model and Fast when it was deployed with it. Tools removed with without_tools stay removed. A lead continues with what it knows about its team and can continue its members. The main agent continues a lead, not the members of its team.",
+      "Start another background run of an existing agent on its kept context and return at once. Use it when the same agent benefits from what it already found. It keeps its name, topic, scope, profile, model and Fast when it was deployed with it. When its model was replaced in the catalog by a newer one, it continues on that successor. Tools removed with without_tools stay removed. A lead continues with what it knows about its team and can continue its members. The main agent continues a lead, not the members of its team.",
     parameters: {
       type: "object",
       properties: {

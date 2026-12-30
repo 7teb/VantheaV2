@@ -22,8 +22,13 @@ export const with_text = (draft: QuestionDraft, id: string, text: string): Quest
 
 export const shown_answer = (draft: QuestionDraft, id: string): string | undefined => draft.texts[id] ?? draft.answers[id];
 
+const sent_answer = (draft: QuestionDraft, id: string): string => {
+  const confirmed = draft.answers[id] ?? "";
+  return confirmed.trim() ? draft.texts[id]?.trim() || confirmed : confirmed;
+};
+
 export const submission = (open: OpenQuestion[], draft: QuestionDraft): QuestionAnswer[] =>
-  open.map((question) => ({ id: question.id, answer: draft.answers[question.id] ?? "" }));
+  open.map((question) => ({ id: question.id, answer: sent_answer(draft, question.id) }));
 
 export const after_send = (sent: QuestionAnswer[]): QuestionDraft => ({
   current: null,

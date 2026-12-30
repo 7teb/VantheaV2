@@ -2,7 +2,7 @@ import path from "node:path";
 import { in_project, type FloorScope } from "./floor-shared.ts";
 import { shell_words, type Piece, type Word } from "./shell-words.ts";
 
-export type Walk = { scope: FloorScope; location: string | null; variables: Map<string, string>; app_variables: Set<string> };
+export type Walk = { scope: FloorScope; location: string | null; here: string | null; stack: (string | null)[]; cmd: boolean; variables: Map<string, string>; app_variables: Set<string> };
 
 export type Command = { text: string; verb: string; words: Word[]; args: Word[] };
 
@@ -94,5 +94,5 @@ export const command_of = (statement: string): Command => {
   const words = shell_words(text, "powershell");
   const at = words[0]?.raw === "&" ? 1 : 0;
   const head = words[at];
-  return { text, verb: head ? (literal(head) ?? "") : "", words, args: words.slice(at + 1) };
+  return { text, verb: head ? (literal(head) ?? "").replace(/`(.)/g, "$1") : "", words, args: words.slice(at + 1) };
 };

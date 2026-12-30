@@ -5,6 +5,7 @@ import type {
   ApprovalReply,
   InfoResult,
   ModelInfo,
+  PlanAccept,
   PromptRequest,
   PromptStarted,
   RunResult,
@@ -71,7 +72,7 @@ export type Client = {
     dismiss: (session_id: string, ids: string[], options?: CallOptions) => Promise<void>;
   };
   plan: {
-    accept: (session_id: string, message_id: string, options?: CallOptions) => Promise<PromptStarted>;
+    accept: (session_id: string, message_id: string, options?: CallOptions & Pick<PlanAccept, "call_id">) => Promise<PromptStarted>;
   };
   attachments: {
     upload: (file: Upload, options?: CallOptions) => Promise<Attachment>;
@@ -158,7 +159,7 @@ export const create_client = (config: ClientConfig): Client => {
     },
     plan: {
       accept: (session_id, message_id, options = {}) =>
-        request(config, "plan.accept", { id: session_id }, { body: { message_id }, signal: options.signal }),
+        request(config, "plan.accept", { id: session_id }, { body: { message_id, call_id: options.call_id }, signal: options.signal }),
     },
     attachments: {
       upload: (file, options = {}) =>

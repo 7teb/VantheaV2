@@ -8,17 +8,18 @@ import { Markdown } from "../../components/Markdown.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { reasoning_head } from "../chat/reasoning-head.ts";
 import { WorkingLetters } from "../../components/WorkingLetters.tsx";
+import { ThinkingTokens } from "./ThinkingTokens.tsx";
 import "./ThoughtRow.css";
 
-type ThoughtRowProps = { step: ReasoningStep; live: boolean };
+type ThoughtRowProps = { step: ReasoningStep; live: boolean; pending?: boolean; tokens?: number };
 
-export const ThoughtRow = memo(({ step, live }: ThoughtRowProps) => {
+export const ThoughtRow = memo(({ step, live, pending = false, tokens }: ThoughtRowProps) => {
   const t = use_t();
   const [open, set_open] = useState(false);
   const [seen, set_seen] = useState(false);
   const { label, expandable, working } = reasoning_head(t, step, live);
   return (
-    <div className="thought-row" data-open={expandable && open}>
+    <div className="thought-row" data-open={expandable && open} data-pending={pending || undefined}>
       <button
         type="button"
         className="tool-row-head"
@@ -36,6 +37,7 @@ export const ThoughtRow = memo(({ step, live }: ThoughtRowProps) => {
           <LabelMorph morph_key={`${working}:${label}`}>
             <WorkingLetters text={label} active={working} />
           </LabelMorph>
+          {pending && <ThinkingTokens tokens={tokens} />}
         </span>
         {expandable && <ChevronRightIcon className="tool-row-chevron" />}
       </button>

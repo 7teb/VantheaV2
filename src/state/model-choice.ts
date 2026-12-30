@@ -25,10 +25,13 @@ export const resolve_choice = (
   return chat_choice(stored, messages, catalog, settings_choice(settings));
 };
 
-export const choice_for = (chat_id: string | null): ModelChoice | null =>
+const stored_choice = (chat_id: string | null): ModelChoice | undefined =>
+  chat_id === null ? undefined : chats_store.get().list.find((chat) => chat.id === chat_id)?.choice;
+
+export const choice_for = (chat_id: string | null, stored = stored_choice(chat_id)): ModelChoice | null =>
   resolve_choice(
     chat_id,
-    chat_id === null ? undefined : chats_store.get().list.find((chat) => chat.id === chat_id)?.choice,
+    stored,
     chat_id === null ? undefined : chat_view_store.get().entries[chat_id]?.chat?.messages,
     models_store.get().catalog,
     settings_store.get(),
@@ -68,17 +71,14 @@ export const toggle_pro = (chat_id: string | null) => {
   }
 };
 
-export const toggle_tier = (chat_id: string | null, tier: SpeedTier) => {
-  const choice = choice_for(chat_id);
-  if (!choice) {
-    return;
-  }
+export const toggled_tier = (choice: ModelChoice, tier: SpeedTier): ModelChoice => {
   const { tier: current, ...rest } = choice;
-  void set_choice(chat_id, current === tier ? rest : { ...rest, tier });
+  return current === tier ? rest : { ...rest, tier };
 };
 
-export const take_new_chat_choice = (): ModelChoice | null => {
-  const choice = choice_for(null);
-  ui_store.update((state) => ({ ...state, new_chat_pro: false, new_chat_tier: null }));
-  return choice;
+export const toggle_tier = (chat_id: string | null, tier: SpeedTier) => {
+  const choice = choice_for(chat_id);
+  if (choice) {
+    void set_choice(chat_id, toggled_tier(choice, tier));
+  }
 };

@@ -127,6 +127,19 @@ test("a tab shown in the dock asks the user before leaving and follows the answe
   assert.equal(browser.message_boxes.calls.length, 2);
 });
 
+test("a page left while the window is in the tray asks nobody, and asks again once the window is open", async () => {
+  const tab = browser.open_user_tab("chat-a", "https://a.example/");
+  browser.set_viewport({ chat_id: "chat-a", rect, radius: 12 });
+  main.hide();
+  assert.equal(before_unload(tab), true);
+  assert.deepEqual(browser.message_boxes.calls, []);
+  const result = await tool("browser_tabs").execute(ctx("chat-a"), {});
+  assert.deepEqual(report_lines(result.text), [`- tab ${tab.tab_id}: beforeunload on https://a.example/: allowed by the app, the navigation went ahead`]);
+  main.show();
+  assert.equal(before_unload(tab), true);
+  assert.equal(browser.message_boxes.calls.length, 1);
+});
+
 test("a page that floods dialogs keeps the first ones, counts the rest and cuts long messages", async () => {
   const tab = browser.open_user_tab("chat-a", "https://a.example/");
   page_dialog(tab, "alert", "x".repeat(1500));

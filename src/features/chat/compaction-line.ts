@@ -27,7 +27,19 @@ const reason_keys: Record<CompactionErrorKind, MessageKey> = {
   claude_blocked: "context.reason_claude_blocked",
   claude_model: "context.reason_claude_model",
   claude_process: "context.reason_claude_process",
+  unreachable: "context.reason_unreachable",
+  no_key: "context.reason_no_key",
+  access: "context.reason_access",
+  not_found: "context.reason_not_found",
+  too_large: "context.reason_too_large",
+  unexplained: "context.reason_unexplained",
+  incomplete: "context.reason_incomplete",
+  claude_error: "context.reason_claude_error",
 };
+
+const is_reason = (value: string): value is CompactionErrorKind => Object.hasOwn(reason_keys, value);
+
+export const retry_reason = (t: Translate, reason: string): string => (is_reason(reason) ? t(reason_keys[reason]) : reason);
 
 export const compaction_key = (step: CompactionStep): MessageKey => {
   switch (step.status) {

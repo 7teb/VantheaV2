@@ -71,7 +71,7 @@ export type ApprovalReply = { approved: boolean; grant?: "once" | "prefix" | "ch
 
 export type QuestionsRequest = { answers?: QuestionAnswer[]; dismiss?: string[] };
 
-export type PlanAccept = { message_id: string };
+export type PlanAccept = { message_id: string; call_id?: string };
 
 export type ChatActivity = { turn: boolean; agents: number; workflows: number; background: number; queued: number };
 

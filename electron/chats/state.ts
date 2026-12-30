@@ -24,12 +24,15 @@ export const refs = new Map<string, number>();
 
 let dirs: ChatDirs | null = null;
 
+let loaded = false;
+
 let events: ChatEvents | null = null;
 
 export const reset_chat_state = (next_dirs: ChatDirs, next_events: ChatEvents) => {
   metas.clear();
   bodies.clear();
   refs.clear();
+  loaded = false;
   dirs = next_dirs;
   events = next_events;
 };
@@ -46,6 +49,19 @@ export const chat_events = (): ChatEvents => {
     throw new Error("chats used before init_chats");
   }
   return events;
+};
+
+export const mark_chats_loaded = () => {
+  loaded = true;
+};
+
+export const chats_loaded = (): boolean => loaded;
+
+export const announce = (chat_id: string) => {
+  const meta = metas.get(chat_id);
+  if (meta) {
+    chat_events().changed({ ...meta });
+  }
 };
 
 export const sorted_metas = (): ChatMeta[] => [...metas.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at));

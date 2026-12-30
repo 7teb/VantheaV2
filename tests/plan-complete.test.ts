@@ -74,7 +74,7 @@ test("a non-OpenAI model id is refused before any request", async () => {
   await with_source(source, () =>
     assert.rejects(
       complete_plan({ model_id: "google/gemini-3-flash", messages: [{ role: "user", content: "x" }] }, undefined, fake.transport),
-      (error: unknown) => error instanceof ModelError && error.kind === "bad_request",
+      (error: unknown) => error instanceof ModelError && error.kind === "plan_model",
     ),
   );
   assert.equal(fake.sent.length, 0);

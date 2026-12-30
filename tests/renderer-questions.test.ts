@@ -81,6 +81,28 @@ test("a submission covers every open question in order and sends skipped and unv
   assert.deepEqual(submission([], draft), []);
 });
 
+test("an answered question that was edited again is sent with the text its form shows, cleared text falls back to the answer", async (t) => {
+  const sent: unknown[] = [];
+  const dom = install_dom({ ...quiet_vx, invoke: async (_name, _chat_id, answers) => void sent.push(answers) });
+  t.after(dom.restore);
+  const client = await bundle(['export * from "./src/state/questions.ts";'], []);
+  const pair = [open_question(0), open_question(1, [])];
+  const [first, second] = pair.map((question) => question.id);
+  client.record_answer("c1", pair, first, "yes");
+  client.show_question("c1", first);
+  client.record_text("c1", first, " port 7070 ");
+  client.show_question("c1", second);
+  assert.equal(shown_answer(client.question_drafts_store.get().c1, first), " port 7070 ");
+  assert.deepEqual(await client.submit_answers("c1", pair, second, "done"), { ok: true });
+  assert.deepEqual(sent, [[{ id: first, answer: "port 7070" }, { id: second, answer: "done" }]]);
+  assert.deepEqual(client.question_drafts_store.get().c1, { current: null, answers: { [first]: "port 7070", [second]: "done" }, texts: {} });
+
+  const answered = with_answer(pair, empty_draft, first, "yes");
+  assert.equal(submission(pair, with_text(answered, first, "   "))[0].answer, "yes");
+  assert.equal(submission(pair, with_text(answered, first, ""))[0].answer, "yes");
+  assert.equal(submission(pair, with_text(with_answer(pair, empty_draft, first, ""), first, "never confirmed"))[0].answer, "");
+});
+
 test("after a send only the given answers stay, so a reopened question shows them again from the first one", () => {
   const sent = [
     { id: "a1:c0_0:0", answer: "yes" },

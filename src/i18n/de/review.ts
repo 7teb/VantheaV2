@@ -21,7 +21,7 @@ export const review: Record<keyof typeof en, string> = {
   "review.failure_rate_limited": "Der Anbieter drosselt die automatische Prüfung gerade. Es wurde noch nichts ausgeführt.",
   "review.failure_auth": "Es ist kein gültiger OpenRouter-API-Schlüssel hinterlegt, daher kann die automatische Prüfung nicht laufen. Hinterlege einen in den Einstellungen.",
   "review.failure_credits": "Das OpenRouter-Konto hat kein Guthaben mehr für die automatische Prüfung. Es wurde noch nichts ausgeführt.",
-  "review.failure_refused": "Der Anbieter des Prüfmodells hat die Prüfung dieser Anfrage verweigert. Es wurde noch nichts ausgeführt.",
+  "review.failure_refused": "Das Prüfmodell oder ein Sicherheitsfilter hat die Prüfung dieser Anfrage abgelehnt. Es wurde noch nichts ausgeführt.",
   "review.failure_too_large": "Die Prüfanfrage ist zu groß für das Prüfmodell. Es wurde noch nichts ausgeführt.",
   "review.failure_unreadable": "Die automatische Prüfung hat keine verwertbare Antwort geliefert. Es wurde noch nichts ausgeführt.",
   "review.failure_plan_auth": "Die ChatGPT-Anmeldung fehlt oder ist abgelaufen, daher kann die automatische Prüfung nicht laufen. Es wurde noch nichts ausgeführt.",

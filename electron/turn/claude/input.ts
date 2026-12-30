@@ -12,10 +12,11 @@ export type Priority = "now" | "next";
 
 export type InputChannel = {
   prompt: AsyncIterable<SDKUserMessage>;
-  send: (blocks: UserBlock[], sender: Sender, priority?: Priority) => void;
+  send: (blocks: UserBlock[], sender: Sender, priority?: Priority, messages?: ApiMessage[]) => void;
   command: (text: string) => void;
   acknowledge: (uuids: readonly string[]) => void;
   pending: () => boolean;
+  unread: () => ApiMessage[];
   end: () => void;
 };
 
@@ -29,7 +30,7 @@ export type Feeder = {
 
 export const create_input_channel = (): InputChannel => {
   const buffer: SDKUserMessage[] = [];
-  const pending = new Set<string>();
+  const pending = new Map<string, ApiMessage[]>();
   let waiting: ((result: IteratorResult<SDKUserMessage>) => void) | null = null;
   let ended = false;
 
@@ -74,10 +75,10 @@ export const create_input_channel = (): InputChannel => {
 
   return {
     prompt: { [Symbol.asyncIterator]: () => iterator },
-    send: (blocks, sender, priority = "next") => {
+    send: (blocks, sender, priority = "next", messages = []) => {
       const uuid = randomUUID();
       if (sender !== "opening") {
-        pending.add(uuid);
+        pending.set(uuid, messages);
       }
       deliver({
         type: "user",
@@ -96,21 +97,23 @@ export const create_input_channel = (): InputChannel => {
       }
     },
     pending: () => pending.size > 0,
+    unread: () => [...pending.values()].flat(),
     end,
   };
 };
 
 const sender_of = (message: ApiMessage): Sender => (message.role === "user" && message.steer ? "user" : "app");
 
-const by_sender = (messages: ApiMessage[]): { sender: Sender; blocks: UserBlock[] }[] => {
-  const groups: { sender: Sender; blocks: UserBlock[] }[] = [];
+const by_sender = (messages: ApiMessage[]): { sender: Sender; blocks: UserBlock[]; messages: ApiMessage[] }[] => {
+  const groups: { sender: Sender; blocks: UserBlock[]; messages: ApiMessage[] }[] = [];
   for (const message of messages) {
     const sender = sender_of(message);
     const last = groups.at(-1);
     if (last?.sender === sender) {
       last.blocks.push(...message_blocks(message));
+      last.messages.push(message);
     } else {
-      groups.push({ sender, blocks: message_blocks(message) });
+      groups.push({ sender, blocks: message_blocks(message), messages: [message] });
     }
   }
   return groups;
@@ -140,8 +143,8 @@ export const create_feeder = (session: TurnSession, channel: InputChannel, round
     if (!messages.length) {
       return;
     }
-    for (const { sender, blocks } of by_sender(messages)) {
-      channel.send(blocks, sender, priority);
+    for (const group of by_sender(messages)) {
+      channel.send(group.blocks, group.sender, priority, group.messages);
     }
     rounds.hold(messages);
   };

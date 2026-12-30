@@ -115,6 +115,8 @@ export const write_terminal = (tab_id: string, data: string) => {
   const pty_id = pty_ids.get(tab_id);
   if (pty_id) {
     api.send("terminal:input", pty_id, data);
+  } else if (find_tab(tab_id)?.status === "starting") {
+    pending_input.set(tab_id, `${pending_input.get(tab_id) ?? ""}${data}`);
   }
 };
 
@@ -132,12 +134,7 @@ export const run_in_terminal = (command: string) => {
   const tab_id = active && (active.status === "running" || active.status === "starting") ? active.id : add_terminal_tab(active_chat_id, project_path);
   select_terminal_tab(tab_id);
   open_dock("terminal");
-  const input = `${command}\r`;
-  if (pty_ids.has(tab_id)) {
-    write_terminal(tab_id, input);
-    return;
-  }
-  pending_input.set(tab_id, `${pending_input.get(tab_id) ?? ""}${input}`);
+  write_terminal(tab_id, `${command}\r`);
 };
 
 const release_tab = (tab_id: string) => {

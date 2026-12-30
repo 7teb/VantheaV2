@@ -81,9 +81,13 @@ test("without a known code the status decides", () => {
   assert.equal(kind_of(500, null), "provider_unavailable");
   assert.equal(kind_of(503, body("", "direct routing unavailable")), "provider_unavailable");
   assert.equal(kind_of(400, body("", "Unsupported parameter: temperature")), "bad_request");
-  assert.equal(kind_of(422, null), "bad_request");
+  assert.equal(kind_of(422, null), "unexplained");
+  assert.equal(kind_of(413, null), "too_large");
   assert.equal(kind_of(null, body("weird_code")), "bad_request");
-  assert.equal(kind_of(null, null), "bad_request");
+  assert.equal(kind_of(null, null), "unexplained");
+  const bare = plan_error(400, read_plan_error("Bad Request"), context);
+  assert.equal(bare.kind, "unexplained");
+  assert.match(bare.message, /^ChatGPT plan 400: Bad Request\. .*sign-in has just expired/);
 });
 
 test("the message names the status, detail and request id, redacts the token and is cut", () => {

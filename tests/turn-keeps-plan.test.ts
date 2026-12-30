@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { build, type Plugin } from "esbuild";
-import type { AssistantMessage, Message } from "../shared/chat.ts";
+import type { AssistantMessage, CompactionStep, Message, UserOrigin } from "../shared/chat.ts";
 import { assistant_message, chat_dirs_in, make_root, user_message } from "./fixtures/legacy/harness.ts";
 
 const stubs: Record<string, string> = {
@@ -28,7 +28,7 @@ before(async () => {
   const built = await build({
     stdin: {
       contents: [
-        'export { continue_turn, edit_turn } from "./electron/turn/run.ts";',
+        'export { continue_turn, edit_turn, launch_internal_turn, start_internal_turn } from "./electron/turn/run.ts";',
         'export { append_message, create_chat, flush_all_sync, get_chat, init_chats } from "./electron/chats/store.ts";',
         'export { set_storage_root } from "./electron/storage/paths.ts";',
       ].join("\n"),
@@ -89,4 +89,36 @@ test("an edited or regenerated message runs in the mode its own answer had", asy
   assert.equal(await edited_plan(later, "u1"), true);
   assert.equal(await edited_plan(later, "u2"), false);
   assert.equal(await edited_plan([user_message("u1", "just do it"), answered("a1", false), user_message("u2", "plan it"), answered("a2", true)], "u1"), false);
+});
+
+const event_origins: UserOrigin[] = ["background", "agent_report", "agent_update", "workflow"];
+
+const after_event = (messages: Message[], origin: UserOrigin = "agent_report") => started_plan(messages, (chat_id) => main.start_internal_turn(chat_id, origin, "the build ended"));
+
+const compacted = (id: string, steps: CompactionStep[]): AssistantMessage => ({ ...assistant_message(id, "", steps.length ? "done" : "failed"), plan: false, steps });
+
+test("a result that arrives after a plan-mode turn starts the follow-up in plan mode", async () => {
+  for (const origin of event_origins) {
+    assert.equal(await after_event([user_message("u1", "plan it"), answered("a1", true)], origin), true, origin);
+  }
+  const chained: Message[] = [user_message("u1", "plan it"), answered("a1", true), { ...user_message("u2", "the search ended"), origin: "background" }, answered("a2", true)];
+  assert.equal(await after_event(chained), true);
+});
+
+test("a compaction between the plan-mode turn and the result does not end plan mode", async () => {
+  const step: CompactionStep = { id: "compaction:0", round: 0, kind: "compaction", source: "manual", status: "done" };
+  const planned: Message[] = [user_message("u1", "plan it"), answered("a1", true)];
+  assert.equal(await after_event([...planned, compacted("c1", [step])]), true);
+  assert.equal(await after_event([...planned, compacted("c1", [])]), true);
+});
+
+test("a result after an accepted plan or a normal turn starts the follow-up with write access", async () => {
+  const accepted: Message[] = [user_message("u1", "plan it"), answered("a1", true), { ...user_message("u2", "Implement"), origin: "plan_accept" }, answered("a2", false)];
+  assert.equal(await after_event(accepted), false);
+  assert.equal(await after_event([user_message("u1", "just do it"), answered("a1", false)]), false);
+});
+
+test("a scheduled run stays out of plan mode after a plan-mode turn in its chat", async () => {
+  const run = (chat_id: string) => main.launch_internal_turn(chat_id, "scheduled", "check the news").then((launched: { started: { message_id: string } }) => launched.started);
+  assert.equal(await started_plan([user_message("u1", "plan it"), answered("a1", true)], run), false);
 });

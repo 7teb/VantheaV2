@@ -27,6 +27,21 @@
     visibility: hidden;
   }
 
+  .tooltip[data-note] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 6px 11px 7px;
+  }
+
+  .tooltip[data-note] .tooltip-label {
+    font-weight: var(--weight-semibold);
+  }
+
+  .tooltip-note {
+    color: var(--text-secondary);
+  }
+
   .tooltip-label {
     overflow-wrap: anywhere;
     white-space: pre-line;

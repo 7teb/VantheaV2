@@ -3,10 +3,15 @@ import { catalog_choice, chat_choice, settings_choice, with_choice, type ModelCh
 import { billing_catalog } from "../billing/catalog.ts";
 import { claude_plan_serves } from "../billing/claude.ts";
 import { get_chat } from "../chats/store.ts";
+import type { WindowedModel } from "../context/window.ts";
 import { model_catalog } from "../model/catalog-file.ts";
 import { context_model } from "../settings/model-context.ts";
 import { get_settings } from "../settings/store.ts";
 import { run_options } from "./run-options.ts";
+
+export const sized_model = (listed: ModelEntry): WindowedModel => ({ ...context_model(listed), window: listed.context_length });
+
+export const agent_models = async (): Promise<WindowedModel[]> => (await billing_catalog()).models.map(sized_model);
 
 export const turn_model = async (stored: ModelChoice): Promise<ModelEntry> => {
   const catalog = await billing_catalog();
@@ -15,7 +20,7 @@ export const turn_model = async (stored: ModelChoice): Promise<ModelEntry> => {
   if (!listed) {
     throw new Error(`model ${choice.model} is not in the catalog`);
   }
-  return with_choice(context_model(listed), choice, catalog);
+  return with_choice(sized_model(listed), choice, catalog);
 };
 
 export const chat_request = async (chat_id: string): Promise<{ choice: ModelChoice; mode: SendRequest["mode"] }> => {

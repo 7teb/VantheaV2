@@ -1,12 +1,13 @@
 import type { PermissionMode } from "../../shared/chat.ts";
 import type { AgentProfile, AgentRunSummary, AgentSummary } from "../../shared/ipc/work.ts";
-import { listed_model, model_listing, with_choice, type ModelEntry, type ModelListing, type PlanServing } from "../../shared/models.ts";
+import { listed_model, model_listing, resolve_effort, successor_id, with_choice, type ModelEntry, type ModelListing, type PlanServing } from "../../shared/models.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { no_stored_context, type StoredContext } from "../context/calibration.ts";
 import { max_running_agents, user_config_file } from "../settings/user-config.ts";
 import { until_aborted } from "../model/transport.ts";
 import type { ApiMessage } from "../model/types.ts";
 import type { ReviewModelCall, SideModelCall, Tool, ToolProfile } from "../tools/types.ts";
+import { drop_reasoning_after } from "../context/images.ts";
 import { without_media } from "../turn/carriers.ts";
 import type { ClaudeTurnInput } from "../turn/claude/drive.ts";
 import type { ReasoningStatusCall, StreamFn, TurnSession } from "../turn/session.ts";
@@ -17,23 +18,22 @@ import { deliver_to, on_peer_ended, return_undelivered } from "./peers.ts";
 import type { Fork } from "./fork.ts";
 import { forget_chat_questions, sync_open_questions } from "./questions.ts";
 import { current_run, is_running, public_run, public_summary, type AgentRecord } from "./records.ts";
-import { deliver_report, drop_agent_notes, hold_report, wake_idle } from "./reports.ts";
+import { deliver_report, drop_agent_notes, wake_idle } from "./reports.ts";
+import { restore_context } from "./restore-context.ts";
 import { label_of, profile_text } from "./roster.ts";
+import { hold_interrupt_notices } from "./interrupt-notices.ts";
 import { drive, lead_report, with_open_questions } from "./run-drive.ts";
 import { parent_tools } from "./session.ts";
-import { lead_of, parent_key, running_members, team_members } from "./team.ts";
+import { lead_of, parent_key, running_members } from "./team.ts";
 import type { WorkflowAgentLink } from "./workflow-agent.ts";
 import {
   begin_run,
   chat_agents,
-  clear_interrupt_notices,
   create_agent,
   end_run,
   flag_interrupt_notice,
   get_agent, retain_agent,
   init_agent_store,
-  interrupt_notices,
-  load_context,
   remove_agents,
   running_in_chat,
   save_index_sync,
@@ -77,41 +77,6 @@ const current_deps = (): AgentDeps => {
   return deps;
 };
 
-const interrupt_reason = (lead: AgentRecord, flagged: AgentRecord[]): string => {
-  const team = team_members(lead);
-  const interrupted = team.filter((member) => flagged.includes(member));
-  const labels = interrupted.length ? `: ${interrupted.map(label_of).join(", ")}` : "";
-  return `error app_closed: The app was closed while this lead and its team were running. ${interrupted.length} of its ${team.length} members were interrupted with it${labels}. get_agent_status with the lead's agent_id lists the team; continue_agent on the lead continues it with its team knowledge, and it can continue its members.`;
-};
-
-const hold_interrupt_notices = () => {
-  const flagged = interrupt_notices();
-  const covered = new Set<AgentRecord>();
-  for (const lead of flagged) {
-    const run = current_run(lead);
-    if (lead.profile !== "lead" || !run) {
-      continue;
-    }
-    for (const record of [lead, ...team_members(lead)]) {
-      covered.add(record);
-    }
-    hold_report({
-      chat_id: lead.chat_id,
-      agent_id: lead.agent_id,
-      run_id: run.run_id,
-      name: lead.name,
-      profile: profile_text(lead),
-      model: lead.model,
-      status: "interrupted",
-      started_at: run.started_at,
-      ended_at: run.ended_at ?? run.started_at,
-      report_path: null,
-      stop_reason: interrupt_reason(lead, flagged),
-    });
-  }
-  clear_interrupt_notices(flagged.filter((record) => !covered.has(record)).map((record) => record.agent_id));
-};
-
 export const init_agents = async (options: AgentDeps): Promise<void> => {
   deps = options;
   await init_agent_store(options.dir);
@@ -132,6 +97,11 @@ export const find_agent_model = async (id: string): Promise<ModelEntry> => liste
 export const agent_model_id = async (id: string): Promise<string> => {
   const listed = await agent_listing(id);
   return listed.tier === "flex" ? id : listed_model(listed).id;
+};
+
+const replaced_model = async (id: string): Promise<string | null> => {
+  const models = await current_deps().models();
+  return model_listing(models, id) ? null : successor_id(models, id);
 };
 
 export const find_fast_model = async (id: string): Promise<ModelEntry | null> => {
@@ -252,21 +222,28 @@ export const continue_agent = async (agent: AgentRecord, request: RunContext, si
   ensure_continuable(agent, request.project_root);
   const release = retain_agent(agent);
   try {
-    const model = (agent.fast ? await find_fast_model(agent.model) : null) ?? (await find_agent_model(agent.model));
+    const successor = await replaced_model(agent.model);
+    const model_id = successor ?? agent.model;
+    const model = (agent.fast ? await find_fast_model(model_id) : null) ?? (await find_agent_model(model_id));
     const previous = current_run(agent);
     const pending = previous && live_run(previous.run_id);
     if (pending) {
       await (signal ? until_aborted(() => pending.done, signal) : pending.done);
       if (pending.removed) throw new Error(`Agent ${agent.agent_id} is no longer available.`);
     }
-    const saved = await load_context(agent);
+    const saved = await restore_context(agent);
     const seen = model.vision ? saved : without_media(saved, "image_url");
     const context = model.audio ? seen : without_media(seen, "input_audio");
-    const stored = await stored_agent_context(agent);
+    const stored = successor ? no_stored_context : await stored_agent_context(agent);
     ensure_continuable(agent, request.project_root);
     ensure_capacity(agent.chat_id);
     ensure_lead_live(lead_of(agent));
     signal?.throwIfAborted();
+    if (successor) {
+      drop_reasoning_after(context, -1);
+      agent.model = successor;
+      agent.effort = resolve_effort(model, agent.effort);
+    }
     return launch(agent, request, model, context, stored);
   } finally {
     release();

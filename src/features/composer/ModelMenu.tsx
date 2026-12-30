@@ -1,23 +1,30 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { chatgpt_usage_url, type ChatgptAccount } from "../../../shared/chatgpt.ts";
 import type { ModelCatalog, ModelChoice, ModelEntry } from "../../../shared/models.ts";
 import { class_names } from "../../components/class-names.ts";
 import { Floating } from "../../components/Floating.tsx";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, OpenAiIcon } from "../../components/icons.tsx";
-import { LabelMorph } from "../../components/LabelMorph.tsx";
+import { ChevronLeftIcon, OpenAiIcon } from "../../components/icons.tsx";
 import { menu_keys, move_focus } from "../../components/Menu.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { open_external } from "../../state/chat-actions.ts";
 import { chatgpt_store } from "../../state/chatgpt.ts";
+import { toggled_tier } from "../../state/model-choice.ts";
 import { open_settings } from "../../state/ui.ts";
 import { use_store } from "../../state/use-store.ts";
 import { ClaudePlanFooter } from "./ClaudePlanFooter.tsx";
 import { effort_label } from "./composer-hooks.ts";
+import { EffortHead } from "./EffortHead.tsx";
 import { EffortSlider } from "./EffortSlider.tsx";
 import { choice_view, runs_on_claude_plan, runs_on_plan, with_model } from "./model-menu.ts";
+import { ModelRows, ProviderRows } from "./ModelRows.tsx";
+import { ProviderMark } from "./ProviderMark.tsx";
+import { provider_groups, type ProviderGroup } from "./provider-groups.ts";
+import { use_menu_room } from "./use-menu-room.ts";
 import "./ModelMenu.css";
 
-export type ModelMenuView = "effort" | "models";
+type Page = "effort" | "models";
+
+export type ModelMenuView = Page | { provider: string };
 
 type ModelMenuProps = {
   open: boolean;
@@ -30,9 +37,9 @@ type ModelMenuProps = {
   on_close: () => void;
 };
 
-type Heights = Record<ModelMenuView, number>;
+type Heights = Record<Page, number>;
 
-const effort_targets = ".model-menu-toggle, .effort-slider-input";
+const effort_targets = ".model-menu-fast, .model-menu-toggle, .effort-slider-input";
 
 const plan_text = (account: ChatgptAccount | null) => {
   if (account?.status !== "signed_in") {
@@ -79,16 +86,24 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
   const models_panel = useRef<HTMLDivElement>(null);
   const [heights, set_heights] = useState<Heights | null>(null);
   const [preview, set_preview] = useState<string | null>(null);
-  const { model, effort, major } = choice_view(catalog, choice);
-  const on_plan = runs_on_plan(catalog, model);
-  const on_claude_plan = runs_on_claude_plan(catalog, model);
+  const { model, effort } = choice_view(catalog, choice);
+  const shown_model = choice.tier === "fast" ? choice_view(catalog, toggled_tier(choice, "fast")).model : model;
+  const last_provider = useRef<string | null>(null);
+  const groups = useMemo(() => provider_groups(catalog.models, model?.provider), [catalog.models, model?.provider]);
+  const group = typeof view === "object" ? groups.find((entry) => entry.name === view.provider) : undefined;
+  const show_plan = !group || group.name === model?.provider;
+  const on_plan = show_plan && runs_on_plan(catalog, model);
+  const on_claude_plan = show_plan && runs_on_claude_plan(catalog, model);
   const efforts = model?.efforts ?? [];
   const has_slider = efforts.length > 1;
-  const shown: ModelMenuView = has_slider ? view : "models";
+  const shown: Page = has_slider && view === "effort" ? "effort" : "models";
+  const heading = group?.name ?? t("composer.model_providers");
   if (preview !== null && (preview === effort || !open)) {
     set_preview(null);
   }
   const shown_effort = preview ?? effort;
+
+  use_menu_room(open, anchor, models_panel);
 
   useLayoutEffect(() => {
     const effort_node = effort_panel.current;
@@ -105,32 +120,54 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
     observer.observe(effort_node);
     observer.observe(models_node);
     return () => observer.disconnect();
-  }, [open]);
+  }, [open, group, on_plan, on_claude_plan]);
 
   useEffect(() => {
     if (!open) {
+      last_provider.current = null;
       return;
     }
     if (shown === "effort") {
       effort_panel.current?.querySelector<HTMLElement>(".effort-slider-input")?.focus({ preventScroll: true });
       return;
     }
-    const panel = models_panel.current;
-    const row = panel?.querySelector<HTMLElement>('.menu-item[aria-checked="true"]') ?? panel?.querySelector<HTMLElement>(".menu-item");
-    if (!panel || !row) {
+    const rows = models_panel.current?.querySelector<HTMLElement>(".model-menu-rows");
+    if (!rows) {
       return;
     }
-    panel.scrollTop = row.offsetTop - (panel.clientHeight - row.offsetHeight) / 2;
-    row.focus({ preventScroll: true });
-  }, [open, shown]);
+    const left = group ? null : last_provider.current;
+    const row =
+      (left && rows.querySelector<HTMLElement>(`[data-provider="${CSS.escape(left)}"]`)) ||
+      (rows.querySelector<HTMLElement>('[aria-checked="true"]') ?? rows.querySelector<HTMLElement>(".menu-item"));
+    if (!row) {
+      return;
+    }
+    const focus = () => {
+      rows.scrollTop = row.offsetTop - (rows.clientHeight - row.offsetHeight) / 2;
+      row.focus({ preventScroll: true });
+    };
+    if (row.closest('[data-placed="false"]')) {
+      const frame = requestAnimationFrame(focus);
+      return () => cancelAnimationFrame(frame);
+    }
+    focus();
+  }, [open, shown, group]);
+
+  const browse = (picked: ProviderGroup) => {
+    last_provider.current = picked.icon;
+    on_view({ provider: picked.name });
+  };
 
   const back = () => {
-    if (has_slider) {
+    if (group) {
+      on_view("models");
+    } else if (has_slider) {
       on_view("effort");
     }
   };
 
   const pick_model = (entry: ModelEntry) => {
+    last_provider.current = null;
     set_preview(null);
     on_choice(with_model(choice, entry));
     if (entry.efforts.length > 1) {
@@ -157,6 +194,11 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
       if (step !== undefined && models_panel.current) {
         event.preventDefault();
         move_focus(models_panel.current, step);
+        return;
+      }
+      if (event.key === "ArrowRight" && event.target instanceof HTMLButtonElement && event.target.hasAttribute("data-provider")) {
+        event.preventDefault();
+        event.target.click();
         return;
       }
       if (event.key === "ArrowLeft" || event.key === "Backspace") {
@@ -191,26 +233,17 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
       className={class_names("menu composer-menu model-menu", (on_plan || on_claude_plan) && "has-plan-footer")}
       role="menu"
       label={t("composer.model_select")}
-      min_width={260}
       on_key_down={on_key_down}
     >
       <div className="model-menu-views" data-view={shown} style={heights ? { height: heights[shown] } : undefined}>
         <div ref={effort_panel} className="model-menu-view" data-active={shown === "effort"} inert={shown !== "effort"}>
-          <div className="model-menu-head">
-            <button type="button" role="menuitem" aria-haspopup="menu" tabIndex={-1} className="model-menu-toggle" onClick={() => on_view("models")}>
-              <span className="model-menu-current">
-                <span className="model-menu-current-model">{model?.label ?? t("composer.model_fallback")}</span>
-                {has_slider && (
-                  <span className="model-menu-current-effort" data-major={major}>
-                    <LabelMorph morph_key={shown_effort}>{effort_label(t, shown_effort)}</LabelMorph>
-                  </span>
-                )}
-                <span className="model-menu-chevron">
-                  <ChevronRightIcon size={12} />
-                </span>
-              </span>
-            </button>
-          </div>
+          <EffortHead
+            effort={shown_effort}
+            model={shown_model?.label ?? t("composer.model_fallback")}
+            fast={model?.tiers?.fast ? choice.tier === "fast" : null}
+            on_fast={() => on_choice(toggled_tier(choice, "fast"))}
+            on_models={() => on_view("models")}
+          />
           {has_slider && (
             <EffortSlider
               index={Math.max(0, efforts.indexOf(shown_effort))}
@@ -227,30 +260,29 @@ export const ModelMenu = ({ open, anchor, catalog, choice, view, on_view, on_cho
           data-active={shown === "models"}
           inert={shown !== "models"}
           role="group"
-          aria-label={t("composer.model_model")}
+          aria-label={heading}
         >
-          {has_slider ? (
-            <button type="button" tabIndex={-1} className="menu-section-label model-menu-back" aria-label={t("commands.back")} onClick={back}>
-              <ChevronLeftIcon />
-              <span>{t("composer.model_model")}</span>
+          {group || has_slider ? (
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="menu-section-label model-menu-back"
+              aria-label={`${t("commands.back")} · ${t(group ? "composer.model_providers" : "composer.model_effort")}`}
+              onClick={back}
+            >
+              <ChevronLeftIcon size={14} />
+              {group && <ProviderMark id={group.icon} size={16} />}
+              <span>{heading}</span>
             </button>
           ) : (
-            <div className="menu-section-label">{t("composer.model_model")}</div>
+            <div className="menu-section-label">{heading}</div>
           )}
-          {catalog.models.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={entry.id === choice.model}
-              tabIndex={-1}
-              className="menu-item"
-              onClick={() => pick_model(entry)}
-            >
-              <span className="menu-item-label">{entry.label}</span>
-              <span className="menu-item-check">{entry.id === choice.model && <CheckIcon />}</span>
-            </button>
-          ))}
+          {group ? (
+            <ModelRows key={group.name} models={group.models} chosen={choice.model} on_pick={pick_model} />
+          ) : (
+            <ProviderRows groups={groups} current={model?.provider} on_browse={browse} />
+          )}
         </div>
       </div>
       {on_plan && <PlanFooter on_close={on_close} />}

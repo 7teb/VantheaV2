@@ -7,7 +7,7 @@ import { read_remotes, type RemotesRead } from "./remotes.ts";
 import { detect_repo, entry_kind, git_location, type GitLocation, type RepoDetect, type RepoPaths } from "./repo.ts";
 import type { GitConfigPair, GitTool, GitVersion } from "./run.ts";
 import { run_status } from "./status.ts";
-import { watch_git_dirs, type GitDirWatch, type GitWatchDir, type GitWatchKind } from "./watch.ts";
+import { watch_git_dirs, type WatchGitDirs } from "./watch.ts";
 
 export type GitReaders = {
   tool: (needed: GitVersion, registry: boolean) => Promise<GitFound>;
@@ -18,7 +18,7 @@ export type GitReaders = {
   operation: (git_dir: string) => Promise<GitOperation | null>;
   refs: (tool: GitTool, root: string, git_dir: string, config: GitConfigPair[], signal: AbortSignal) => Promise<RefsRead>;
   remotes: (tool: GitTool, root: string, config: GitConfigPair[], signal: AbortSignal) => Promise<RemotesRead>;
-  watch: (dirs: GitWatchDir[], on_kinds: (kinds: GitWatchKind[]) => void, on_error: () => void) => GitDirWatch;
+  watch: WatchGitDirs;
   entry_kind: (file: string) => Promise<"file" | "dir" | null>;
 };
 

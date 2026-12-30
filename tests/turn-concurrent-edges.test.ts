@@ -18,7 +18,7 @@ const open_statuses = ["drafting", "queued", "running", "awaiting_approval"];
 
 const real_approvals = (h: Harness, key: string) => {
   h.session.chat_id = key;
-  h.session.wait_decision = (call_id, request, on_hold) => wait_for_decision({ key, chat_id: key, call_id, request, signal: h.controller.signal, on_hold });
+  h.session.wait_decision = (call_id, request, on_update) => wait_for_decision({ key, chat_id: key, call_id, request, signal: h.controller.signal, on_update });
 };
 
 const tool_steps = (h: Harness) => transcript(h.events).steps.flatMap((step) => (step.kind === "tool" ? [step] : []));

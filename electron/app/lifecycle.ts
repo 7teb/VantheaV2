@@ -37,7 +37,6 @@ import { forget_answers, settle_answers } from "../questions/answers.ts";
 import { get_secret, get_settings, on_settings_changed, update_settings } from "../settings/store.ts";
 import { ensure_user_config } from "../settings/user-config.ts";
 import { side_model } from "../side/model.ts";
-import { context_model } from "../settings/model-context.ts";
 import { reasoning_status_call } from "../side/reasoning-status.ts";
 import { review_call } from "../side/review.ts";
 import { vision_analyzer } from "../side/vision.ts";
@@ -51,7 +50,7 @@ import { init_git_bash } from "../shell/git-bash.ts";
 import { system_probe } from "../shell/git-bash-probe.ts";
 import { init_persistence } from "../storage/init.ts";
 import { flush_pending_sync } from "../storage/json-file.ts";
-import { resolve_data_root, sweep_old_root } from "../storage/location.ts";
+import { require_data_drive, resolve_data_root, sweep_old_root } from "../storage/location.ts";
 import { path_within, remove_retired_snapshots, storage_paths } from "../storage/paths.ts";
 import { load_scheduled_tasks, stop_scheduled_tasks } from "../scheduled/index.ts";
 import { forget_scheduled_chat } from "../scheduled/store.ts";
@@ -62,6 +61,7 @@ import { init_turn_diffs, turn_diffs } from "../turn-diff/index.ts";
 import { run_claude_turn } from "../turn/claude/drive.ts";
 import { set_event_notes_hook, set_turn_finished_hook } from "../turn/drive.ts";
 import { forget_run_options } from "../turn/run-options.ts";
+import { agent_models } from "../turn/request.ts";
 import { interrupt_all_turns, stop_turn } from "../turn/run.ts";
 import { cancel_suggestion, cancel_suggestions } from "../suggest/index.ts";
 import { release_worktree } from "../worktrees/remove.ts";
@@ -179,6 +179,7 @@ const open_storage = async (storage_root: string | undefined): Promise<string | 
   }
   const user_data = path.join(app.getPath("appData"), "VantheaX");
   const resolved = await run_step("data folder", () => resolve_data_root(user_data));
+  await require_data_drive(resolved.root);
   await run_step("storage", () => init_persistence(user_data, resolved.root));
   if (!path_within(user_data, resolved.root)) {
     set_guarded_roots([resolved.root]);
@@ -228,7 +229,7 @@ export const init_services = async (options: { storage_root?: string } = {}): Pr
       resolve_tools: (profile, settings, model) => tools_for(profile, settings, model),
       side_model,
       review_call,
-      models: async () => (await billing_catalog()).models.map(context_model),
+      models: agent_models,
       plan: billing_catalog,
       reasoning_status: reasoning_status_call,
       claude_turn: run_claude_turn,

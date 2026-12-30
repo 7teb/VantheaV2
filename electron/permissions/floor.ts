@@ -12,18 +12,22 @@ import {
   is_system_path,
   partition_reason,
   shadow_reason,
+  started_program_reason,
   system_delete_reason,
   system_variable_reason,
+  wildcard_hits_app,
   type FloorScope,
+  type Wildcards,
 } from "./floor-shared.ts";
 import { posix_floor_reason } from "./floor-posix.ts";
 import { assignment, command_of, expand, joined_literal, literal, resolve_target, unexplained, uses_app_variable, variable_use, type Command, type Walk } from "./floor-targets.ts";
 import { writes_into_app } from "./floor-writes.ts";
 import { resolved_floor, type FloorAnalysis } from "./resolved-floor.ts";
 import { literal_view } from "./floor-quotes.ts";
-import { flag_name, is_flag, move_sources } from "./powershell-move.ts";
+import { filters_files, flag_name, is_flag, literal_paths, move_sources, recurses, selects_files } from "./powershell-move.ts";
 import { shell_words, type Word } from "./shell-words.ts";
-import { quote_of, split_pipelines, split_statements, statement_parts, type Dialect, type StatementElement } from "./statements.ts";
+import { plain_cmd } from "./cmd-text.ts";
+import { quote_of, split_nested, split_statements, statement_parts, type Dialect, type NestedStatement, type StatementElement } from "./statements.ts";
 
 export type { FloorScope } from "./floor-shared.ts";
 
@@ -42,6 +46,14 @@ const pipeline_item = /\$(?:_|psitem)\b/i;
 const loop_header = /^\s*\$([a-z_]\w*)\s+in\s+([\s\S]+)$/i;
 
 const location_verb = /^(?:cd|chdir|set-location|sl|push-location|pushd)$/i;
+
+const push_verb = /^(?:push-location|pushd)$/i;
+
+const pop_verb = /^(?:pop-location|popd)$/i;
+
+const start_verb = /^(?:start-process|saps|start)$/i;
+
+const start_switch = /^-(?:wait|passthru|nonewwindow|usenewenvironment)$/i;
 
 export const deletes = (statement: string) => delete_verb.test(statement) || dotnet_delete.test(statement);
 
@@ -103,19 +115,67 @@ const moved_location = (args: Word[], walk: Walk): string | null => {
   return text === null ? null : resolve_target(text, walk);
 };
 
-const literal_hits = (word: Word, walk: Walk, ancestors: boolean): boolean => {
-  const text = is_flag(word) ? null : literal(word);
-  return text !== null && hits_app(resolve_target(text, walk), walk.scope, ancestors);
+const at_here = (walk: Walk): Walk => ({ ...walk, location: walk.here });
+
+const walk_locations = (command: Command, walk: Walk): boolean => {
+  if (pop_verb.test(command.verb) && walk.stack.length) walk.here = walk.stack.pop() ?? null;
+  if (!location_verb.test(command.verb)) return false;
+  if (push_verb.test(command.verb)) walk.stack.push(walk.here);
+  walk.here = moved_location(command.args, at_here(walk));
+  walk.location = moved_location(command.args, walk);
+  return true;
 };
 
-const app_arguments = (text: string, args: Word[], walk: Walk, ancestors = false): boolean =>
-  args.some((word) => literal_hits(word, walk, ancestors)) || uses_app_variable(text, walk) || unexplained(text, walk);
+const started_file = (command: Command): Word | undefined => {
+  const named = command.args.findIndex((word) => flag_name(word) !== "" && "filepath".startsWith(flag_name(word)));
+  if (named >= 0) return command.args[named + 1];
+  return command.args.find((word, index) => {
+    const before = command.args[index - 1];
+    return !is_flag(word) && literal(word) !== "" && (!before || !is_flag(before) || start_switch.test(before.raw));
+  });
+};
+
+const quoted = (word: Word | undefined): boolean => word?.pieces[0]?.kind === "text" && word.pieces[0].quote !== "none";
+
+const cmd_started = (args: Word[]): Word[] => {
+  const title = args.find(quoted);
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index] as Word;
+    if (word === title) continue;
+    if (!word.raw.startsWith("/")) return title ? [title, word] : [word];
+    if (/^\/(?:d|node|affinity|machine)$/i.test(word.raw)) index += 1;
+  }
+  return title ? [title] : [];
+};
+
+const cmd_program_reason = (command: Command): string => {
+  const [head, ...args] = command.words.slice(Math.max(command.words.findIndex((word) => !/^call$/i.test(word.raw)), 0));
+  const program = head ? literal(head) : null;
+  const started = /^start$/i.test(program ?? "") ? cmd_started(args).map(literal) : [program];
+  return started.map((name) => started_program_reason(name ?? "", command.text)).find(Boolean) ?? "";
+};
+
+const program_reason = (command: Command): string => {
+  if (start_verb.test(command.verb)) {
+    const file = started_file(command);
+    return started_program_reason((file && literal(file)) ?? "", command.text);
+  }
+  return quoted(command.words[0]) ? "" : started_program_reason(command.verb, command.text);
+};
+
+const literal_hits = (word: Word, walk: Walk, ancestors: boolean, wildcards: Wildcards | null): boolean => {
+  const text = is_flag(word) ? null : literal(word);
+  if (text === null) return false;
+  return hits_app(resolve_target(text, walk), walk.scope, ancestors) || (wildcards !== null && wildcard_hits_app(resolve_target(text, at_here(walk)), walk.scope, wildcards));
+};
+
+const app_arguments = (text: string, args: Word[], walk: Walk, ancestors = false, wildcards: Wildcards | null = null): boolean =>
+  args.some((word) => literal_hits(word, walk, ancestors, wildcards)) || uses_app_variable(text, walk) || unexplained(text, walk);
+
+const wildcards_of = (args: Word[], folders: boolean): Wildcards | null => (literal_paths(args) ? null : { folders, posix: false });
 
 const system_arguments = (args: Word[], walk: Walk, wildcards = true): boolean => {
-  const exact = args.some((word) => {
-    const name = flag_name(word);
-    return Boolean(name) && ("literalpath".startsWith(name) || name === "lp" || name === "pspath");
-  });
+  const exact = literal_paths(args);
   return args.filter((word) => !is_flag(word)).map(literal).some((text) => {
     const target = text === null ? "" : resolve_target(text, walk) ?? "";
     return is_system_path(target) || (wildcards && !exact && is_system_glob(target));
@@ -124,42 +184,47 @@ const system_arguments = (args: Word[], walk: Walk, wildcards = true): boolean =
 
 const removes = (command: Command) => removal_verb.test(command.verb) || command.text.search(dotnet_delete) === 0;
 
-const removes_each_item = (text: string) =>
-  split_statements(text).some((statement) => {
-    const command = command_of(statement);
-    return removes(command) && pipeline_item.test(command.text);
-  });
+const removals_in = (command: Command): Command[] => {
+  if (removes(command)) return [command];
+  if (!each_verb.test(command.verb)) return [];
+  return split_statements(command.text).map(command_of).filter((entry) => removes(entry) && pipeline_item.test(entry.text));
+};
+
+const removes_folders = (command: Command): boolean =>
+  delete_verb.test(command.verb) ? recurses(command.args) : !/\bfile\]::delete/i.test(command.text);
 
 const value_expression = (text: string) => quote_of(text[0]) !== "" || /^[$@(]/.test(text);
 
-const app_source = (command: Command, walk: Walk): boolean => {
+const app_source = (command: Command, walk: Walk, folders: boolean): boolean => {
   if (listing_verb.test(command.verb)) {
     const children = /^(?:get-childitem|gci|ls|dir)$/i.test(command.verb);
     const files = command.args.some((word) => /^-file$/i.test(word.raw));
-    const recursive = command.args.some((word) => /^-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?$/i.test(word.raw));
-    return app_arguments(command.text, command.args, walk, !children || !files || recursive);
+    const recursive = recurses(command.args);
+    const listed = recursive || (folders && !files && !selects_files(command.args));
+    return app_arguments(command.text, command.args, walk, !children || !files || recursive, wildcards_of(command.args, listed));
   }
-  if (/^(?:write-output|echo)$/i.test(command.verb)) return app_arguments(command.text, command.args, walk, true);
-  return value_expression(command.text) && app_arguments(command.text, command.words, walk, true);
+  const wildcards = { folders, posix: false };
+  if (/^(?:write-output|echo)$/i.test(command.verb)) return app_arguments(command.text, command.args, walk, true, wildcards);
+  return value_expression(command.text) && app_arguments(command.text, command.words, walk, true, wildcards);
 };
 
-const carried_reason = (command: Command, walk: Walk, carries: string): string => {
+const carried_reason = (command: Command, walk: Walk, carries: string, folders: boolean): string => {
   if (pass_through_verb.test(command.verb)) return carries;
-  if (app_source(command, walk)) return app_reason;
+  if (app_source(command, walk, folders)) return app_reason;
   if (!(listing_verb.test(command.verb) || /^(?:write-output|echo)$/i.test(command.verb) || value_expression(command.text))) return "";
   const targets = value_expression(command.text) ? command.words : command.args;
   return system_arguments(targets, walk) ? system_delete_reason : "";
 };
 
-const feeds_removal = (elements: StatementElement[], walk: Walk, commands: Command[]): string => {
+const feeds_removal = (commands: Command[], walk: Walk): string => {
+  if (commands.length < 2) return "";
+  const removals = commands.map(removals_in);
+  const files = commands.some((command) => /^(?:where-object|where|\?)$/i.test(command.verb) && filters_files(command.text));
+  const folders = !files && removals.flat().some(removes_folders);
   let carries = "";
-  for (const element of elements) {
-    const command = command_of(element.text);
-    commands.push(command);
-    if (carries && (removes(command) || (each_verb.test(command.verb) && removes_each_item(command.text)))) {
-      return carries;
-    }
-    carries = carried_reason(command, walk, carries);
+  for (const [index, command] of commands.entries()) {
+    if (carries && removals[index]?.length) return carries;
+    carries = carried_reason(command, walk, carries, folders);
   }
   return "";
 };
@@ -188,26 +253,35 @@ const track_loop = (command: Command, walk: Walk): void => {
   }
 };
 
-const walk_floor_reason = (statements: string[], pipelines: string[], scope: FloorScope): string => {
+const walk_floor_reason = (statements: NestedStatement[], pipelines: NestedStatement[], scope: FloorScope): string => {
   for (const sequence of [statements, pipelines]) {
-    const walk: Walk = { scope, location: scope.cwd ? path.win32.resolve(scope.cwd) : null, variables: new Map(), app_variables: new Set() };
+    const start = scope.cwd ? path.win32.resolve(scope.cwd) : null;
+    const walk: Walk = { scope, location: start, here: start, stack: [], cmd: false, variables: new Map(), app_variables: new Set() };
+    const entered: Pick<Walk, "here" | "stack">[] = [];
+    let parent = -1;
     for (const pipeline of sequence) {
-      for (const part of statement_parts(pipeline)) {
-        const commands: Command[] = [];
-        const feed = feeds_removal(part.elements, walk, commands);
+      if (pipeline.parent !== parent) Object.assign(walk, entered[pipeline.parent]);
+      parent = pipeline.parent;
+      walk.cmd = pipeline.cmd;
+      entered.push({ here: walk.here, stack: [...walk.stack] });
+      for (const part of statement_parts(pipeline.text)) {
+        const commands = part.elements.map((element) => command_of(element.text));
+        const feed = feeds_removal(commands, walk);
         if (feed) return feed;
         for (const [index, element] of part.elements.entries()) {
           const current = commands[index];
-          if (location_verb.test(current.verb)) {
-            walk.location = moved_location(current.args, walk);
-            continue;
-          }
-          const moving_parent = /^(?:move-item|mi|mv|move|rename-item|rni|ren)$/i.test(current.verb) && move_sources(current.args).some((word) => literal_hits(word, walk, true));
+          if (walk_locations(current, walk)) continue;
+          const program = walk.cmd ? cmd_program_reason(current) : program_reason(current);
+          if (program) return program;
+          const moved = wildcards_of(current.args, !walk.cmd && !selects_files(current.args));
+          const moving_parent = /^(?:move-item|mi|mv|move|rename-item|rni|ren)$/i.test(current.verb) && move_sources(current.args).some((word) => literal_hits(word, walk, true, moved));
           const method = current.text.search(dotnet_delete) === 0 ? current.args[0]?.pieces[0] : undefined;
           const targets = method?.kind === "group" ? shell_words(method.text, "powershell").slice(0, 1) : current.args;
           const system_target = system_arguments(targets, walk, !method);
-          if ((delete_verb.test(current.verb) || dotnet_delete.test(current.text)) && system_target) return system_delete_reason;
-          if (removes(current) && (moving_parent || app_arguments(current.text, targets, walk, delete_verb.test(current.verb) || dotnet_delete.test(current.text)))) return app_reason;
+          const deleting = delete_verb.test(current.verb) || dotnet_delete.test(current.text);
+          if (deleting && system_target) return system_delete_reason;
+          const wildcards = deleting && !method ? wildcards_of(current.args, recurses(current.args)) : null;
+          if (removes(current) && (moving_parent || app_arguments(current.text, targets, walk, deleting, wildcards))) return app_reason;
           if (scope.guard_writes && writes_into_app(current, walk)) return app_write_reason;
           const assigned = assignment.exec(element.text);
           if (assigned) {
@@ -271,8 +345,9 @@ const piped_bash_payloads = (pipelines: string[]): string[] => {
   return payloads;
 };
 
-const powershell_floor_reason = (command: string, scope: FloorScope): string => {
-  const statements = split_statements(String(command || ""));
+const powershell_floor_reason = (command: string, scope: FloorScope, cmd = false): string => {
+  const nested_statements = split_nested(String(command || ""), true, cmd);
+  const statements = nested_statements.map((statement) => statement.text);
   const system_variables = system_path_variables(statements);
   const literal_text = literal_view(String(command || ""), "powershell");
   for (const statement of statements) {
@@ -281,7 +356,8 @@ const powershell_floor_reason = (command: string, scope: FloorScope): string => 
       return reason;
     }
   }
-  const pipelines = split_pipelines(String(command || ""));
+  const nested_pipelines = split_nested(String(command || ""), false, cmd);
+  const pipelines = nested_pipelines.map((pipeline) => pipeline.text);
   const piped_delete = pipelines.some(
     (pipeline) => pipeline.includes("|") && deletes(pipeline) && touches_system_path(pipeline),
   );
@@ -293,13 +369,13 @@ const powershell_floor_reason = (command: string, scope: FloorScope): string => 
   if (nested) {
     return nested;
   }
-  return walk_floor_reason(statements, pipelines, scope);
+  return walk_floor_reason(nested_statements, nested_pipelines, scope);
 };
 
 export const command_floor = (command: string, scope: FloorScope, dialect: Dialect = "powershell"): FloorAnalysis => {
   const reason = dialect === "posix"
     ? posix_floor_reason(String(command || ""), scope, powershell_floor_reason)
-    : powershell_floor_reason(command, scope);
+    : powershell_floor_reason(dialect === "cmd" ? plain_cmd(command) : command, scope, dialect === "cmd");
   return reason ? { reason, uncertain: false } : resolved_floor(command, scope, dialect, powershell_floor_reason);
 };
 

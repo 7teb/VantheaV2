@@ -4,7 +4,7 @@ import { binding_writes, definite, expression_value, group_items, module_prefix,
 import { source_depth, values_at } from "./command-steps.ts";
 import { delete_names, dotnet_delete, type FloorScope } from "./floor-shared.ts";
 import { write_verb } from "./floor-writes.ts";
-import { flag_name } from "./powershell-move.ts";
+import { flag_name, recurses } from "./powershell-move.ts";
 import { shell_words, type Piece, type Word } from "./shell-words.ts";
 import type { Dialect } from "./statements.ts";
 
@@ -235,8 +235,9 @@ const deletion_step = (step: Step, head: StepWord, args: StepWord[], deleting: s
     parsed.targets.push({ value: step.input, literal: false, dependent: scan.input_dependent });
   }
   if (!definite(head.value) || redefines(step, head.value.values) || ((scan.bindings || scan.opaque) && computed)) scan.uncertain = true;
+  const recursion = recurses(args.map((arg) => arg.word)) ? " -Recurse" : "";
   for (const name of deleting) {
-    const check: TargetCheck = (value, cwd, literal) => pass.check(delete_statement(name, value, literal), { ...pass.scope, cwd });
+    const check: TargetCheck = (value, cwd, literal) => pass.check(delete_statement(name, value, literal) + recursion, { ...pass.scope, cwd });
     const found = target_floor(step, parsed.targets, scan.opaque, check);
     scan.reason ||= found.reason;
     scan.uncertain ||= found.uncertain || parsed.uncertain;

@@ -1,12 +1,18 @@
-import { watch, type FSWatcher } from "node:fs";
-import { collect_changes, type ChangeCollector, type TreeChange, type WatchTiming } from "../project/watch.ts";
+import type { FSWatcher } from "node:fs";
+import { collect_changes, watch_folder, type ChangeCollector, type TreeChange, type WatchTiming } from "../project/watch.ts";
 import { error_text } from "../storage/coerce.ts";
+import { path_key } from "../storage/paths.ts";
+import { own_worktree, type RepoPaths } from "./repo.ts";
 
 export type GitWatchKind = "detect" | "status" | "refs" | "remotes";
 
 export type GitWatchDir = { dir: string; own_worktree: string | null };
 
 export type GitDirWatch = { close: () => void };
+
+export type WatchGitDirs = (dirs: GitWatchDir[], on_kinds: (kinds: GitWatchKind[]) => void, on_error: () => void) => GitDirWatch;
+
+export type RepoWatch = { follow: (paths: RepoPaths) => void; close: () => void };
 
 const operation_files = new Set(["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISECT_LOG"]);
 
@@ -65,14 +71,22 @@ export const watch_git_dirs = (dirs: GitWatchDir[], on_kinds: (kinds: GitWatchKi
   const watchers: FSWatcher[] = [];
   const collectors: ChangeCollector[] = [];
   let closed = false;
+  let gone = false;
+  const stop_watching = () => {
+    for (const watcher of watchers) watcher.close();
+  };
   const close = () => {
     closed = true;
-    for (const watcher of watchers) watcher.close();
+    stop_watching();
     for (const collector of collectors) collector.close();
+  };
+  const kinds_of = (change: TreeChange, own_worktree: string | null): GitWatchKind[] => {
+    if (gone) return ["detect"];
+    return change.overflow ? ["status", "refs", "remotes"] : [...new Set(change.paths.flatMap((relative) => classify_git_path(relative, own_worktree)))];
   };
   for (const { dir, own_worktree } of dirs) {
     const collector = collect_changes(
-      (change) => on_kinds(change.overflow ? ["status", "refs", "remotes"] : [...new Set(change.paths.flatMap((relative) => classify_git_path(relative, own_worktree)))]),
+      (change) => on_kinds(kinds_of(change, own_worktree)),
       timing,
       (relative) => classify_git_path(relative, own_worktree).length > 0,
     );
@@ -85,13 +99,42 @@ export const watch_git_dirs = (dirs: GitWatchDir[], on_kinds: (kinds: GitWatchKi
       }
     };
     try {
-      const watcher = watch(dir, { recursive: true }, (_event, filename) => collector.add(filename));
-      watcher.on("error", failed);
-      watchers.push(watcher);
+      const folder_gone = () => {
+        gone = true;
+        stop_watching();
+        collector.add(null);
+      };
+      watchers.push(watch_folder(dir, true, (_event, filename) => collector.add(filename), folder_gone).on("error", failed));
     } catch (error) {
       failed(error);
       break;
     }
   }
   return { close };
+};
+
+export const create_repo_watch = (watch_dirs: WatchGitDirs, on_kinds: (kinds: GitWatchKind[]) => void, on_error: () => void): RepoWatch => {
+  let current: GitDirWatch | null = null;
+  let current_key = "";
+  const close = () => {
+    current?.close();
+    current = null;
+    current_key = "";
+  };
+  const follow = (paths: RepoPaths) => {
+    const common = path_key(paths.common_dir);
+    const own = path_key(paths.git_dir);
+    const key = `${common}|${own}`;
+    if (current && key === current_key) return;
+    close();
+    const dirs: GitWatchDir[] = [{ dir: paths.common_dir, own_worktree: own_worktree(paths) }];
+    if (own !== common && !own.startsWith(`${common}/`)) dirs.push({ dir: paths.git_dir, own_worktree: null });
+    current_key = key;
+    const changed = (kinds: GitWatchKind[]) => {
+      if (kinds.includes("detect")) close();
+      on_kinds(kinds);
+    };
+    current = watch_dirs(dirs, changed, on_error);
+  };
+  return { follow, close };
 };

@@ -1,7 +1,8 @@
 import type { ChildProcess } from "node:child_process";
 import { shell_labels, type ShellKind } from "../../shared/shell.ts";
 import { output_collector, type OutputCollector, type OutputView } from "./output.ts";
-import { exit_grace_ms, kill_tree, shell_exit, shell_spawners, signal_note, type ShellSpawner } from "./process.ts";
+import { kill_shell } from "./kill.ts";
+import { exit_grace_ms, shell_exit, shell_spawners, signal_note, type ShellSpawner } from "./process.ts";
 
 export type DetachedShell = { child: ChildProcess; output: OutputCollector; started_at: number };
 
@@ -67,11 +68,11 @@ export const run_shell = (run: ShellRun, spawner: ShellSpawner = shell_spawners[
         return;
       }
       cleanup();
-      kill_tree(child.pid);
+      kill_shell(child.pid, shell);
       reject(run.signal.reason);
     };
     const timer = setTimeout(() => {
-      kill_tree(child.pid);
+      kill_shell(child.pid, shell);
       output.append(`\n[command stopped after the ${Math.round(run.timeout_ms / 1000)} s timeout]`);
       finish(true);
     }, run.timeout_ms);

@@ -4,13 +4,15 @@ import type { ChatMeta, ChatWorktree } from "../../shared/chat.ts";
 import { entry_kind } from "../git/repo.ts";
 import { follow_project } from "../project/follow.ts";
 import { storage_paths } from "../storage/paths.ts";
+import { workspace_owner } from "./files.ts";
 import { legacy_workspace } from "./legacy/workspace.ts";
 import { chat_meta } from "./store.ts";
 
 const workspace_dir = (chat: ChatMeta): string => {
   const paths = storage_paths();
-  if (!chat.workspace) {
-    return path.join(paths.workspaces, chat.id);
+  const owner = chat.workspace ? workspace_owner(chat.workspace) : chat.id;
+  if (owner) {
+    return path.join(paths.workspaces, owner);
   }
   if (path.isAbsolute(chat.workspace)) {
     return chat.workspace;

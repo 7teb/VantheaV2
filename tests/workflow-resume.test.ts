@@ -97,6 +97,27 @@ test("failed agents run again on resume while skipped ones stay null", async () 
   assert.equal(calls.get("wf steady"), 1);
 });
 
+test("a failed agent does not make the agents that ran beside it run again, only what started after it", async () => {
+  let healthy = false;
+  scripts.set("wf beside flaky", async () => {
+    calls.set("wf beside flaky", (calls.get("wf beside flaky") ?? 0) + 1);
+    if (!healthy) {
+      throw new Error("provider down");
+    }
+    return completed({ content: "now fine" });
+  });
+  counted("wf beside steady", "steady");
+  counted("wf beside later", "later");
+  const script = "const both = await parallel([() => agent('wf beside flaky'), () => agent('wf beside steady')])\nreturn [...both, await agent('wf beside later')]";
+  const first = await ended((await launch("chat-beside", script)).summary.run_id);
+  assert.equal(first.result_preview, '[null,"steady","later"]');
+  healthy = true;
+  const second = await ended((await launch("chat-beside", script, undefined, { run_id: first.run_id, journal: await read_calls(first.run_id) })).summary.run_id);
+  assert.equal(second.result_preview, '["now fine","steady","later"]');
+  assert.deepEqual(second.agents.map((agent) => agent.status), ["completed", "cached", "completed"]);
+  assert.deepEqual([calls.get("wf beside flaky"), calls.get("wf beside steady"), calls.get("wf beside later")], [2, 1, 2]);
+});
+
 test("skipping a journaled call while it waits in the replay queue makes agent() resolve to null", async () => {
   counted("wf held a", "A");
   counted("wf held b", "B");

@@ -5,6 +5,7 @@ import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { claude_runtime, type ClaudeSessionSource } from "../claude/runtime.ts";
 import type { ApiMessage } from "../model/types.ts";
 import { listing_server } from "../turn/claude/bridge.ts";
+import { limit_error, stops_on_limit } from "../turn/claude/errors.ts";
 import { claude_effort, claude_options, managed_mcp_path } from "../turn/claude/options.ts";
 import { round_profile } from "../turn/round.ts";
 import type { TurnSession } from "../turn/session.ts";
@@ -37,6 +38,9 @@ export const ask_in_claude_fork = async (session: TurnSession, api_messages: Api
   signal.addEventListener("abort", stop, { once: true });
   try {
     for await (const message of query) {
+      if (message.type === "rate_limit_event" && stops_on_limit(message.rate_limit_info)) {
+        throw limit_error("", message.rate_limit_info);
+      }
       if (message.type !== "result") {
         continue;
       }

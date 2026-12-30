@@ -20,6 +20,7 @@ import type { ClaudeTurnInput } from "./drive.ts";
 import { silent_tools } from "./names.ts";
 import type { Rounds } from "./rounds.ts";
 import type { StreamMap } from "./stream-map.ts";
+import { started_session } from "./unread.ts";
 
 export type TurnShared = {
   runtime: ClaudeRuntime;
@@ -47,12 +48,13 @@ export type Attempt = {
   cuts: Cuts;
   saved: boolean;
   stale: boolean;
+  unusable: boolean;
   announced_seen: number;
 };
 
 export type ResultOutcome = "missing" | "too_long" | null;
 
-const session_kinds: ReadonlySet<ModelError["kind"]> = new Set(["bad_request", "context_limit", "internal"]);
+const session_kinds: ReadonlySet<ModelError["kind"]> = new Set(["bad_request", "too_large", "context_limit", "incomplete", "claude_error"]);
 
 export const no_session_text = "This chat has no Claude Code session to compact.";
 
@@ -68,6 +70,7 @@ const handoff_too_long = (attempt: Attempt, error: ModelError): boolean =>
 export const fail_turn = async (attempt: Attempt, error: ModelError): Promise<void> => {
   if (fresh_resume(attempt) && session_kinds.has(error.kind)) {
     attempt.stale = true;
+    attempt.unusable = true;
   }
   await attempt.shared.end.fail(error);
 };
@@ -103,7 +106,7 @@ export const on_init = async (attempt: Attempt, message: SDKSystemMessage, accou
     attempt.current = { session_id: message.session_id, cwd: session.project_root };
     console.info(`[claude] chat ${session.chat_id} runs Claude Code session ${message.session_id} (Claude Code ${message.claude_code_version}) with tools ${message.tools.join(", ")}`);
     try {
-      await input.save({ session_id: message.session_id, cwd: session.project_root, through_message_id: input.turn_id });
+      await input.save(started_session(attempt, { ...attempt.current, through_message_id: input.turn_id }));
     } catch (error) {
       console.error(`[claude] saving Claude Code session ${message.session_id} for chat ${session.chat_id} failed:`, error);
     }

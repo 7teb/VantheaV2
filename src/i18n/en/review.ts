@@ -19,7 +19,7 @@ export const review = {
   "review.failure_rate_limited": "The provider is rate limiting the automatic review. Nothing has run yet.",
   "review.failure_auth": "No valid OpenRouter API key is set, so the automatic review cannot run. Add one in Settings.",
   "review.failure_credits": "The OpenRouter account has no credits left for the automatic review. Nothing has run yet.",
-  "review.failure_refused": "The provider of the review model refused to check this request. Nothing has run yet.",
+  "review.failure_refused": "The review model or a safety filter refused to check this request. Nothing has run yet.",
   "review.failure_too_large": "The review request is too large for the review model. Nothing has run yet.",
   "review.failure_unreadable": "The automatic review gave no usable answer. Nothing has run yet.",
   "review.failure_plan_auth": "The ChatGPT sign-in is missing or has expired, so the automatic review cannot run. Nothing has run yet.",

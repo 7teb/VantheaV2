@@ -5,7 +5,7 @@ import { error_code } from "../storage/coerce.ts";
 import { path_key, storage_paths } from "../storage/paths.ts";
 import { remove_agent_tree, settle_agent_tree } from "./agent-tree.ts";
 import { ledger_drop, ledger_entries, type LedgerEntry } from "./ledger.ts";
-import { id_folder, remove_worktree_folder } from "./remove.ts";
+import { finish_removal, id_folder } from "./remove.ts";
 
 export const listed_dirs = async (dir: string): Promise<string[]> => {
   try {
@@ -60,9 +60,8 @@ const settle_entry = async (entry: LedgerEntry, referenced: Set<string>): Promis
 const settle_leftover = async (entry: LedgerEntry): Promise<Settled> => {
   const { branch } = entry;
   if (!branch) {
-    await remove_worktree_folder(entry.project_path, entry.path);
-    await ledger_drop(entry.path);
-    return { text: `finished the ${entry.state} step of ${entry.path} left over from the last run`, tree: null };
+    const removed = await finish_removal(entry);
+    return { text: `${removed ? "finished" : "ended without deleting"} the ${entry.state} step of ${entry.path} left over from the last run`, tree: null };
   }
   const tree = { path: entry.path, project_path: entry.project_path, branch };
   const removed = { path: entry.path, kept: false };

@@ -6,9 +6,9 @@ import { use_t } from "../../i18n/index.ts";
 import { accept_plan, type ActionResult } from "../../state/chat-actions.ts";
 import { send_plan_feedback } from "../../state/composer.ts";
 
-type PlanCardProps = { chat_id: string; message_id: string; text: string; can_accept: boolean; accepted: boolean };
+type PlanCardProps = { chat_id: string; message_id: string; call_id?: string; text: string; can_accept: boolean; accepted: boolean };
 
-export const PlanCard = memo(({ chat_id, message_id, text, can_accept, accepted }: PlanCardProps) => {
+export const PlanCard = memo(({ chat_id, message_id, call_id, text, can_accept, accepted }: PlanCardProps) => {
   const t = use_t();
   const [dismissed, set_dismissed] = useState(false);
 
@@ -37,7 +37,7 @@ export const PlanCard = memo(({ chat_id, message_id, text, can_accept, accepted 
         )}
       </div>
       {!accepted && can_accept && !dismissed && (
-        <QuestionForm title={t("plan.question")} options={[t("plan.yes")]} on_choose={() => accept_plan(chat_id, message_id)} on_other={answer_other} />
+        <QuestionForm title={t("plan.question")} options={[t("plan.yes")]} on_choose={() => accept_plan(chat_id, message_id, call_id ?? null)} on_other={answer_other} />
       )}
     </>
   );

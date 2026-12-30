@@ -2,10 +2,11 @@ import path from "node:path";
 import { as_array, as_iso, as_record } from "../storage/coerce.ts";
 import { keep_corrupt, read_json, write_json } from "../storage/json-file.ts";
 import { path_key, storage_paths } from "../storage/paths.ts";
+import { is_branch_name } from "./naming.ts";
 
 export type LedgerBranch = { name: string; base: string; repo_dir: string };
 
-export type LedgerEntry = { path: string; project_path: string; state: "creating" | "removing" | "agent"; at: string; branch?: LedgerBranch };
+export type LedgerEntry = { path: string; project_path: string; state: "creating" | "removing" | "agent"; at: string; branch?: LedgerBranch; keep_as?: string; reported_clean?: boolean };
 
 const ledger_states: readonly LedgerEntry["state"][] = ["creating", "removing", "agent"];
 
@@ -35,7 +36,17 @@ const parse_entry = (value: unknown, now: string): LedgerEntry[] => {
   if (state === "agent" && !branch) {
     return [];
   }
-  return [{ path: raw.path, project_path: raw.project_path, state, at: as_iso(raw.at, now), ...(branch ? { branch } : {}) }];
+  return [
+    {
+      path: raw.path,
+      project_path: raw.project_path,
+      state,
+      at: as_iso(raw.at, now),
+      ...(branch ? { branch } : {}),
+      ...(typeof raw.keep_as === "string" && is_branch_name(raw.keep_as) ? { keep_as: raw.keep_as } : {}),
+      ...(raw.reported_clean === true ? { reported_clean: true } : {}),
+    },
+  ];
 };
 
 const write_entries = (entries: LedgerEntry[]) => write_json(storage_paths().worktree_ledger, { version: 1, entries });

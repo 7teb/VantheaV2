@@ -56,11 +56,12 @@ export const misc_routes = {
   diff: async ({ context, url, params }) => {
     require_session(context, params.id);
     const file = url.searchParams.get("path");
-    if (file === null) {
-      return json_reply(await context.invoke("turn_diff:summaries", params.id, [{ kind: "chat" }]));
-    }
-    if (!file || file.length > 4000) {
+    if (file !== null && (!file || file.length > 4000)) {
       throw invalid("path must be 1 to 4000 characters");
+    }
+    const summaries = await context.invoke("turn_diff:summaries", params.id, [{ kind: "chat" }]);
+    if (file === null) {
+      return json_reply(summaries);
     }
     return json_reply(await context.invoke("turn_diff:file", params.id, { kind: "chat" }, file));
   },

@@ -92,15 +92,16 @@ const set_pending = (key: string, queue: AgentNotice[]) => {
   }
 };
 
-const without_updates_of = (key: string, run_id: string): AgentNotice[] => (pending.get(key) ?? []).filter((note) => note.kind !== "update" || note.update.run_id !== run_id);
+const without_replaced = (key: string, { run_id, status }: AgentReport): AgentNotice[] =>
+  (pending.get(key) ?? []).filter((note) => status !== "completed" || note.kind !== "update" || note.update.run_id !== run_id);
 
 export const deliver_report = (report: AgentReport): void => {
   if (report.lead_id) {
-    set_pending(report.lead_id, [...without_updates_of(report.lead_id, report.run_id), { kind: "report", report }]);
+    set_pending(report.lead_id, [...without_replaced(report.lead_id, report), { kind: "report", report }]);
     wake_idle(report.lead_id);
     return;
   }
-  const superseded = without_updates_of(report.chat_id, report.run_id);
+  const superseded = without_replaced(report.chat_id, report);
   if (is_active(report.chat_id)) {
     set_pending(report.chat_id, [...superseded, { kind: "report", report }]);
   } else {
@@ -151,7 +152,7 @@ export const report_note_content = (text: string, agent_tools = true): string =>
   `[Internal app event, not a user message. One of your sub-agents finished. Its full report is saved in a file. Read the complete report before using its findings or writing your final answer. If it remains unread, identify it and explain why. Read it silently when no visible update is useful. This notification does not require an acknowledgment or a recap. You may defer reading while other useful work is in progress, but you must not silently skip the report. If other agents are still running and no visible update is useful, end the response with one short sentence that says what you are still waiting for.]\n\n${report_notice_context(text, agent_tools)}`;
 
 export const update_note_content = (text: string): string =>
-  `[Internal app event, not a user message. One of your sub-agents is still running and sent you this update. Use it to avoid duplicating its work or to adjust your plan; do not redo what it says it covers. Routine updates need no acknowledgment or fresh summary of the task; when nothing changes, end the response with one short sentence that says what you are waiting for. Speak at length only if a new result, changed action, blocker or user decision makes an update useful. Its final report notification still arrives when it finishes.]\n\n${text}`;
+  `[Internal app event, not a user message. One of your sub-agents sent you this update while it was working. Use it to avoid duplicating its work or to adjust your plan; do not redo what it says it covers. Routine updates need no acknowledgment or fresh summary of the task; when nothing changes, end the response with one short sentence that says what you are waiting for. Speak at length only if a new result, changed action, blocker or user decision makes an update useful. The end of its run is reported to you in a separate notification.]\n\n${text}`;
 
 export const alert_note_content = (text: string): string => `${peer_alert_intro}\n\n${text}`;
 

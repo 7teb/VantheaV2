@@ -98,6 +98,37 @@ test("minimizing the window parks the shown page and restoring shows it again", 
   assert.equal(shown_in_main(first), true);
 });
 
+test("closing the window to the tray parks the shown page and opening it again shows it as before", async () => {
+  const first = browser.active_tab("chat-a");
+  const { bounds, radius } = first.view;
+  main.hide();
+  assert.equal(parked(first), true);
+  assert.equal(browser.shown_tab(), null);
+  const opened = browser.open_user_tab("chat-a", "https://tray.example/");
+  await flushed();
+  assert.equal(parked(opened), true);
+  browser.close_tab("chat-a", opened.tab_id);
+  await flushed();
+  main.show();
+  assert.equal(shown_in_main(first), true);
+  assert.deepEqual(first.view.bounds, bounds);
+  assert.equal(first.view.radius, radius);
+  assert.deepEqual(first.guest.loads, ["https://a.example/"]);
+  assert.equal(browser.shown_tab(), first);
+});
+
+test("a window that is minimized, closed to the tray and opened again shows the page", () => {
+  const first = browser.active_tab("chat-a");
+  main.minimized = true;
+  main.emit("minimize");
+  main.hide();
+  assert.equal(parked(first), true);
+  main.minimized = false;
+  main.emit("restore");
+  main.show();
+  assert.equal(shown_in_main(first), true);
+});
+
 test("a reload of the app renderer takes the page out of the window", () => {
   const first = browser.active_tab("chat-a");
   main.webContents.emit("did-start-navigation", { isMainFrame: false });

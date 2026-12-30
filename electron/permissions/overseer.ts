@@ -16,10 +16,12 @@ const failure_kind = (error: unknown): ReviewFailure => {
         return "timeout";
       case "provider_unavailable":
         return error.status === null ? "network" : "provider";
+      case "unreachable":
       case "stream_interrupted":
         return "network";
       case "rate_limited":
         return "rate_limited";
+      case "no_key":
       case "auth":
         return "auth";
       case "credits":
@@ -27,6 +29,7 @@ const failure_kind = (error: unknown): ReviewFailure => {
       case "policy":
         return "refused";
       case "context_limit":
+      case "too_large":
         return "too_large";
       case "plan_auth":
         return "plan_auth";

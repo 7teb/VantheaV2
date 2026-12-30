@@ -22,6 +22,7 @@ import { continues_unused, decide_plan, fail_turn, no_session_text, on_compact_f
 import { create_rounds } from "./rounds.ts";
 import { claude_session_resumable } from "./sessions.ts";
 import { create_stream_map, type MapAction } from "./stream-map.ts";
+import { fresh_messages, session_after, unread_messages, unsent_turn } from "./unread.ts";
 
 export type ClaudeTurnInput = {
   api_messages: ApiMessage[];
@@ -61,6 +62,17 @@ const drop_session = async (runtime: ClaudeRuntime, session: TurnSession, input:
   }
 };
 
+const save_unread = async (session: TurnSession, input: ClaudeTurnInput, ref: ClaudeSessionRef | null): Promise<void> => {
+  if (!ref) {
+    return;
+  }
+  try {
+    await input.save(ref);
+  } catch (error) {
+    console.error(`[claude] saving what Claude Code session ${ref.session_id} of chat ${session.chat_id} has not read failed:`, error);
+  }
+};
+
 const opening_messages = async (session: TurnSession, input: ClaudeTurnInput, shared: TurnShared): Promise<ApiMessage[]> => {
   if (shared.opening) {
     return shared.opening;
@@ -75,11 +87,11 @@ const opening_messages = async (session: TurnSession, input: ClaudeTurnInput, sh
 
 const first_blocks = async (session: TurnSession, input: ClaudeTurnInput, shared: TurnShared, { resume, fork }: Continued): Promise<UserBlock[]> => {
   const opening = await opening_messages(session, input, shared);
-  const fresh_start = shared.base - input.fresh_count;
-  const handoff = resume || fork ? null : carried_history(session, input.api_messages, fresh_start);
+  const handoff = resume || fork ? null : carried_history(session, input.api_messages, shared.base - input.fresh_count);
   return [
     ...(handoff ? [{ type: "text" as const, text: handoff }] : []),
-    ...input.api_messages.slice(fresh_start, shared.base).flatMap(message_blocks),
+    ...(resume ? unread_messages(resume, input, shared.base) : []).flatMap(message_blocks),
+    ...fresh_messages(input, shared.base).flatMap(message_blocks),
     ...opening.flatMap(message_blocks),
   ];
 };
@@ -116,6 +128,7 @@ const process_failure = async (attempt: Attempt, query: ClaudeQuery | null, erro
   if (continues_unused(attempt) && names_missing_session([detail, stderr])) {
     return "missing";
   }
+  attempt.unusable ||= query !== null && !attempt.saved;
   console.error(`[claude] Claude Code of chat ${session.chat_id} failed: ${detail}${stderr ? `\nstderr: ${stderr}` : ""}`);
   await fail_turn(attempt, process_error(detail));
   return "ended";
@@ -156,7 +169,7 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
   const feeder = create_feeder(session, channel, rounds, end.closing);
   const compaction = create_compaction_tracker(session, input.compact_only ? "manual" : "auto", rounds.number);
   const cuts = create_cuts({ session, rounds, calls, feeder, compaction, closing: end.closing, executing: () => bridge.executing(), quiet: () => bridge.quiet(), fail: (error) => void end.fail(error) });
-  const attempt: Attempt = { session, input, shared, ...from, current: null, channel, calls, rounds, feeder, compaction, map: create_stream_map({ session, rounds, calls, input: channel, compaction }), cuts, saved: false, stale: false, announced_seen: 0 };
+  const attempt: Attempt = { session, input, shared, ...from, current: null, channel, calls, rounds, feeder, compaction, map: create_stream_map({ session, rounds, calls, input: channel, compaction }), cuts, saved: false, stale: false, unusable: false, announced_seen: 0 };
   shared.progress.round = rounds.number;
   let query: ClaudeQuery | null = null;
   let hold: Promise<void> | null = null;
@@ -191,22 +204,28 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
       void end.fail(error);
     },
   });
+  const interrupt = () => {
+    query?.interrupt().catch((error: unknown) => {
+      if (!closed) {
+        console.warn(`[claude] interrupting Claude Code of chat ${session.chat_id} failed: ${error_text(error)}`);
+      }
+    });
+  };
   const shutdown = () => {
     if (closed) {
       return;
     }
     closed = true;
+    if (!session.signal.aborted && channel.pending()) {
+      interrupt();
+    }
     ended.abort(new Error("the Claude Code turn ended"));
     channel.end();
     calls.release();
     query?.close();
   };
   const stop = () => {
-    query?.interrupt().catch((error: unknown) => {
-      if (!closed) {
-        console.warn(`[claude] interrupting Claude Code of chat ${session.chat_id} failed: ${error_text(error)}`);
-      }
-    });
+    interrupt();
     queueMicrotask(() => end.finish("stopped"));
   };
   const unwatch = end.watch(() => {
@@ -247,6 +266,7 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
     }
     const outcome = await consume(attempt, query, () => hold);
     shared.refused = outcome === "too_long" ? attempt.current : null;
+    attempt.unusable ||= outcome !== "ended";
     return outcome === "ended" && attempt.stale ? "stale" : outcome;
   } catch (error) {
     if (session.signal.aborted) {
@@ -261,6 +281,8 @@ const run_attempt = async (session: TurnSession, input: ClaudeTurnInput, shared:
     unwatch();
     unlisten?.();
     shutdown();
+    await bridge.settled();
+    await save_unread(session, input, session_after(attempt));
     await query?.exited;
     await bridge.settled();
     rounds.close();
@@ -287,6 +309,10 @@ export const run_claude_turn = async (session: TurnSession, input: ClaudeTurnInp
   try {
     if (session.signal.aborted) {
       end.finish("stopped");
+      const { stored, previous_turn_id } = input;
+      if (stored && claude_session_resumable(stored, session.project_root, previous_turn_id)) {
+        await save_unread(session, input, unsent_turn(stored, input, shared.base, []));
+      }
       return;
     }
     const resume = await resumable_ref(shared, session, input);

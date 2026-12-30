@@ -8,6 +8,10 @@ export const removed_output_stub = "[Tool output removed: the conversation did n
 
 export type RemovedOutput = { tool: string; call_id: string };
 
+export type WindowedModel = ModelEntry & { window?: number };
+
+export const full_window = (model: WindowedModel): ModelEntry => ({ ...model, context_length: model.window ?? model.context_length });
+
 type ListedTokens = (output: RemovedOutput) => number;
 
 const call_names = (messages: ApiMessage[]): Map<string, string> =>
@@ -44,6 +48,8 @@ export const drop_oldest_outputs = (messages: ApiMessage[], model: ModelEntry, e
   }
   return removed;
 };
+
+export const prompt_room = (limit: number, model: Pick<ModelEntry, "context_length" | "max_output">): number => Math.min(limit, model.context_length - model.max_output);
 
 export const fit_window = (messages: ApiMessage[], model: ModelEntry, tokens: number, listed_tokens: ListedTokens = () => 0, fill = 1, scale = 1): RemovedOutput[] =>
   model.context_length > 0 ? drop_oldest_outputs(messages, model, Math.ceil((tokens - Math.floor(model.context_length * fill)) / scale), listed_tokens) : [];

@@ -5,15 +5,17 @@ import { Tooltip } from "../../components/Tooltip.tsx";
 import { trap_tab } from "../../components/use-layer.ts";
 import { use_t } from "../../i18n/index.ts";
 import { queue_of, type QueuedMessage } from "../../state/chat-drafts.ts";
+import { entry_planning } from "../../state/chat-view-reduce.ts";
+import { chat_view_store } from "../../state/chat-view.ts";
 import { composer_store, discard_queued, edit_queued, send_queued, steer_queued } from "../../state/composer.ts";
 import { use_store } from "../../state/use-store.ts";
 import { attachment_thumb_src } from "../chat/media.ts";
 import { ComposerPopover } from "./ComposerPopover.tsx";
 import "./QueueMenu.css";
 
-type QueueRowProps = { chat_id: string; entry: QueuedMessage; busy: boolean; on_edited: () => void };
+type QueueRowProps = { chat_id: string; entry: QueuedMessage; busy: boolean; steers_plan: boolean; on_edited: () => void };
 
-const QueueRow = ({ chat_id, entry, busy, on_edited }: QueueRowProps) => {
+const QueueRow = ({ chat_id, entry, busy, steers_plan, on_edited }: QueueRowProps) => {
   const t = use_t();
   const waiting = entry.steering || entry.after_compaction;
   const edit = () => {
@@ -55,7 +57,7 @@ const QueueRow = ({ chat_id, entry, busy, on_edited }: QueueRowProps) => {
             {t(entry.steering ? "composer.queued_waiting" : "composer.queued_after_compaction")}
           </span>
         )}
-        {!waiting && (
+        {!waiting && (!busy || !entry.plan || steers_plan) && (
           <button type="button" className="steer-button" onClick={() => void (busy ? steer_queued(chat_id, entry.id) : send_queued(chat_id, entry.id))}>
             {busy && <CornerDownRightIcon />}
             <span>{t(busy ? "composer.queued_steer" : "composer.queued_send")}</span>
@@ -71,6 +73,8 @@ type QueueMenuProps = { chat_id: string; busy: boolean; open: boolean; trigger: 
 export const QueueMenu = ({ chat_id, busy, open, trigger, on_close }: QueueMenuProps) => {
   const t = use_t();
   const queue = use_store(composer_store, (state) => queue_of(state, chat_id));
+  const compacting = use_store(composer_store, (state) => Boolean(state.compacting[chat_id]));
+  const planning = use_store(chat_view_store, (state) => entry_planning(state.entries[chat_id]));
 
   return (
     <ComposerPopover
@@ -91,7 +95,7 @@ export const QueueMenu = ({ chat_id, busy, open, trigger, on_close }: QueueMenuP
         </div>
         <ul className="queue-rows">
           {queue.map((entry) => (
-            <QueueRow key={entry.id} chat_id={chat_id} entry={entry} busy={busy} on_edited={on_close} />
+            <QueueRow key={entry.id} chat_id={chat_id} entry={entry} busy={busy} steers_plan={planning || compacting} on_edited={on_close} />
           ))}
         </ul>
       </div>

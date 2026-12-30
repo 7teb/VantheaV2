@@ -72,8 +72,8 @@ test("normalize_settings validates enums, clamps numbers and drops invalid entri
     default_settings(),
   );
   assert.equal(settings.language, "en");
-  assert.equal(settings.model, "deepseek/deepseek-v4.1-flash-1214");
-  assert.equal(settings.effort, "high");
+  assert.equal(settings.model, "openai/gpt-6.3-astra");
+  assert.equal(settings.effort, "medium");
   assert.equal(settings.mode, "auto");
   assert.equal(settings.personality, "friendly");
   assert.equal(settings.custom_instructions.length, 60000);

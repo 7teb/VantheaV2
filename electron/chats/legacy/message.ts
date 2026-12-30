@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type {
   AssistantMessage,
   Attachment,
@@ -224,7 +224,7 @@ export const convert_legacy_chat = (value: unknown, now: string, legacy_root: st
   }
   const title = as_string(raw.title).trim();
   const chat: Chat = {
-    id: chat_id_pattern.test(legacy_id) ? legacy_id : randomUUID(),
+    id: chat_id_pattern.test(legacy_id) ? legacy_id : createHash("sha256").update(legacy_id).digest("hex"),
     title: title === "New chat" ? "" : title.slice(0, 200),
     project_path,
     workspace: legacy_workspace(legacy_root, project_path, as_string(raw.workspaceName)),

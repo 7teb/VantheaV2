@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AssistantMessage, Chat, PermissionMode, SteerMessage } from "../../shared/chat.ts";
+import type { Chat, PermissionMode, SteerMessage } from "../../shared/chat.ts";
 import type { SendRequest } from "../../shared/ipc/chats.ts";
 import { settings_choice, type ModelChoice } from "../../shared/models.ts";
 import { answer_text, open_questions, type OpenQuestion, type QuestionAnswer, type QuestionState } from "../../shared/questions.ts";
@@ -44,10 +44,10 @@ const release = (chat_id: string, steer_ids: string[], state: QuestionState | nu
 
 export const drop_sending = (chat_id: string, steer_id: string): void => release(chat_id, [steer_id], null);
 
-export const take_main_steer = (chat_id: string, steer_id: string): SteerMessage | null => {
+export const take_main_steer = (chat_id: string, steer_id: string, answer: Extract<QuestionState, "answered"> | null = "answered"): SteerMessage | null => {
   const steer = take_steer_active(chat_id, steer_id);
   if (steer) {
-    release(chat_id, [steer.id], "answered");
+    release(chat_id, [steer.id], answer);
   }
   return steer;
 };
@@ -97,7 +97,13 @@ export const dismiss_questions = async (chat_id: string, ids: string[]): Promise
   mark_dismissed(chat_id, open_group(chat, ids).map((question) => question.id));
 };
 
-export const answer_request = (chat: Chat, text: string, settings: Settings, pinned?: { mode: PermissionMode; choice: ModelChoice }): SendRequest => {
+const asked_in_plan_mode = (chat: Chat, ids?: string[]): boolean => {
+  const asked = open_questions(chat.messages, chat.questions).findLast((question) => !ids || ids.includes(question.id));
+  const message = chat.messages.find((entry) => entry.id === asked?.message_id);
+  return message?.role === "assistant" && message.plan;
+};
+
+export const answer_request = (chat: Chat, text: string, settings: Settings, pinned?: { mode: PermissionMode; choice: ModelChoice }, answered?: string[]): SendRequest => {
   const choice = pinned?.choice ?? chat.choice ?? settings_choice(settings);
   return {
     chat_id: chat.id,
@@ -109,7 +115,7 @@ export const answer_request = (chat: Chat, text: string, settings: Settings, pin
     pro: choice.pro,
     ...(choice.tier ? { tier: choice.tier } : {}),
     mode: pinned?.mode ?? settings.mode,
-    plan: chat.messages.findLast((message): message is AssistantMessage => message.role === "assistant")?.plan ?? false,
+    plan: asked_in_plan_mode(chat, answered),
     origin: "user",
   };
 };

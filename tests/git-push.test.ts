@@ -55,6 +55,22 @@ test("with an upstream of another name the commits go to that branch", options, 
   assert.notEqual(git_ref(bare, "work"), git(local, "rev-parse", "HEAD").trim());
 });
 
+test("a checkout that moved after the view was read is not pushed, neither another branch nor a newer commit", options, async () => {
+  const { local, bare } = await with_remote("push-moved");
+  git(local, "push", "-q", "-u", "origin", "main");
+  const pushed = git_ref(bare, "main");
+  const view = await repo_view(local);
+  await write(local, { "b.txt": "b\n" });
+  git(local, "add", "b.txt");
+  git(local, "commit", "-q", "-m", "b");
+  const newer = await push_branch(await target_of(local), view, await write_guard_of(local));
+  git(local, "checkout", "-q", "-b", "other");
+  const other = await push_branch(await target_of(local), view, await write_guard_of(local));
+  assert.deepEqual([newer.kind, other.kind], ["error", "error"]);
+  assert.equal(git_ref(bare, "main"), pushed);
+  assert.equal(git_ref(bare, "other"), null);
+});
+
 test("a remote with commits the branch does not have rejects the push", options, async () => {
   const { local, bare } = await with_remote("push-rejected");
   git(local, "push", "-q", "-u", "origin", "main");
@@ -130,7 +146,8 @@ test("the push plan and the classification follow Git's output", () => {
   assert.equal(fetch_error("auth_required", remote, "x").command, "git fetch origin");
 });
 
-test("the push plan uses the upstream branch on the remote, else the local name with -u", options, async () => {
+test("the push plan names the shown commit and the upstream branch on the remote, else the local name", options, async () => {
   const { local } = await with_remote("push-plan");
-  assert.deepEqual(push_plan(await repo_view(local), "origin")?.args, ["push", "--recurse-submodules=no", "-u", "--", "origin", "HEAD"]);
+  const head = git(local, "rev-parse", "HEAD").trim();
+  assert.deepEqual(push_plan(await repo_view(local), "origin")?.args, ["push", "--recurse-submodules=no", "--", "origin", `${head}:refs/heads/main`]);
 });

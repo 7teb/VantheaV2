@@ -9,7 +9,9 @@ import { build_blocks, shows_thinking, thinks_in_group, type Block } from "../..
 import { ReasoningRow } from "../../chat/ReasoningRow.tsx";
 import { MainMessageRow } from "../../chat/MainMessageRow.tsx";
 import { CompactionRow, NoticeRow } from "../../chat/StepRows.tsx";
-import { ErrorCard, RetryBanner } from "../../chat/TurnStatus.tsx";
+import { ErrorCard } from "../../chat/ErrorCard.tsx";
+import { RetryBanner } from "../../chat/TurnStatus.tsx";
+import { ThinkingTokens } from "../../tools/ThinkingTokens.tsx";
 import { WorkGroup } from "../../tools/WorkGroup.tsx";
 import { WorkingLetters } from "../../../components/WorkingLetters.tsx";
 import { use_store } from "../../../state/use-store.ts";
@@ -35,16 +37,16 @@ export const TranscriptSkeleton = () => (
   </div>
 );
 
-type BlockViewProps = { block: Block; chat_id: string; run: RunRef; streaming: boolean; tail: boolean; pending: boolean; last_seen: boolean };
+type BlockViewProps = { block: Block; chat_id: string; run: RunRef; streaming: boolean; tail: boolean; pending: boolean; tokens: number | undefined; last_seen: boolean };
 
-const BlockView = ({ block, chat_id, run, streaming, tail, pending, last_seen }: BlockViewProps) => {
+const BlockView = ({ block, chat_id, run, streaming, tail, pending, tokens, last_seen }: BlockViewProps) => {
   switch (block.kind) {
     case "reasoning":
       return <ReasoningRow step={block.step} live={streaming} />;
     case "text":
       return <Markdown text={block.step.text} className="assistant-text" streaming={streaming && tail} />;
     case "work":
-      return <WorkGroup chat_id={chat_id} run={run} steps={block.steps} streaming={streaming} tail={tail} pending={pending} />;
+      return <WorkGroup chat_id={chat_id} run={run} steps={block.steps} streaming={streaming} tail={tail} pending={pending} tokens={tokens} />;
     case "plan":
     case "image":
     case "visual":
@@ -86,11 +88,12 @@ export const AgentTranscript = memo(({ transcript, chat_id, report }: AgentTrans
         </Collapsible>
       )}
       {blocks.map((block, index) => (
-        <BlockView key={block.id} block={block} chat_id={chat_id} run={run} streaming={streaming} tail={index === blocks.length - 1} pending={grouped_thinking && index === blocks.length - 1} last_seen={block.id === last_seen} />
+        <BlockView key={block.id} block={block} chat_id={chat_id} run={run} streaming={streaming} tail={index === blocks.length - 1} pending={grouped_thinking && index === blocks.length - 1} tokens={grouped_thinking && index === blocks.length - 1 ? transcript.thinking_tokens : undefined} last_seen={block.id === last_seen} />
       ))}
       {shows_thinking(streaming, transcript.retry !== null, blocks) && !grouped_thinking && (
         <div className="assistant-pending">
           <span className="is-working"><WorkingLetters text={t("chat.thinking")} /></span>
+          <ThinkingTokens tokens={transcript.thinking_tokens} />
         </div>
       )}
       {unread.map((message, index) => {

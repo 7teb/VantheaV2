@@ -29,7 +29,7 @@ export const delete_scheduled_task_tool = define_tool<{ id: string }>({
       return refused;
     }
     try {
-      delete_task(view.id, view);
+      await delete_task(view.id, view);
     } catch (error) {
       return failed(error_text(error));
     }

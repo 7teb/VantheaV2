@@ -15,6 +15,7 @@ export type GitEntry = {
   conflict: GitConflict | null;
   submodule: GitSubmoduleState | null;
   nested_repo: boolean;
+  new_files?: number;
 };
 
 export type GitBranch = {

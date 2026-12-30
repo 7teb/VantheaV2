@@ -157,7 +157,7 @@ test("a write tool gets a draft decoder and an unfinished call keeps the argumen
   assert.deepEqual(assembly.reasoning_details, []);
 });
 
-test("incomplete responses map their reason to a finish or a bad request", () => {
+test("incomplete responses map their reason to a finish or an incomplete answer", () => {
   const reason = (value: string) => {
     const accumulator = create_plan_accumulator();
     feed(accumulator, [text("cut"), done(0, message_item("cut")), { type: "response.incomplete", response: { id: "resp_1", incomplete_details: { reason: value }, usage } }]);
@@ -170,7 +170,7 @@ test("incomplete responses map their reason to a finish or a bad request", () =>
   assert.equal(reason("content_filter").finish(ids()).finish_reason, "content_filter");
   assert.throws(
     () => reason("steered").finish(ids()),
-    (error: unknown) => error instanceof ModelError && error.kind === "bad_request" && error.message === "ChatGPT plan: the response ended incomplete (steered).",
+    (error: unknown) => error instanceof ModelError && error.kind === "incomplete" && error.message === "ChatGPT plan: the response ended incomplete (steered).",
   );
   assert.equal(reason("max_output_tokens").push({ type: "response.incomplete", response: {} }).terminal, "incomplete");
 });

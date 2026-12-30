@@ -190,6 +190,7 @@ test("Stop in the middle of a tool call ends the turn stopped and the fake Claud
   assert.deepEqual(open_steps(h.events), []);
   const log = await read_log();
   assert.ok(control(received(log), "interrupt").length >= 1);
+  assert.equal(control(received(log), "interrupt")[0]?.cancel_queued, true);
   assert.ok(log.some((entry) => entry.kind === "stdin_closed"));
   const pid = log.find((entry) => entry.kind === "argv")?.pid;
   assert.ok(pid);

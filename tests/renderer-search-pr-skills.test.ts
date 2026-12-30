@@ -80,7 +80,7 @@ beforeEach(() => {
   client.ui_store.set({ ...client.ui_store.get(), search_open: true, active_chat_id: null, project_path: "D:/project" });
   client.chats_store.set({ status: "ready", list: [] });
   client.files_store.set({ key: "fixture", views: { fixture: { scope: { chat_id: null, project_path: "D:/project" }, root: { status: "ready", root: { path: "D:/project", kind: "project", name: "project" } } } } });
-  client.git_store.set({ views: { "D:/project": { kind: "repo", branch: { name: "feature" }, primary_remote: "origin" } }, ui: {}, readable: null });
+  client.git_store.set({ views: { "D:/project": { kind: "repo", branch: { name: "feature" }, head: "a".repeat(40), entries: [], primary_remote: "origin" } }, ui: {}, readable: null });
   client.github_store.set({ views: {} });
   client.git_pr_store.set({ drafts: {} });
 });
@@ -127,7 +127,7 @@ test("retrying creation preserves the edited title and body", async () => {
   show(client.PrComposer);
   click(pr_button());
   await settle();
-  assert.deepEqual(calls.filter((call) => call.name.startsWith("github:")), [{ name: "github:create_pr", args: [{ chat_id: null, project_path: "D:/project" }, { title: draft.title, body: draft.body, base: draft.base }] }]);
+  assert.deepEqual(calls.filter((call) => call.name.startsWith("github:")), [{ name: "github:create_pr", args: [{ chat_id: null, project_path: "D:/project" }, { title: draft.title, body: draft.body, base: draft.base }, { branch: "feature", head: "a".repeat(40) }] }]);
   assert.equal(client.pr_of(client.git_pr_store.get(), "D:/project").open, false);
 });
 

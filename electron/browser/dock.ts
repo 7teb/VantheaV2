@@ -43,7 +43,7 @@ const show = (window: BrowserWindow, tab: BrowserTab, rect: BrowserRect, radius:
 };
 
 const wanted = (): BrowserTab | null => {
-  if (!host || host.isDestroyed() || host.isMinimized() || !viewport?.rect) {
+  if (!host || host.isDestroyed() || host.isMinimized() || !host.isVisible() || !viewport?.rect) {
     return null;
   }
   return active_tab(viewport.chat_id);
@@ -94,6 +94,8 @@ export const init_dock = (window: BrowserWindow) => {
   stop_following = on_tabs_changed(place_dock);
   window.on("minimize", place_dock);
   window.on("restore", place_dock);
+  window.on("hide", place_dock);
+  window.on("show", place_dock);
   window.webContents.on("did-start-navigation", (details) => {
     if (details.isMainFrame) {
       forget_viewport();

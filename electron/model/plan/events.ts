@@ -36,12 +36,11 @@ const output_index_of = (event: JsonRecord): number | null => {
   return value !== null && Number.isInteger(value) && value >= 0 ? value : null;
 };
 
-const failure_of = (value: JsonRecord | null): PlanErrorBody => ({
-  code: as_string(value?.code),
-  message: as_string(value?.message),
-  param: as_string(value?.param),
-  type: "",
-});
+const failure_of = (value: JsonRecord | null): PlanErrorBody => {
+  const code = as_string(value?.code);
+  const type = as_string(value?.type);
+  return { code, message: as_string(value?.message), param: as_string(value?.param), type: code || type === "error" ? "" : type };
+};
 
 export const create_plan_accumulator = (): PlanAccumulator => {
   const tools = new Map<number, RoundToolCall>();
@@ -240,7 +239,7 @@ export const create_plan_accumulator = (): PlanAccumulator => {
       if (incomplete_reason === "content_filter") {
         return "content_filter";
       }
-      throw new ModelError("bad_request", `ChatGPT plan: the response ended incomplete (${incomplete_reason || "no reason given"}).`);
+      throw new ModelError("incomplete", `ChatGPT plan: the response ended incomplete (${incomplete_reason || "no reason given"}).`);
     }
     if (calls) {
       return "tool_calls";

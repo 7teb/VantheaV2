@@ -1,4 +1,5 @@
 import { human_origin, type Message } from "./chat.ts";
+import { without_blocked_prompts } from "./hook-notes.ts";
 
 export type AskQuestion = { title: string; options: string[] };
 
@@ -16,7 +17,8 @@ const closes_questions = (message: Message): boolean => message.role === "user" 
 
 export const open_questions = (messages: Message[], states: QuestionStates): OpenQuestion[] => {
   const open: OpenQuestion[] = [];
-  for (const message of messages.slice(messages.findLastIndex(closes_questions) + 1)) {
+  const passed = without_blocked_prompts(messages);
+  for (const message of passed.slice(passed.findLastIndex(closes_questions) + 1)) {
     if (message.role !== "assistant") {
       continue;
     }

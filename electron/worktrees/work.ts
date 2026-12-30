@@ -8,6 +8,7 @@ import { exec_git, git_ok, type GitTool } from "../git/run.ts";
 import { follow_project } from "../project/follow.ts";
 import { error_text } from "../storage/coerce.ts";
 import { path_key } from "../storage/paths.ts";
+import { commit_home, detached_commit } from "./branches.ts";
 import { worktree_head } from "./head.ts";
 
 type WorktreeChat = ChatMeta & { worktree: ChatWorktree };
@@ -29,34 +30,58 @@ const count_unpushed = async (tool: GitTool, cwd: string, base: string, tip: str
   return Number(git_ok(output, `git rev-list --count ${base}..${tip} in ${cwd}`).toString("utf8").trim());
 };
 
-const missing_work = async (tool: GitTool, meta: WorktreeChat): Promise<{ changed: number; unpushed: number }> => {
+export const changed_files = async (tool: GitTool, worktree_path: string): Promise<number> => {
+  const detected = await detect_repo(tool, worktree_path);
+  if (detected.kind !== "repo") {
+    throw new Error(`the worktree ${worktree_path} is not a readable Git checkout (${detected.kind})`);
+  }
+  const guard = await read_guard(tool, detected.paths, null);
+  const status = await exec_git(tool, { cwd: worktree_path, args: ["status", "--porcelain=v1", "-z", "--untracked-files=all"], config: guard.read_config, flags: fsmonitor_off });
+  return count_status(git_ok(status, `git status in ${worktree_path}`).toString("utf8"));
+};
+
+type WorkCounts = { changed: number; unpushed: number; kept_on: string | null };
+
+const kept_branch = async (tool: GitTool, cwd: string, worktree: ChatWorktree, detached: string | null): Promise<string | null> => {
+  const home = detached ? await commit_home(tool, cwd, detached, worktree.branch) : null;
+  return home && home.branch !== worktree.branch ? home.branch : null;
+};
+
+const missing_work = async (tool: GitTool, meta: WorktreeChat): Promise<WorkCounts> => {
   const main_dir = await follow_project(meta.project_path);
   if ((await entry_kind(main_dir)) !== "dir") {
-    return { changed: 0, unpushed: 0 };
+    return { changed: 0, unpushed: 0, kept_on: null };
+  }
+  const detached = await detached_commit(tool, main_dir, meta.worktree.path);
+  if (detached) {
+    return { changed: 0, unpushed: await count_unpushed(tool, main_dir, meta.worktree.base, detached), kept_on: await kept_branch(tool, main_dir, meta.worktree, detached) };
   }
   const ref = `refs/heads/${meta.worktree.branch}`;
   const exists = await exec_git(tool, { cwd: main_dir, args: ["rev-parse", "--verify", "--quiet", ref], flags: fsmonitor_off });
-  return { changed: 0, unpushed: exists.code === 0 ? await count_unpushed(tool, main_dir, meta.worktree.base, ref) : 0 };
+  return { changed: 0, unpushed: exists.code === 0 ? await count_unpushed(tool, main_dir, meta.worktree.base, ref) : 0, kept_on: null };
 };
 
-const present_work = async (tool: GitTool, worktree: ChatWorktree): Promise<{ changed: number; unpushed: number }> => {
-  const detected = await detect_repo(tool, worktree.path);
-  if (detected.kind !== "repo") {
-    throw new Error(`the worktree ${worktree.path} is not a readable Git checkout (${detected.kind})`);
-  }
-  const guard = await read_guard(tool, detected.paths, null);
-  const status = await exec_git(tool, { cwd: worktree.path, args: ["status", "--porcelain=v1", "-z", "--untracked-files=all"], config: guard.read_config, flags: fsmonitor_off });
-  const changed = count_status(git_ok(status, `git status in ${worktree.path}`).toString("utf8"));
-  return { changed, unpushed: await count_unpushed(tool, worktree.path, worktree.base, "HEAD") };
+const present_work = async (tool: GitTool, worktree: ChatWorktree, detached: string | null): Promise<WorkCounts> => {
+  const changed = await changed_files(tool, worktree.path);
+  return { changed, unpushed: await count_unpushed(tool, worktree.path, worktree.base, "HEAD"), kept_on: await kept_branch(tool, worktree.path, worktree, detached) };
+};
+
+const reported_changes = new Map<string, number>();
+
+export const take_reported_changes = (worktree_path: string): number | null => {
+  const key = path_key(worktree_path);
+  const changed = reported_changes.get(key) ?? null;
+  reported_changes.delete(key);
+  return changed;
 };
 
 export const worktree_work = async (meta: WorktreeChat, others: ChatMeta[]): Promise<WorktreeWork> => {
   const { worktree } = meta;
   const tool = await require_git_tool();
   const head = await worktree_head(worktree);
-  const counts = head.missing ? await missing_work(tool, meta) : await present_work(tool, worktree);
+  const { changed, unpushed, kept_on } = head.missing ? await missing_work(tool, meta) : await present_work(tool, worktree, head.detached_at);
   const shared = others.some((other) => other.id !== meta.id && other.worktree !== undefined && path_key(other.worktree.path) === path_key(worktree.path));
-  return { chat_id: meta.id, title: meta.title, branch: head.branch ?? worktree.branch, ...counts, missing: head.missing, shared };
+  return { chat_id: meta.id, title: meta.title, branch: head.branch ?? worktree.branch, changed, unpushed, missing: head.missing, shared, ...(kept_on ? { kept_on } : {}) };
 };
 
 const in_target = (target: WorktreeTarget) => {
@@ -85,8 +110,11 @@ export const target_work = async (target: WorktreeTarget): Promise<WorktreeWork[
   for (const meta of chats) {
     if (!wanted(meta) || !meta.worktree || seen.has(path_key(meta.worktree.path))) continue;
     seen.add(path_key(meta.worktree.path));
+    take_reported_changes(meta.worktree.path);
     try {
-      work.push(await worktree_work({ ...meta, worktree: meta.worktree }, others));
+      const entry = await worktree_work({ ...meta, worktree: meta.worktree }, others);
+      if (!entry.missing) reported_changes.set(path_key(meta.worktree.path), entry.changed);
+      work.push(entry);
     } catch (error) {
       throw new Error(`reading the work in the worktree ${meta.worktree.path} of chat ${meta.id} failed: ${error_text(error)}`, { cause: error });
     }

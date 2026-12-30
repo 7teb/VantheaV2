@@ -7,7 +7,6 @@
   .agent-note-body {
     margin: 6px 0 var(--space-1) 7px;
     padding: 2px 0 2px var(--space-4);
-    box-shadow: inset 2px 0 0 var(--rail);
   }
 
   .message-kind {

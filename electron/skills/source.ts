@@ -44,20 +44,28 @@ const reject_executables = (names: string[], where: string) => {
   }
 };
 
+const decoded = (segment: string) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch (error) {
+    throw new Error(`This GitHub URL has an invalid percent encoding in "${segment}"`, { cause: error });
+  }
+};
+
 const github_entries = async (url: URL, fetch_fn: TextFetch, signal: AbortSignal) => {
-  const [owner, repo, kind, ref = "", ...rest] = url.pathname.split("/").filter(Boolean);
+  const [owner, repo, kind, ref = "", ...rest] = url.pathname.split("/").filter(Boolean).map(decoded);
   if (!owner || !repo) {
     throw new Error("This GitHub URL has no owner and repository");
   }
-  let dir = kind === "tree" || kind === "blob" ? rest.join("/") : "";
+  let folders = kind === "tree" || kind === "blob" ? rest : [];
   if (kind === "blob") {
-    if (!dir.toLowerCase().endsWith("skill.md")) {
+    if (!folders.at(-1)?.toLowerCase().endsWith("skill.md")) {
       throw new Error("A GitHub blob URL must point at a SKILL.md");
     }
-    dir = dir.split("/").slice(0, -1).join("/");
+    folders = folders.slice(0, -1);
   }
   const branch = kind === "tree" || kind === "blob" ? ref : "";
-  const route = dir.split("/").filter(Boolean).map(encodeURIComponent).join("/");
+  const route = folders.map(encodeURIComponent).join("/");
   const query = branch ? `?ref=${encodeURIComponent(branch)}` : "";
   const api = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${route}${query}`;
   const parsed: unknown = JSON.parse(await fetch_fn(api, "application/vnd.github+json", signal));
@@ -65,7 +73,7 @@ const github_entries = async (url: URL, fetch_fn: TextFetch, signal: AbortSignal
     const raw = as_record(value);
     return { type: as_string(raw.type), name: as_string(raw.name), size: as_number(raw.size, 0), download_url: as_string(raw.download_url), sha: as_string(raw.sha) };
   });
-  return { dir, branch, files: listing.filter((entry) => entry.type === "file" && entry.name && entry.download_url.startsWith("https://")) };
+  return { dir: folders.join("/"), branch, files: listing.filter((entry) => entry.type === "file" && entry.name && entry.download_url.startsWith("https://")) };
 };
 
 const prepare_github = async (url: URL, fetch_fn: TextFetch, signal: AbortSignal): Promise<PreparedSkill> => {

@@ -26,6 +26,7 @@ export type ToolEndStatus = "done" | "failed" | "denied" | "cancelled";
 export type StreamEventBody =
   | { type: "text"; round: number; delta: string }
   | { type: "reasoning"; round: number; delta: string }
+  | { type: "thinking_tokens"; round: number; tokens: number }
   | { type: "reasoning_status"; round: number; text: string }
   | { type: "reasoning_to_text"; round: number }
   | { type: "reasoning_details"; round: number; details: unknown[] }
@@ -74,5 +75,5 @@ export type AgentEvent = Sequenced & StreamEventBody & { agent_id: string; run_i
 
 export type TranscriptState = Pick<
   AssistantMessage,
-  "status" | "steps" | "reasoning_details" | "retry" | "error" | "context" | "usage" | "last_seq" | "ended_at" | "quiet"
+  "status" | "steps" | "reasoning_details" | "retry" | "thinking_tokens" | "error" | "context" | "usage" | "last_seq" | "ended_at" | "quiet"
 >;

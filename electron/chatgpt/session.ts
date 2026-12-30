@@ -71,7 +71,7 @@ const run_refresh = async (state: ChatgptState): Promise<StoredTokens> => {
     throw new ModelError("plan_auth", "The ChatGPT sign-in changed while its token was being renewed. Try again.");
   }
   if (reply.kind === "unavailable") {
-    throw new ModelError("provider_unavailable", `Renewing the ChatGPT sign-in failed: ${reply.detail}`, reply.status);
+    throw new ModelError(reply.status === null ? "unreachable" : "provider_unavailable", `Renewing the ChatGPT sign-in failed: ${reply.detail}`, reply.status);
   }
   if (reply.kind === "malformed") {
     throw new ModelError("plan_auth", `Renewing the ChatGPT sign-in failed: ${reply.detail}`);

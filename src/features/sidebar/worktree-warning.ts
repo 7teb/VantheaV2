@@ -33,6 +33,8 @@ export const meta_work = (chats: ChatMeta[], target: WorktreeTarget): WorktreeWo
   return work;
 };
 
+const commits_branch = (entry: WorktreeWork): string => entry.kept_on ?? entry.branch;
+
 const single_lines = (t: Translate, entry: WorktreeWork): WarningLine[] => {
   const { branch, changed, unpushed } = entry;
   const lines: WarningLine[] = [];
@@ -43,7 +45,8 @@ const single_lines = (t: Translate, entry: WorktreeWork): WarningLine[] => {
     lines.push({ text: changed === 1 ? t("worktree.delete_changes_one", { branch }) : t("worktree.delete_changes", { branch, n: changed }), tone: "warning" });
   }
   if (unpushed > 0) {
-    lines.push({ text: unpushed === 1 ? t("worktree.delete_unpushed_one", { branch }) : t("worktree.delete_unpushed", { branch, n: unpushed }), tone: "plain" });
+    const kept = commits_branch(entry);
+    lines.push({ text: unpushed === 1 ? t("worktree.delete_unpushed_one", { branch: kept }) : t("worktree.delete_unpushed", { branch: kept, n: unpushed }), tone: "plain" });
   }
   return lines;
 };
@@ -60,7 +63,7 @@ export const warning_lines = (t: Translate, target: WorktreeTarget, work: Worktr
   }
   const at_risk = owned.filter((entry) => entry.changed > 0 || entry.unpushed > 0);
   if (at_risk.length > 0) {
-    const branches = at_risk.map((entry) => entry.branch).join(", ");
+    const branches = at_risk.map((entry) => (entry.unpushed > 0 ? commits_branch(entry) : entry.branch)).join(", ");
     lines.push({ text: at_risk.length === 1 ? t("worktree.delete_many_one", { branches }) : t("worktree.delete_many", { n: at_risk.length, branches }), tone: "warning" });
   }
   return lines;

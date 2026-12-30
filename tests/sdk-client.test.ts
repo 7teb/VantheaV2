@@ -336,3 +336,14 @@ test("a declined fresh sign-in fails even when the previous account stays signed
     await close();
   }
 });
+
+test("plan.accept names the picked plan of a message that presented several", async () => {
+  const { stub, client, close } = await start_stub();
+  stub.replies.set("POST /v1/sessions/s1/plan/accept", { status: 202, body: { run_id: "m2", user_message_id: "u2", message_id: "m2" } });
+  try {
+    await client.plan.accept("s1", "m1", { call_id: "c2_0" });
+    assert.deepEqual(json_body(stub.seen[0]), { message_id: "m1", call_id: "c2_0" });
+  } finally {
+    await close();
+  }
+});

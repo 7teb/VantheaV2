@@ -2,7 +2,7 @@ import type { FilesChange, FilesRoot, FilesScope, FileView } from "../../shared/
 import { api } from "../api/bridge.ts";
 import { draft_key } from "./chat-drafts.ts";
 import { create_store } from "./create-store.ts";
-import { after_close, change_targets, type DirLoad } from "./files-tree.ts";
+import { after_close, change_targets, dir_load, type DirLoad } from "./files-tree.ts";
 import { toggle_dock, ui_store } from "./ui.ts";
 
 export type FileTab = { path: string; status: "loading" | "ready" | "failed"; view: FileView | null };
@@ -102,7 +102,7 @@ const set_dir = (key: string, path: string, load: DirLoad) => update_view(key, (
 
 const load_dir = async (key: string, scope: FilesScope, path: string) => {
   const claim = take_ticket(key, `dir:${path}`);
-  if (!view_of(key)?.dirs[path]) {
+  if (!dir_load(view_of(key)?.dirs ?? {}, path)) {
     set_dir(key, path, { status: "loading", entries: [], more: 0 });
   }
   try {
@@ -210,7 +210,7 @@ const ensure_root = (key: string, scope: FilesScope): Promise<FilesRoot | null> 
 };
 
 const reload = (key: string, view: FilesView, change: Omit<FilesChange, "root">) => {
-  const shown = ["", ...view.expanded].filter((dir) => view.dirs[dir] !== undefined);
+  const shown = ["", ...view.expanded].filter((dir) => dir_load(view.dirs, dir) !== null);
   const targets = change_targets(change, shown, view.tabs.map((tab) => tab.path));
   for (const dir of targets.dirs) {
     void load_dir(key, view.scope, dir);

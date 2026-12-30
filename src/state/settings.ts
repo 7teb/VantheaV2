@@ -81,15 +81,17 @@ export const apply_settings_reply = async (reply: Promise<SettingsView>) => {
 
 export const set_secret = (name: SecretName, value: string) => apply_settings_reply(api.invoke("settings:set_secret", name, value));
 
-const follow_moved_project = (before: ProjectEntry[], after: ProjectEntry[]) => {
-  const selected = ui_store.get().project_path;
+const follow_selected_project = (before: ProjectEntry[], after: ProjectEntry[]) => {
+  const { project_path: selected, active_chat_id } = ui_store.get();
   const old = before.find((entry) => entry.path === selected);
-  if (!old?.folder_id || after.some((entry) => entry.path === selected)) {
+  if (!old || after.some((entry) => entry.path === selected)) {
     return;
   }
-  const moved = after.find((entry) => entry.folder_id === old.folder_id);
+  const moved = old.folder_id ? after.find((entry) => entry.folder_id === old.folder_id) : undefined;
   if (moved) {
     ui_store.update((state) => ({ ...state, project_path: moved.path }));
+  } else if (active_chat_id === null) {
+    ui_store.update((state) => ({ ...state, project_path: "" }));
   }
 };
 
@@ -101,7 +103,7 @@ export const init_settings = (): (() => void) => {
     if (view) {
       set_language(view.language);
       set_accent(view.accent_color);
-      follow_moved_project(projects, view.projects);
+      follow_selected_project(projects, view.projects);
       projects = view.projects;
     }
   });

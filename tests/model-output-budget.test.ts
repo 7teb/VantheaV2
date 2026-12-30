@@ -41,7 +41,7 @@ test("the output budget leaves room for the calibrated prompt, not the raw estim
   const calibrated = measure_request(messages, [], ling, calibration);
   assert.ok(calibrated > raw * 1.7, String(calibrated));
   const budget = output_budget(messages, [], ling, calibration);
-  assert.equal(budget, ling.context_length - Math.ceil(calibrated * 1.05));
+  assert.equal(budget, ling.context_length - Math.ceil(calibrated * 1.02) - Math.ceil(Math.abs(raw - calibration.estimate) * 1.8));
   assert.ok(calibrated + Number(budget) <= ling.context_length);
   assert.equal(output_budget(messages, [], ling, null), Math.min(ling.max_output, ling.context_length - Math.ceil(raw * 1.05)));
   assert.equal(output_budget(short, [], ling, calibration), ling.max_output);

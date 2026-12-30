@@ -76,7 +76,7 @@ test("a turn in the same checkout makes commit and push busy, a turn in another 
     await bound_repo(root);
     work.turns = [root];
     assert.deepEqual(await call("git:commit_changes", scope_of(root), "Change a"), { kind: "busy" });
-    assert.deepEqual(await call("git:push", scope_of(root)), { kind: "busy" });
+    assert.deepEqual(await call("git:push", scope_of(root), { branch: "main", head: git(root, "rev-parse", "HEAD").trim() }), { kind: "busy" });
     assert.equal(git(root, "status", "--porcelain").trim(), "M a.txt");
     work.turns = [linked];
     const result = await call("git:commit_changes", scope_of(root), "Change a");

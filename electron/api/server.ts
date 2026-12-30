@@ -1,5 +1,6 @@
 import { app } from "electron";
 import http from "node:http";
+import path from "node:path";
 import type { InvokeArgs, InvokeName, InvokeResult } from "../../shared/ipc/index.ts";
 import { live_run } from "../agents/live.ts";
 import type { ApiServer } from "../app/headless.ts";
@@ -13,11 +14,13 @@ import { uploaded } from "../media/uploads.ts";
 import { model_catalog } from "../model/catalog-file.ts";
 import { pending_approvals } from "../permissions/approvals.ts";
 import { get_settings } from "../settings/store.ts";
+import { storage_paths } from "../storage/paths.ts";
 import { active_turn, ended_turn_settled, is_active, turn_settled } from "../turn/active.ts";
 import { forget_run_options, run_options, set_run_options } from "../turn/run-options.ts";
 import { start_events, stop_events } from "./events.ts";
 import { api_handlers, check_handlers, route, type ApiContext } from "./router.ts";
 import { start_runs, stop_runs } from "./runs.ts";
+import { load_session_options, remember_run_options, session_options_saved } from "./session-store.ts";
 
 const invoke = <K extends InvokeName>(name: K, ...args: InvokeArgs<K>): Promise<InvokeResult<K>> =>
   dispatch_invoke(api_client, name, args) as Promise<InvokeResult<K>>;
@@ -50,6 +53,8 @@ const close_server = (server: http.Server): Promise<void> =>
 
 export const start_api = async (config: HeadlessConfig): Promise<ApiServer> => {
   check_handlers(api_handlers);
+  const stored_runs = await load_session_options(path.join(storage_paths().root, "api-sessions.json"), (chat_id) => chat_meta(chat_id) !== null);
+  stored_runs.forEach(([chat_id, options]) => set_run_options(chat_id, options));
   const server = http.createServer();
   const port = await listen(server, config.port);
   const context: ApiContext = {
@@ -69,8 +74,14 @@ export const start_api = async (config: HeadlessConfig): Promise<ApiServer> => {
     uploaded,
     protected_dirs: [config.data_dir, config.app_dir],
     run_options,
-    set_run_options,
-    forget_run_options,
+    set_run_options: (chat_id, options) => {
+      set_run_options(chat_id, options);
+      void remember_run_options(chat_id, options);
+    },
+    forget_run_options: (chat_id) => {
+      forget_run_options(chat_id);
+      void remember_run_options(chat_id, null);
+    },
     settings: () => {
       const { model, effort, major } = get_settings();
       return { model, effort, major };
@@ -97,6 +108,7 @@ export const start_api = async (config: HeadlessConfig): Promise<ApiServer> => {
         await close_server(server);
       } finally {
         set_client_connected(api_client, false);
+        await session_options_saved();
       }
     })();
     return closing;

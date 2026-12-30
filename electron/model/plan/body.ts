@@ -7,7 +7,7 @@ import { plan_input } from "./input.ts";
 const slug_of = (model_id: string): string => {
   const slug = plan_slug(model_id);
   if (slug === null) {
-    throw new ModelError("bad_request", `ChatGPT plan: ${model_id} is not an OpenAI model, so the plan cannot run it.`);
+    throw new ModelError("plan_model", `ChatGPT plan: ${model_id} is not an OpenAI model, so the plan cannot run it.`);
   }
   return slug;
 };

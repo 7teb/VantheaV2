@@ -50,9 +50,9 @@ export const set_auto_resume = async (chat_id: string, message_id: string, enabl
   }
 };
 
-export const accept_plan = async (chat_id: string, message_id: string): Promise<ActionResult> => {
+export const accept_plan = async (chat_id: string, message_id: string, call_id: string | null): Promise<ActionResult> => {
   try {
-    await api.invoke("turn:accept_plan", chat_id, message_id);
+    await api.invoke("turn:accept_plan", chat_id, message_id, call_id);
     return ok;
   } catch (error) {
     console.error(`[chat] turn:accept_plan failed for chat ${chat_id} message ${message_id}`, error);

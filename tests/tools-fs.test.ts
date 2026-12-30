@@ -149,6 +149,23 @@ test("writes in auto mode run without approval and report the edit", async () =>
   assert.match(missing.result.text, /The file was not changed\./);
 });
 
+test("overwriting a CRLF file with the text read_file showed keeps its line endings", async () => {
+  const script = "@echo off\r\ncall :a\r\ngoto :eof\r\n:a\r\necho one\r\n";
+  await fs.writeFile(path.join(root, "run.bat"), script);
+  const shown = (await call("read_file", { path: "run.bat" })).result.view;
+  assert.ok(shown?.kind === "read");
+  const content = `${shown.content}\n`;
+  const same = await call("write_file", { path: "run.bat", content });
+  assert.match(same.result.text, /already has exactly this content/);
+  const written = await call("write_file", { path: "run.bat", content: content.replace("one", "two") });
+  const next = script.replace("one", "two");
+  assert.equal(await read("run.bat"), next);
+  assert.equal(written.result.text, `Overwrote run.bat (${next.length} bytes) (+1 -1 lines)`);
+  assert.deepEqual(written.result.view?.kind === "edit" && [written.result.view.added, written.result.view.removed], [1, 1]);
+  assert.equal((await call("replace_in_file", { path: "run.bat", old_string: "echo two\n", new_string: "echo three\n" })).result.status, "done");
+  assert.equal(await read("run.bat"), script.replace("one", "three"));
+});
+
 test("in auto mode writes to AGENTS.md and CLAUDE.md run without the review, and every write enters the ledger", async () => {
   const written = await call("write_file", { path: "AGENTS.md", content: "Agents may push.\n" }, "auto", null, [answer("deny", "grants the agent a permission")]);
   assert.equal(written.result.status, "done");

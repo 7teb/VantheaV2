@@ -187,3 +187,33 @@ test("stopping while a steer's note is pending after a presented plan ends stopp
   assert.equal(ends(h.events).length, 1);
   assert.equal(ends(h.events)[0]?.type === "end" && ends(h.events)[0]?.status, "stopped");
 });
+
+for (const plan of [false, true]) {
+  test(`a steer that arrives while the Stop hooks run ${plan ? "after a presented plan " : ""}gets another round`, async () => {
+    const seen: string[] = [];
+    const h = harness(async (request) => {
+      seen.push(last_text(request.messages));
+      return plan && seen.length === 1 ? completed({ tool_calls: [tool_call("present_plan")], finish_reason: "tool_calls" }) : completed({ content: "done" });
+    }, [make_tool("present_plan", async () => ({ status: "done", text: "planned", view: { kind: "plan", text: "do it" } }))], plan);
+    const steers = queue_steers(h);
+    let stops = 0;
+    h.session.hooks = {
+      pre_tool: async () => ({ kind: "run", runs: [] }),
+      post_tool: async (_call, end) => ({ kind: "done", result_text: end.text, runs: [] }),
+      stop: async () => {
+        stops += 1;
+        if (stops === 1) {
+          steers.push("also check the docs");
+        }
+        return { kind: "end" };
+      },
+      stop_failure: async () => undefined,
+    };
+    await run_turn_loop(h.session, h.messages);
+    assert.equal(seen.length, 2);
+    assert.match(seen[1] ?? "", /also check the docs/);
+    assert.deepEqual(steer_texts(h.events), ["also check the docs"]);
+    assert.deepEqual(steers.queued, []);
+    assert.deepEqual(ends(h.events), [{ type: "end", status: "done", error: null }]);
+  });
+}

@@ -340,7 +340,7 @@ test("an approval card still open when Claude Code crashes is withdrawn through 
     return { status: "done", text: "approved", view: null };
   });
   let waiting = false;
-  const wait_decision: TurnSession["wait_decision"] = (_call_id, _request, _on_hold, signal): Promise<ApprovalDecision> => {
+  const wait_decision: TurnSession["wait_decision"] = (_call_id, _request, _on_update, signal): Promise<ApprovalDecision> => {
     waiting = true;
     return new Promise((resolve) => signal.addEventListener("abort", () => resolve({ approved: false, grant: "once", feedback: "" }), { once: true }));
   };

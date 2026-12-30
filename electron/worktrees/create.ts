@@ -6,15 +6,16 @@ import { create_chat } from "../chats/store.ts";
 import { worktree_dir } from "../chats/workspace.ts";
 import { require_git_tool } from "../git/locate.ts";
 import { entry_kind, fsmonitor_off } from "../git/repo.ts";
-import { exec_git, git_ok, type GitTool } from "../git/run.ts";
+import { exec_git, type GitTool } from "../git/run.ts";
 import { known_project_dir } from "../project/follow.ts";
 import { error_text } from "../storage/coerce.ts";
 import { storage_paths } from "../storage/paths.ts";
+import { reserve_branch, run_git } from "./branches.ts";
 import { inspect_repo, refusal_text } from "./eligibility.ts";
 import { copy_included } from "./include.ts";
 import { ledger_add, ledger_drop } from "./ledger.ts";
 import { link_node_modules } from "./links.ts";
-import { branch_prefix, branch_slug, free_branch, worktree_leaf } from "./naming.ts";
+import { branch_prefix, branch_slug, worktree_leaf } from "./naming.ts";
 import { remove_worktree_folder } from "./remove.ts";
 
 export const worktree_step = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
@@ -37,32 +38,6 @@ export const pick_folder = async (root: string, leaf: string, taken: (dir: strin
 const folder_taken = async (dir: string): Promise<boolean> => (await entry_kind(dir)) !== null;
 
 const new_folder_id = () => randomBytes(4).toString("hex");
-
-const run_git = async (tool: GitTool, cwd: string, args: string[]): Promise<string> =>
-  git_ok(await exec_git(tool, { cwd, args, flags: fsmonitor_off }), `git ${args.slice(0, 2).join(" ")} in ${cwd}`).toString("utf8");
-
-const local_branches = async (tool: GitTool, top: string): Promise<string[]> =>
-  (await run_git(tool, top, ["for-each-ref", "--format=%(refname:strip=2)", "refs/heads/"]))
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-const reserve_branch = async (tool: GitTool, top: string, seed_text: string, folder_id: string, base: string): Promise<string> => {
-  const wanted = `${branch_prefix}${branch_slug(seed_text, folder_id)}`;
-  const contended: string[] = [];
-  for (;;) {
-    const name = free_branch(wanted, [...await local_branches(tool, top), ...contended]);
-    await run_git(tool, top, ["check-ref-format", "--branch", name]);
-    const reserved = await exec_git(tool, { cwd: top, args: ["update-ref", `refs/heads/${name}`, base, "0".repeat(base.length)], flags: fsmonitor_off });
-    if (reserved.code === 0) {
-      return name;
-    }
-    if (free_branch(name, await local_branches(tool, top)) === name && !/already exists|file exists/i.test(reserved.stderr)) {
-      git_ok(reserved, `reserving the worktree branch ${name} in ${top}`);
-    }
-    contended.push(name);
-  }
-};
 
 const drop_new_branch = async (tool: GitTool, cwd: string, worktree: ChatWorktree) => {
   const ref = `refs/heads/${worktree.branch}`;
@@ -93,7 +68,7 @@ export const create_worktree = async (project_path: string, project_dir: string,
   }
   const { tool, paths } = repo;
   const folder = await worktree_step("pick folder", () => pick_folder(storage_paths().worktrees, worktree_leaf(paths.top), folder_taken, new_folder_id));
-  const branch = await worktree_step("reserve branch", () => reserve_branch(tool, paths.top, seed_text, path.basename(path.dirname(folder)), repo.base));
+  const branch = await worktree_step("reserve branch", () => reserve_branch(tool, paths.top, `${branch_prefix}${branch_slug(seed_text, path.basename(path.dirname(folder)))}`, repo.base));
   const worktree: ChatWorktree = { path: folder, prefix: repo.prefix, branch, base: repo.base, created_at: new Date().toISOString() };
   try {
     await worktree_step("record in the ledger", () => ledger_add({ path: folder, project_path, state: "creating", at: worktree.created_at, branch: { name: branch, base: repo.base, repo_dir: paths.top } }));

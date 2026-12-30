@@ -219,3 +219,5 @@ export const entry_streaming = (entry: ChatEntry | undefined): boolean | null =>
   }
   return last_assistant(entry.chat)?.status === "streaming";
 };
+
+export const entry_planning = (entry: ChatEntry | undefined): boolean => Boolean(entry?.chat && last_assistant(entry.chat)?.plan);

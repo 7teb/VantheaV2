@@ -7,7 +7,7 @@ import type { McpServerConfig } from "../../shared/settings.ts";
 import { kill_tree_sync } from "../shell/process.ts";
 import { clear_server_grants } from "./grants.ts";
 import { is_shell_tool } from "./shell-tool.ts";
-import { build_spec_name, format_result, type McpResultText } from "./specs.ts";
+import { build_spec_name, format_result, server_label, type McpResultText } from "./specs.ts";
 import { TreeTransport } from "./transport.ts";
 
 export type ServerState = "starting" | "ready" | "error";
@@ -63,6 +63,9 @@ const serialize = <T>(work: () => Promise<T>): Promise<T> => {
 const error_text = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
 const desired = new Map<string, McpServerConfig>();
+const labels = new Map<string, string>();
+
+export const label_of_server = (name: string) => labels.get(name) ?? name;
 
 const same_launch = (left: McpServerConfig, right: McpServerConfig) => {
   if (left.command !== right.command || left.cwd !== right.cwd) {
@@ -75,12 +78,16 @@ export const observe_servers = (configs: Record<string, McpServerConfig | undefi
   for (const name of desired.keys()) {
     if (!Object.hasOwn(configs, name) || !configs[name]) {
       desired.delete(name);
+      labels.delete(name);
       clear_server_grants(name);
     }
   }
   for (const [name, config] of Object.entries(configs)) {
     if (!config) {
       continue;
+    }
+    if (!labels.has(name)) {
+      labels.set(name, server_label(name, Object.keys(configs).filter((key) => configs[key]), new Set(labels.values())));
     }
     const previous = desired.get(name);
     const same = previous && same_launch(previous, config);
@@ -119,7 +126,7 @@ const build_tool_infos = (server: string, tools: ListedTool[], previous: McpTool
   return tools.map((tool) => {
     const prior = by_name.get(tool.name);
     by_name.delete(tool.name);
-    const spec_name = prior?.spec_name ?? build_spec_name(server, tool.name, used);
+    const spec_name = prior?.spec_name ?? build_spec_name(label_of_server(server), tool.name, used);
     if (prior && isDeepStrictEqual(prior.descriptor, tool)) {
       return prior;
     }

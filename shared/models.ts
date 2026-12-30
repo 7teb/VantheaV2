@@ -183,9 +183,15 @@ export const listed_model = (listed: ModelListing, plan?: PlanServing | null): M
 const with_plain_effort = (entry: ModelEntry, choice: ModelChoice): ModelChoice =>
   choice.effort === major_effort ? { ...choice, effort: resolve_effort(entry, choice.effort), major: true } : choice;
 
+const successor_of = (models: readonly ModelEntry[], id: string): ModelEntry | undefined => models.find((model) => model.replaces?.includes(flex_base(id) ?? id));
+
+export const successor_id = (models: readonly ModelEntry[], id: string): string | null => {
+  const entry = successor_of(models, id);
+  return entry ? (flex_base(id) && entry.tiers?.flex ? flex_id(entry.id) : entry.id) : null;
+};
+
 const successor_choice = (models: readonly ModelEntry[], choice: ModelChoice): ModelChoice => {
-  const removed = flex_base(choice.model) ?? choice.model;
-  const entry = models.find((model) => model.replaces?.includes(removed));
+  const entry = successor_of(models, choice.model);
   if (!entry) {
     return choice;
   }
@@ -213,9 +219,11 @@ export const find_model = (catalog: ModelCatalog | null, id: string): ModelEntry
   return listed ? listed_model(listed, catalog) : null;
 };
 
-export const default_model_id = "deepseek/deepseek-v4.1-flash-1214";
+export const first_start_model_id = "openai/gpt-6.3-astra";
 
-export const fallback_model = (models: readonly ModelEntry[]): ModelEntry => models.find((model) => model.id === default_model_id) ?? models[0];
+export const fallback_model_id = "deepseek/deepseek-v4.1-flash-1214";
+
+export const fallback_model = (models: readonly ModelEntry[]): ModelEntry => models.find((model) => model.id === fallback_model_id) ?? models[0];
 
 export const message_choice = (catalog: ModelCatalog | null, messages: readonly Message[]): ModelChoice | null => {
   const last = messages.findLast((message): message is AssistantMessage => message.role === "assistant");

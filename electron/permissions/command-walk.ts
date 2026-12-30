@@ -7,17 +7,17 @@ import {
 } from "./command-values.ts";
 import {
   block_at, child_state, context, copy_state, drain, follows, group_at, invoked_block, join_states, keyword_of, keywords, line_at, lost_location, make_step, merged, payload_of,
-  plain, program_name, record, redirect_free, same, script_like, step_word, values_at, type BlockPiece, type Context, type Effect, type GroupPiece, type Step, type Walk,
+  plain, program_name, record, redirect_free, same, script_like, step_word, values_at, type BlockPiece, type Branch, type Context, type Effect, type GroupPiece, type Step, type Walk,
   type WalkState, type Write,
 } from "./command-steps.ts";
 import { shell_words, type Word } from "./shell-words.ts";
 import { statement_parts, type Dialect, type StatementElement, type StatementPart } from "./statements.ts";
 
-export { child_state, join_states, source_depth, type Effect, type Step, type StepWord, type WalkState } from "./command-steps.ts";
+export { child_state, join_states, reached_from, source_depth, type Branch, type Effect, type Step, type StepWord, type WalkState } from "./command-steps.ts";
 export { concat, read_env, resolved, unresolved, type Value } from "./command-values.ts";
 export { against_location, type Matcher } from "./command-location.ts";
 
-export type WalkStart = { location: string; dialect: Dialect; env: Record<string, string | undefined>; script_path?: string; state?: WalkState; matches?: Matcher; depth?: number; line?: number };
+export type WalkStart = { location: string; dialect: Dialect; env: Record<string, string | undefined>; script_path?: string; state?: WalkState; matches?: Matcher; depth?: number; line?: number; branch?: Branch | null };
 
 const block_reason = "script block";
 
@@ -37,6 +37,8 @@ const element_value = (text: string, command: boolean, dialect: Dialect, state: 
 
 const command_output = (value: Value): boolean => "unresolved" in value && value.unresolved === "command output";
 
+const maybe = (ctx: Context): Context => ({ ...ctx, branch: { inside: ctx.branch } });
+
 const later_writes = (ctx: Context, offset: number): Write[] => {
   if (ctx.logging) return [];
   if (!ctx.log.writes) {
@@ -52,7 +54,7 @@ export function* walk_command(text: string, start: WalkStart): Walk {
   const state = start.state
     ? { ...copy_state(start.state), values: { ...copy_values(start.state.values), script_path: start.script_path ?? "" } }
     : { values: create_values(start.env, start.script_path ?? ""), location: start_location(start.location), defined: new Set<string>(), joined: false };
-  const ctx = context(text, start.dialect, start.script_path ?? "", start.script_path ?? "", start.depth ?? 0, start.matches, state, start.line ?? null);
+  const ctx = { ...context(text, start.dialect, start.script_path ?? "", start.script_path ?? "", start.depth ?? 0, start.matches, state, start.line ?? null), branch: start.branch ?? null };
   return yield* walk_text(text, 0, state, ctx, null);
 }
 
@@ -61,6 +63,8 @@ function* walk_text(text: string, base: number, state: WalkState, ctx: Context, 
   let current = state;
   let line = 0;
   let shot = snapshot ?? current.values;
+  let chain = ctx;
+  let joined: StatementPart["joiner"] = "";
   for (let index = 0; index < parts.length; index += 1) {
     const part = parts[index] as StatementPart;
     let last = part;
@@ -74,7 +78,9 @@ function* walk_text(text: string, base: number, state: WalkState, ctx: Context, 
     }
     const elements = last === part ? part.elements : [{ text: text.slice(part.start, last.start + last.text.length), start: part.start }];
     const before = part.joiner ? copy_state(current) : null;
-    current = yield* walk_statement(elements, base, current, ctx, shot);
+    chain = part.joiner ? maybe(part.joiner === "&&" && joined !== "||" ? chain : ctx) : ctx;
+    joined = part.joiner;
+    current = yield* walk_statement(elements, base, current, chain, shot);
     if (before) current = join_states(before, current);
   }
   return current;
@@ -230,7 +236,8 @@ function* walk_element(text: string, offset: number, state: WalkState, ctx: Cont
 
 function* walk_command_child(text: string, dialect: Dialect, state: WalkState, ctx: Context, line: number): Walk {
   const child = child_state(state);
-  return yield* walk_text(text, 0, child, context(text, dialect, ctx.origin, "", ctx.depth + 1, ctx.matches, child, line), null);
+  const inner = context(text, dialect, ctx.origin, "", ctx.depth + 1, ctx.matches, child, line);
+  return yield* walk_text(text, 0, child, { ...inner, branch: ctx.branch }, null);
 }
 
 const nested: Nested = { text: walk_text, child: walk_command_child };
@@ -245,7 +252,7 @@ function* walk_loop(text: string, offset: number, state: WalkState, ctx: Context
   const widened = join_states(state, drain(walk_text(text, offset, enter(state), quiet, null)));
   const settled = join_states(widened, drain(walk_text(text, offset, enter(widened), quiet, null)));
   unsettle(settled, widened, settled, statement);
-  const exit = yield* walk_text(text, offset, enter(settled), ctx, null);
+  const exit = yield* walk_text(text, offset, enter(settled), maybe(ctx), null);
   const result = join_states(state, exit);
   unsettle(join_states(settled, exit), settled, result, statement);
   return result;
@@ -261,7 +268,7 @@ function* walk_deferred(text: string, offset: number, state: WalkState, ctx: Con
   const start = copy_state(state);
   for (const write of later_writes(ctx, offset)) assign_joined(start.values, write.name, write.value, write.env);
   for (const name of params) assign_variable(start.values, name, unresolved("function parameter"));
-  const exit = yield* walk_text(text, offset, copy_state(start), ctx, null);
+  const exit = yield* walk_text(text, offset, copy_state(start), maybe(ctx), null);
   if (!same(exit.location.current, start.location.current)) lost_location(state, statement);
   for (const [key, value] of exit.values.env) if (!same(value, start.values.env.get(key))) assign_env(state.values, key, unresolved("changed in a function or script block"));
   if (exit.values.env_reason !== start.values.env_reason) poison_environment(state.values, exit.values.env_reason);
@@ -289,7 +296,7 @@ function* walk_keyword(keyword: string, text: string, offset: number, state: Wal
       const condition = conditional ? group_at(words, index + 1) : null;
       if (condition) current = yield* walk_group(condition, offset, current, ctx);
       const body = block_at(words, index + (conditional ? 2 : 1));
-      if (body) exits.push(yield* walk_text(body.text, offset + body.start, copy_state(current), ctx, null));
+      if (body) exits.push(yield* walk_text(body.text, offset + body.start, copy_state(current), maybe(ctx), null));
       closed ||= word === "else";
       index += conditional ? 2 : 1;
     }
@@ -328,7 +335,7 @@ function* walk_keyword(keyword: string, text: string, offset: number, state: Wal
         const block = block_at([word], 0);
         const clause_offset = offset + (body?.start ?? 0) + clause.start;
         if (group) current = yield* walk_group(group, clause_offset, current, ctx);
-        if (block) current = join_states(current, yield* walk_text(block.text, clause_offset + block.start, copy_state(current), ctx, null));
+        if (block) current = join_states(current, yield* walk_text(block.text, clause_offset + block.start, copy_state(current), maybe(ctx), null));
       }
     }
     return current;
@@ -342,7 +349,7 @@ function* walk_keyword(keyword: string, text: string, offset: number, state: Wal
       const body = block_at(words, at);
       if (!body) break;
       if (word === "finally") current = yield* walk_text(body.text, offset + body.start, current, ctx, null);
-      else current = join_states(current, yield* walk_text(body.text, offset + body.start, copy_state(current), ctx, null));
+      else current = join_states(current, yield* walk_text(body.text, offset + body.start, copy_state(current), word === "catch" ? maybe(ctx) : ctx, null));
       index = at;
     }
     return current;

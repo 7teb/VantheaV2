@@ -30,6 +30,7 @@ export const billing: Record<keyof typeof en, string> = {
   "billing.cancel": "Abbrechen",
   "billing.connected": "Verbunden",
   "billing.manage_usage": "Nutzung verwalten",
+  "billing.manage_credits": "Guthaben verwalten",
   "billing.manage_usage_aria": "ChatGPT-Nutzung verwalten (öffnet im Browser)",
   "billing.sign_out": "Abmelden",
   "billing.reconnect": "Erneut mit ChatGPT verbinden",

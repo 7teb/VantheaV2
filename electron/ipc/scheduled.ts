@@ -23,8 +23,8 @@ export const register_scheduled_ipc = () => {
     await set_task_enabled(parse_task_id(id), require_boolean(enabled, "task enabled"));
     return scheduled_views();
   });
-  handle("scheduled:remove", (id) => {
-    delete_task(parse_task_id(id));
+  handle("scheduled:remove", async (id) => {
+    await delete_task(parse_task_id(id));
     return scheduled_views();
   });
   handle("scheduled:run_now", async (id) => {

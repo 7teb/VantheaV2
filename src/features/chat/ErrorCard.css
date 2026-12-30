@@ -1,0 +1,157 @@
+@layer components {
+  .error-card {
+    --error-indent: 26px;
+    min-width: 0;
+    margin: var(--space-1) 0 14px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .error-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: var(--font-size-body);
+    line-height: var(--leading-ui);
+  }
+
+  .error-card-head > svg {
+    margin-top: 2px;
+    color: color-mix(in srgb, var(--text-waiting) 76%, var(--text-primary));
+  }
+
+  .error-card-head > svg[fill="currentColor"] {
+    stroke: currentColor;
+    stroke-width: 0.3;
+  }
+
+  .error-card-title {
+    min-width: 0;
+  }
+
+  .error-card-account {
+    margin-inline-start: var(--space-2);
+    font-size: var(--font-size-ui);
+    color: var(--text-detail);
+  }
+
+  .error-card-controls,
+  .error-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-width: 0;
+  }
+
+  .error-card-controls:not(:empty) {
+    margin: 7px 0 0 var(--error-indent);
+  }
+
+  .error-card-controls .button {
+    border-radius: var(--radius-full);
+    color: color-mix(in srgb, var(--accent) 45%, var(--text-primary));
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    height: auto;
+    min-height: 28px;
+    max-width: 100%;
+    padding: var(--space-1) var(--space-3);
+    white-space: normal;
+    line-height: var(--leading-ui);
+  }
+
+  .error-card-controls .button:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .error-card-controls .button:disabled {
+    color: var(--text-disabled);
+  }
+
+  .error-card-resume {
+    font-size: var(--font-size-ui);
+    color: var(--text-secondary);
+  }
+
+  .error-card-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    min-height: 28px;
+    padding: 0 3px 0 7px;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-ui);
+    color: var(--text-secondary);
+    transition:
+      background var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .error-card-toggle:first-child {
+    margin-inline-start: -7px;
+  }
+
+  .error-card-toggle:hover {
+    background: var(--fill-hover);
+    color: var(--text-primary);
+  }
+
+  .error-card-toggle .chevron-icon {
+    transform: rotate(90deg);
+    transition: transform var(--duration-chevron) var(--ease-out);
+  }
+
+  .error-card-toggle[aria-expanded="true"] .chevron-icon {
+    transform: rotate(270deg);
+  }
+
+  .error-card-controls .assistant-actions {
+    margin: 0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .assistant-message:not(:hover) .error-card-controls .assistant-actions:not(:focus-within) {
+      opacity: 0;
+    }
+  }
+
+  .error-card-details {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0 var(--error-indent);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    border-radius: 10px;
+    background: var(--fill-command);
+  }
+
+  .error-card-raw {
+    flex: 1;
+    min-width: 0;
+    max-height: min(30vh, calc(10lh + 2 * var(--space-1)));
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--text-tertiary) transparent;
+    margin: 0;
+    padding: var(--space-1) 0;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-code);
+    line-height: 1.5;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  @media (max-width: 600px) {
+    .error-card-controls .button,
+    .error-card-toggle {
+      min-height: var(--size-control);
+    }
+
+    .error-card-details {
+      margin-inline-start: 0;
+    }
+  }
+}

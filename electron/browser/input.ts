@@ -48,9 +48,9 @@ const scroll_container = `function(direction,amount){let target=this.nodeType===
 
 export const modifier_mask = (modifiers: string[]) => modifiers.reduce((mask, modifier) => mask | (allowed_modifiers.get(modifier) ?? 0), 0);
 
-const key_event = async (tab: BrowserTab, key: string, code: string, virtual_key: number, modifiers: number, session_id: string, signal: AbortSignal) => {
+const key_event = async (tab: BrowserTab, key: string, code: string, virtual_key: number, modifiers: number, session_id: string, signal: AbortSignal, text = "") => {
   const payload = { key, code, windowsVirtualKeyCode: virtual_key, nativeVirtualKeyCode: virtual_key, modifiers };
-  await cdp(tab, "Input.dispatchKeyEvent", { ...payload, type: "rawKeyDown" }, session_id, signal);
+  await cdp(tab, "Input.dispatchKeyEvent", { ...payload, ...(text ? { type: "keyDown", text, unmodifiedText: text } : { type: "rawKeyDown" }) }, session_id, signal);
   await cdp(tab, "Input.dispatchKeyEvent", { ...payload, type: "keyUp" }, session_id, signal);
 };
 
@@ -59,7 +59,8 @@ const dispatch_key = (tab: BrowserTab, key: string, modifiers: string[], session
   if (virtual_key === undefined) {
     throw new Error(`Unsupported browser key: ${key}`);
   }
-  return key_event(tab, key, key, virtual_key, modifier_mask(modifiers), session_id, signal);
+  const text = key === "Enter" && modifiers.every((modifier) => modifier === "Shift") ? "\r" : "";
+  return key_event(tab, key, key, virtual_key, modifier_mask(modifiers), session_id, signal, text);
 };
 
 export const click_point = async (tab: BrowserTab, x: number, y: number, double: boolean, session_id: string, signal: AbortSignal, check_page?: () => void) => {

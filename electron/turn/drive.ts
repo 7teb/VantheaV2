@@ -39,7 +39,9 @@ import { tools_for } from "../tools/registry.ts";
 import { turn_diffs } from "../turn-diff/index.ts";
 import { admit_steers, drop_untaken_steers, unregister_active, type ActiveTurn } from "./active.ts";
 import { carried_todos_note } from "./carried-todos.ts";
-import { run_claude_turn } from "./claude/drive.ts";
+import { run_claude_turn, type ClaudeTurnInput } from "./claude/drive.ts";
+import { claude_session_resumable } from "./claude/sessions.ts";
+import { unsent_turn } from "./claude/unread.ts";
 import { model_switch_note } from "./model-switch.ts";
 import { build_api_messages, replay_note } from "./history.ts";
 import { run_compaction_turn, run_turn_loop } from "./loop.ts";
@@ -100,6 +102,7 @@ const opening_hooks = async (plan: TurnPlan, identity: HookIdentity, messages: M
   const gate = await prompt_hooks(identity, plan.user_request, plan.origin);
   if (gate.kind === "aborted") {
     identity.emit({ type: "end", status: "stopped", error: { kind: "hook", message: "stopped before the UserPromptSubmit hooks finished" } });
+    await keep_claude_session(plan);
     return null;
   }
   if (gate.kind === "blocked") {
@@ -120,9 +123,9 @@ const fresh_count = (api_messages: ApiMessage[], history: Message[], previous: n
   return note !== null && before?.role === "user" && before.content === note ? count + 1 : count;
 };
 
-const claude_turn = async (plan: TurnPlan, session: TurnSession, api_messages: ApiMessage[], history: Message[], title: string): Promise<void> => {
+const claude_input = async (plan: TurnPlan, api_messages: ApiMessage[], history: Message[], title: string): Promise<ClaudeTurnInput> => {
   const previous = history.findLastIndex((message) => message.role === "assistant");
-  await run_claude_turn(session, {
+  return {
     api_messages,
     fresh_count: fresh_count(api_messages, history, previous),
     compact_only: plan.compact_only,
@@ -131,7 +134,27 @@ const claude_turn = async (plan: TurnPlan, session: TurnSession, api_messages: A
     previous_turn_id: history[previous]?.id ?? null,
     stored: await claude_session_of(plan.chat_id),
     save: (ref) => set_claude_session(plan.chat_id, ref),
-  });
+  };
+};
+
+const keep_claude_session = async (plan: TurnPlan): Promise<void> => {
+  if (!claude_plan_serves(plan.model)) {
+    return;
+  }
+  try {
+    const chat = await get_chat(plan.chat_id);
+    if (!chat) {
+      return;
+    }
+    const history = without_blocked_prompts(chat.messages.filter((message) => message.id !== plan.message_id));
+    const api_messages = await build_api_messages({ system: "", summary: chat.summary, messages: history, model: plan.model, agent_tools: false });
+    const input = await claude_input(plan, api_messages, history, chat.title);
+    if (input.stored && claude_session_resumable(input.stored, plan.project_root, input.previous_turn_id)) {
+      await input.save(unsent_turn(input.stored, input, api_messages.length, []));
+    }
+  } catch (error) {
+    console.error(`[turn] keeping the Claude Code session of chat ${plan.chat_id} after the stopped turn ${plan.message_id} failed:`, error);
+  }
 };
 
 export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => {
@@ -213,14 +236,14 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
       stream: stream_model,
       resolve_tools: (p) => defer_mcp(tools_for(p, settings, plan.model, mcp_tools())),
       side_model,
-      wait_decision: (call_id, request, on_hold, call_signal) =>
+      wait_decision: (call_id, request, on_update, call_signal) =>
         wait_for_decision({
           key: plan.chat_id,
           chat_id: plan.chat_id,
           call_id,
           request,
           signal: call_signal,
-          on_hold,
+          on_update,
           reject_feedback: run_options(plan.chat_id)?.approvals === "reject" ? reject_feedback : undefined,
         }),
       review: main_review(plan.chat_id, review_call, plan.model),
@@ -228,11 +251,14 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
       steers: {
         next: () => turn.steers[0] ?? null,
         noted: admitted,
-        take: (steer_id) => {
-          take_main_steer(plan.chat_id, steer_id);
+        take: (steer_id, answer) => {
+          take_main_steer(plan.chat_id, steer_id, answer);
         },
       },
       take_notes: () => {
+        if (turn.ended || (claude && signal.aborted)) {
+          return [];
+        }
         const notes = [...opening_notes, ...take_agent_notes(plan.chat_id, agent_tools), ...(event_notes?.(plan.chat_id) ?? [])];
         opening_notes = [];
         return notes;
@@ -247,7 +273,7 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
       hooks,
     };
     if (claude) {
-      await claude_turn(plan, session, api_messages, history, loaded.title);
+      await run_claude_turn(session, await claude_input(plan, api_messages, history, loaded.title));
     } else {
       await (plan.compact_only ? run_compaction_turn(session, api_messages) : run_turn_loop(session, api_messages));
     }
@@ -257,6 +283,7 @@ export const drive = async (plan: TurnPlan, turn: ActiveTurn): Promise<void> => 
   } catch (error) {
     if (signal.aborted) {
       turn.emit({ type: "end", status: "stopped", error: null });
+      await keep_claude_session(plan);
       return;
     }
     console.error(`[turn] turn ${plan.message_id} in chat ${plan.chat_id} failed to run:`, error);

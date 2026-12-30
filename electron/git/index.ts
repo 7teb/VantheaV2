@@ -1,7 +1,7 @@
 import type { BrowserWindow } from "electron";
 import type { CommitDetail, GitFileDiff, GitRepoView, GitView, HistoryPage, HistoryRequest, LineCount } from "../../shared/git-view.ts";
 import type { FilesRoot } from "../../shared/ipc/files.ts";
-import type { CommitResult, PushResult, WriteGuard } from "../../shared/ipc/git-actions.ts";
+import type { CommitResult, PushResult, SeenBranch, WriteGuard } from "../../shared/ipc/git-actions.ts";
 import { main_window } from "../app/window.ts";
 import type { TreeTap } from "../project/watch.ts";
 import { path_key } from "../storage/paths.ts";
@@ -10,7 +10,7 @@ import { collect_change_text } from "./change-text.ts";
 import { commit_changes } from "./commit-changes.ts";
 import { create_commit_reader, type CommitReader } from "./commit.ts";
 import { read_file_diff, read_line_counts, type GitReadAccess } from "./diff.ts";
-import { create_fetcher, type Fetcher, type GitWindow, type RemoteHead } from "./fetch.ts";
+import { create_fetcher, fetch_error, type Fetcher, type GitWindow, type RemoteHead } from "./fetch.ts";
 import { create_history, type GitHistory } from "./history.ts";
 import { git_tool } from "./locate.ts";
 import { read_pr_base, type PrBase } from "./pr-base.ts";
@@ -18,6 +18,7 @@ import { push_branch } from "./push.ts";
 import { default_readers } from "./readers.ts";
 import type { GitRef } from "./refs.ts";
 import { write_hooks } from "./run.ts";
+import { checkout_moved, view_moved } from "./seen-branch.ts";
 import { create_git_session, type GitSession } from "./session.ts";
 import { read_write_guard } from "./write-guard.ts";
 
@@ -99,13 +100,18 @@ const bound_to = (root: string): BoundGit => {
 
 const checkout_busy = (access: GitReadAccess): Promise<boolean> => current_work().busy.checkout_in_use(access.view.repo.root);
 
-const after_write = async <T>(root: string, remote: boolean, write: (access: GitReadAccess, session: GitSession) => Promise<T>): Promise<T> => {
+const after_write = async <T>(root: string, remote: boolean, write: (access: GitReadAccess, session: GitSession) => Promise<T>): Promise<{ result: T; shown: Promise<void> }> => {
   const { session } = bound_to(root);
-  try {
-    return await write(await session.read_access(), session);
-  } finally {
-    session.refresh();
+  const refresh = (): Promise<void> => {
+    const shown = session.refresh();
     if (remote) notify({ kind: "refresh", root: session.root });
+    return shown;
+  };
+  try {
+    return { result: await write(await session.read_access(), session), shown: refresh() };
+  } catch (error) {
+    void refresh();
+    throw error;
   }
 };
 
@@ -124,7 +130,7 @@ export const git_service = {
   },
   stop: release,
   refresh: (root: string) => {
-    bound_to(root).session.refresh();
+    void bound_to(root).session.refresh();
     notify({ kind: "refresh", root });
   },
   diff: async (root: string, path: string): Promise<GitFileDiff> => read_file_diff(await bound_to(root).session.read_access(), path),
@@ -153,16 +159,28 @@ export const git_service = {
     return { hooks_off: guard.hooks && !write_hooks, commit_block: guard.commit_block, push_block: guard.push_block };
   },
   change_material: async (root: string, room: number): Promise<string> => collect_change_text(await bound_to(root).session.read_access(), { kind: "working" }, room),
-  commit_changes: (root: string, message: string): Promise<CommitResult> =>
-    after_write(root, false, async (access) =>
+  commit_changes: async (root: string, message: string): Promise<CommitResult> => {
+    const { result, shown } = await after_write<CommitResult>(root, false, async (access) =>
       (await checkout_busy(access)) ? { kind: "busy" } : commit_changes(access, await read_write_guard(access.tool, access.root, access.signal), message),
-    ),
-  push: (root: string): Promise<PushResult> =>
-    after_write(root, true, async (access, session) => {
+    );
+    if (result.kind === "done") await shown;
+    return result;
+  },
+  push: async (root: string, seen: SeenBranch): Promise<PushResult> => {
+    const { result } = await after_write<PushResult>(root, true, async (access, session) => {
       if (await checkout_busy(access)) return { kind: "busy" };
       const target = session.fetch_target();
-      return target ? push_branch(target, access.view, await read_write_guard(access.tool, access.root, access.signal)) : { kind: "blocked", reason: "no_remote" };
-    }),
+      if (!target) return { kind: "blocked", reason: "no_remote" };
+      const moved = view_moved(access.view, seen);
+      if (moved) return { kind: "error", error: fetch_error("error", target.remote, moved) };
+      return push_branch(target, access.view, await read_write_guard(access.tool, access.root, access.signal));
+    });
+    return result;
+  },
+  moved: async (root: string, seen: SeenBranch): Promise<string | null> => {
+    const access = await bound_to(root).session.read_access();
+    return view_moved(access.view, seen) ?? checkout_moved(access.tool, access.view.repo.root, access.config, access.view);
+  },
   checkout_busy: async (root: string): Promise<boolean> => checkout_busy(await bound_to(root).session.read_access()),
   pr_base: async (root: string, remote: string, base: string): Promise<PrBase | null> => read_pr_base(await bound_to(root).session.read_access(), remote, base),
   branch_material: async (root: string, base_ref: string, room: number): Promise<string> => collect_change_text(await bound_to(root).session.read_access(), { kind: "branch", base_ref }, room),

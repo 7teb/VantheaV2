@@ -18,7 +18,7 @@ export const answer_questions = async (chat_id: string, answers: QuestionAnswer[
     return;
   }
   if (!active_turn(chat_id)) {
-    await start_turn(answer_request(chat, group.text, get_settings(), run_options(chat.id) ?? undefined), [], "user");
+    await start_turn(answer_request(chat, group.text, get_settings(), run_options(chat.id) ?? undefined, group.answered), [], "user");
     return;
   }
   const turn = steer_target(chat_id);

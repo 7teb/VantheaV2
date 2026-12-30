@@ -118,8 +118,9 @@ test("update events say they are internal, name the run and parse back into upda
   assert.match(first, /Agent ID: agent_first/);
   assert.match(first, /Run ID: run_first/);
   assert.match(first, /Name: first/);
-  assert.match(first, /still running/);
-  assert.match(first, /final report notification will follow/);
+  assert.match(first, /sent you this update while it was working/);
+  assert.match(first, /end of its run is reported to you in a separate notification/);
+  assert.doesNotMatch(first, /still running|when it finishes/);
   assert.match(first, /Do not acknowledge the update/);
   const notes = parse_update_batch(`${first}\n\n${event("second", "found the leak")}`);
   assert.deepEqual(notes, [

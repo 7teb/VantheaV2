@@ -1,7 +1,7 @@
 import { Fragment, memo, useRef } from "react";
 import type { AssistantMessage as AssistantMessageData, Message, NoticeStep, UserMessage } from "../../../shared/chat.ts";
 import { file_changes } from "../../../shared/file-changes.ts";
-import { build_blocks } from "./assistant-blocks.ts";
+import { build_blocks, type AcceptedPlans } from "./assistant-blocks.ts";
 import { summary_line_step } from "./compaction-line.ts";
 import { FileChanges } from "./FileChanges.tsx";
 import { OriginNote } from "./OriginNote.tsx";
@@ -47,7 +47,7 @@ type AssistantMessageProps = {
   last_id: string;
   busy: boolean;
   last_plan_id: string | null;
-  accepted: ReadonlySet<string>;
+  accepted: AcceptedPlans;
   undoable_id: string | null;
   summary_after: string | null;
   retry_from: UserMessage | null;
@@ -66,7 +66,7 @@ const same_turn = (before: AssistantMessageProps, after: AssistantMessageProps) 
   before.scheduled_run === after.scheduled_run &&
   before.before_note === after.before_note &&
   before.messages.length === after.messages.length &&
-  before.messages.every((message, index) => message === after.messages[index] && before.accepted.has(message.id) === after.accepted.has(message.id));
+  before.messages.every((message, index) => message === after.messages[index] && before.accepted.get(message.id) === after.accepted.get(message.id));
 
 export const AssistantMessage = memo(({ chat_id, messages, last_id, busy, last_plan_id, accepted, undoable_id, summary_after, retry_from, scheduled_run, before_note }: AssistantMessageProps) => {
   const members = messages.filter((message): message is AssistantMessageData => message.role === "assistant");
@@ -119,7 +119,7 @@ export const AssistantMessage = memo(({ chat_id, messages, last_id, busy, last_p
               is_last={message.id === last_id}
               busy={busy}
               last_plan={last_plan_id === message.id}
-              plan_accepted={accepted.has(message.id)}
+              accepted_plan={accepted.get(message.id)}
               file_card={index === members.length - 1 ? file_card : null}
               turn_started_at={leader.created_at}
               retry_from={index === members.length - 1 ? retry_from : null}

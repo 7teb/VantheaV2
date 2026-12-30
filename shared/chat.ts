@@ -43,6 +43,7 @@ export type UserMessage = {
   attachments: Attachment[];
   origin: UserOrigin;
   command_arg?: string;
+  plan_call_id?: string;
   created_at: string;
 };
 
@@ -150,14 +151,21 @@ export type Step = TextStep | ReasoningStep | ToolStep | SteerStep | NoticeStep 
 export type TurnErrorKind =
   | "rate_limited"
   | "provider_unavailable"
+  | "unreachable"
   | "stream_interrupted"
   | "timeout"
   | "empty_answer"
   | "context_limit"
   | "policy"
+  | "no_key"
   | "auth"
+  | "access"
   | "credits"
+  | "not_found"
+  | "too_large"
   | "bad_request"
+  | "unexplained"
+  | "incomplete"
   | "app_closed"
   | "hook"
   | "internal"
@@ -169,7 +177,8 @@ export type TurnErrorKind =
   | "claude_limit"
   | "claude_blocked"
   | "claude_model"
-  | "claude_process";
+  | "claude_process"
+  | "claude_error";
 
 export type TurnError = { kind: TurnErrorKind; message: string; resets_at?: string };
 
@@ -205,6 +214,7 @@ export type AssistantMessage = {
   steps: Step[];
   reasoning_details: RoundReasoning[];
   retry: RetryState | null;
+  thinking_tokens?: number;
   error: TurnError | null;
   context: ContextUsage | null;
   usage?: MessageUsage;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AssistantMessage, CompactionStep, Message, Step, ToolStep } from "../shared/chat.ts";
 import { build_blocks } from "../src/features/chat/assistant-blocks.ts";
-import { compaction_text, compaction_wait_text, slow_notice_delay, slow_notice_ms, stepless_summary_after } from "../src/features/chat/compaction-line.ts";
+import { compaction_text, compaction_wait_text, slow_notice_delay, slow_notice_ms, stepless_summary_after, retry_reason } from "../src/features/chat/compaction-line.ts";
 import { translate, type Translate } from "../src/i18n/translate.ts";
 
 const line = (status: CompactionStep["status"], source?: CompactionStep["source"]): CompactionStep => ({
@@ -59,11 +59,11 @@ test("the retry, waiting and final failure states name the attempt, the reason a
   assert.equal(compaction_text(in_language("de"), retrying), "Kontext wird komprimiert, Versuch 3 von 14");
   assert.equal(compaction_text(in_language("en"), waiting), "Compacting context, attempt 4 of 14");
   assert.equal(compaction_text(in_language("de"), waiting), "Kontext wird komprimiert, Versuch 4 von 14");
-  assert.equal(compaction_wait_text(in_language("en"), waiting, retry_at - 42_000), "provider not reachable · retrying in 42s");
-  assert.equal(compaction_wait_text(in_language("de"), waiting, retry_at - 42_000), "Anbieter nicht erreichbar · neuer Versuch in 42 s");
-  assert.equal(compaction_wait_text(in_language("en"), waiting, retry_at - 1500), "provider not reachable · retrying in 2s");
-  assert.equal(compaction_wait_text(in_language("en"), waiting, retry_at), "provider not reachable");
-  assert.equal(compaction_wait_text(in_language("de"), waiting, retry_at + 3000), "Anbieter nicht erreichbar");
+  assert.equal(compaction_wait_text(in_language("en"), waiting, retry_at - 42_000), "provider down or overloaded · retrying in 42s");
+  assert.equal(compaction_wait_text(in_language("de"), waiting, retry_at - 42_000), "Anbieter gestört oder überlastet · neuer Versuch in 42 s");
+  assert.equal(compaction_wait_text(in_language("en"), waiting, retry_at - 1500), "provider down or overloaded · retrying in 2s");
+  assert.equal(compaction_wait_text(in_language("en"), waiting, retry_at), "provider down or overloaded");
+  assert.equal(compaction_wait_text(in_language("de"), waiting, retry_at + 3000), "Anbieter gestört oder überlastet");
   const first_wait: CompactionStep = { ...line("waiting", "auto"), attempt: 1, attempts: 14, retry_at, error: { kind: "rate_limited", message: "429 temporarily rate-limited upstream" } };
   assert.equal(compaction_text(in_language("en"), first_wait), "Compacting context");
   assert.equal(compaction_wait_text(in_language("en"), first_wait, retry_at - 2000), "rate limited · retrying in 2s");
@@ -102,4 +102,10 @@ test("a summary without a compaction step gets the plain line after its boundary
   assert.equal(stepless_summary_after(own_step, { text: "new", through_message_id: "a1", through_round: -1 }), null);
   const failed_only = [ask, reply("a1", [line("failed", "manual")])];
   assert.equal(stepless_summary_after(failed_only, { text: "old", through_message_id: "a1" }), "a1");
+});
+
+test("a retry shows its reason in words and keeps the name of a fallback model", () => {
+  assert.equal(retry_reason(in_language("en"), "provider_unavailable"), "provider down or overloaded");
+  assert.equal(retry_reason(in_language("de"), "unreachable"), "keine Verbindung zum Anbieter");
+  assert.equal(retry_reason(in_language("en"), "Fallback Model"), "Fallback Model");
 });

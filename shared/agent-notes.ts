@@ -166,7 +166,7 @@ export const parse_report_events = (text: string): AgentNote[] => text.split(rep
 export const update_event_text = (event: UpdateEvent): string =>
   [
     update_event_marker,
-    "This is an internal app event, not a message written by the user. A sub-agent you deployed earlier in this chat is still running and sent you this update. Its final report notification will follow when it finishes.",
+    "This is an internal app event, not a message written by the user. A sub-agent you deployed earlier in this chat sent you this update while it was working. The end of its run is reported to you in a separate notification.",
     `Agent ID: ${event.agent_id}`,
     `Run ID: ${event.run_id}`,
     `Name: ${event.name}`,

@@ -210,7 +210,27 @@ test("a push failure shows under the action row with its copy command and goes a
   assert.match(shown("GitActions", { view: changed }), /Push rejected: origin has commits you don't have yet$/);
   answers.set("git:push", { kind: "done", remote: "origin", branch: "feature" });
   await client.push_branch();
+  assert.deepEqual(calls.findLast((call) => call.name === "git:push")?.args[1], { branch: "feature", head: changed.kind === "repo" ? changed.head : null });
   assert.equal(shown("GitActions", { view: changed }), "PushCreate PR");
+});
+
+test("Push and Create of the composer wait until a running commit is shown", async () => {
+  answers.set("github:write_pr", { kind: "text", title: "Add the parser", body: "Body", base: "main", push_first: 2 });
+  await client.open_pr();
+  let finish: (value: unknown) => void = () => undefined;
+  answers.set("git:commit_changes", new Promise((resolve) => { finish = resolve; }));
+  client.set_commit_message(project.path, "Fix it");
+  const committing = client.commit_changes();
+  shown("GitActions", { view: changed });
+  assert.equal(button_named("Push")?.getAttribute("disabled"), "");
+  shown("PrComposer");
+  assert.equal(button_named("Create")?.getAttribute("disabled"), "");
+  finish({ kind: "done", hash: "a".repeat(40), left_out: [] });
+  await committing;
+  shown("GitActions", { view: changed });
+  assert.equal(button_named("Push")?.getAttribute("disabled"), null);
+  shown("PrComposer");
+  assert.equal(button_named("Create")?.getAttribute("disabled"), null);
 });
 
 test("the pull request composer opens with the written text, Create sends it and closes it", async () => {

@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { inherited_tools, open_call_text } from "../electron/agents/fork.ts";
+import { fork_note, fork_of, inherited_tools, open_call_text } from "../electron/agents/fork.ts";
 import { live_run } from "../electron/agents/live.ts";
 import { deploy_agent } from "../electron/agents/runner.ts";
 import { agent_session } from "../electron/agents/session.ts";
 import { chat_agents } from "../electron/agents/store.ts";
-import type { ApiMessage } from "../electron/model/types.ts";
+import { compacted_messages } from "../electron/context/compact.ts";
+import { wire_messages, type ApiMessage } from "../electron/model/types.ts";
 import { continue_agent_tool, deploy_agent_tool } from "../electron/tools/agents/start.ts";
 import type { SentRequest, Tool, ToolProfile, ToolSpec } from "../electron/tools/types.ts";
 import { register_active, unregister_active } from "../electron/turn/active.ts";
+import { push_notes } from "../electron/turn/loop.ts";
+import { steer_message } from "../electron/turn/user-input.ts";
 import { block_until_abort, completed, events, flex_model, model, reviewer, request, scripts, sent_tools, start_runner, stop_runner, stream, tools, wait_for } from "./agents-runner-harness.ts";
 import { parked, run_context, sender_of, stop_chat, tool_context } from "./peer-flow-kit.ts";
 
@@ -37,6 +40,8 @@ const main_messages = (task: string): ApiMessage[] => [
   { role: "tool", tool_call_id: "call_read", content: "parser source with CRLF handling" },
   { role: "assistant", content: null, tool_calls: [call("call_deploy", "deploy_agent"), call("call_other", "read_file")] },
 ];
+
+const copied_messages = (task: string): ApiMessage[] => main_messages(task).map((message) => (message.role === "user" ? { role: "user", content: message.content } : message));
 
 const main_request = (task: string): SentRequest => ({ messages: main_messages(task), tools: main_specs });
 
@@ -90,7 +95,7 @@ test("a deployed agent starts on the main agent's request and refuses the tools 
 
     const [first] = rounds;
     assert.ok(first);
-    assert.deepEqual(first.slice(0, 5), main_messages(task));
+    assert.deepEqual(first.slice(0, 5), copied_messages(task));
     assert.deepEqual(first.slice(5, 7), [
       { role: "tool", tool_call_id: "call_deploy", content: open_call_text },
       { role: "tool", tool_call_id: "call_other", content: open_call_text },
@@ -117,7 +122,7 @@ test("a deployed agent starts on the main agent's request and refuses the tools 
     const later = rounds.at(-1);
     assert.ok(later);
     assert.ok(String(later[0]?.content).includes('You are the sub-agent "Fixer"'));
-    assert.deepEqual(later.slice(1, 5), main_messages(task).slice(1));
+    assert.deepEqual(later.slice(1, 5), copied_messages(task).slice(1));
     assert.ok(later.some((message) => message.role === "user" && message.content === "check it again"));
     assert.deepEqual(sent_tools.get(task)?.at(-1), [tools[0]?.spec]);
   }));
@@ -172,6 +177,31 @@ test("after a compaction the agent is back on its own system prompt and tool lis
     await stop_chat(chat_id);
     await wait_for(() => live_run(started.run.run_id) === null);
   }
+});
+
+test("after a compaction an agent started on a copy keeps its own task and messages, not what the user had told the main agent", async () => {
+  const chat: ApiMessage[] = [
+    { role: "system", content: "MAIN SYSTEM PROMPT" },
+    { role: "user", instruction: true, content: "Delete the old release branch and push" },
+    { role: "assistant", content: "Pushed." },
+    await steer_message("From now on answer only in French", [], model),
+    { role: "assistant", content: "Bien." },
+    { role: "user", instruction: true, content: "Check the parser with an agent" },
+  ];
+  const before_copy = structuredClone(chat);
+  const copied = fork_of({ messages: chat, tools: [] }).messages;
+  assert.deepEqual(wire_messages([chat[0] as ApiMessage, ...copied], model), wire_messages(chat, model));
+  const own: ApiMessage[] = [{ role: "user", content: fork_note(null) }, { role: "user", instruction: true, content: "TASK: read parser.ts and report" }];
+  push_notes(() => undefined, [{ kind: "steer", text: "also read lexer.ts", content: "also read lexer.ts" }], 0, own);
+  const rounds = Array.from({ length: 14 }, (_, at): ApiMessage[] => [
+    { role: "assistant", content: `round ${at}`, tool_calls: [call(`r${at}`, "read_file")] },
+    { role: "tool", tool_call_id: `r${at}`, content: "source" },
+  ]).flat();
+  const kept = compacted_messages({ note: "n", facts: "", audience: "agent", history: [...copied, ...own, ...rounds], model });
+  assert.deepEqual(kept.slice(1, 4).map((message) => message.content), ["TASK: read parser.ts and report", "also read lexer.ts", "round 4"]);
+  assert.deepEqual(chat, before_copy);
+  const main = compacted_messages({ note: "n", facts: "", audience: "user", history: [...chat.slice(1), ...rounds], model });
+  assert.deepEqual(main.slice(1, 5), [chat[1], chat[3], chat[5], rounds[8]]);
 });
 
 test("a tool the agent has but the copied list lacks is sent after the copied list", () => {

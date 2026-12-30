@@ -4,7 +4,7 @@ import { api } from "../api/bridge.ts";
 import { ipc_error_text } from "../features/settings/panes/ipc-error.ts";
 import { create_store } from "./create-store.ts";
 import { files_store, shown_view } from "./files.ts";
-import { branch_of, git_store } from "./git.ts";
+import { branch_of, git_store, seen_branch } from "./git.ts";
 
 export type CommitIssue = Exclude<CommitResult, { kind: "done" }> | { kind: "write_failed"; error: string };
 
@@ -98,7 +98,7 @@ export const push_branch = async () => {
   patch(at.root, (actions) => ({ ...actions, pushing: true, push_issue: null }));
   let issue: PushIssue | null = null;
   try {
-    const result = await api.invoke("git:push", at.scope);
+    const result = await api.invoke("git:push", at.scope, seen_branch(at.root));
     issue = result.kind === "done" ? null : result;
   } catch (error) {
     console.error(`[git] git:push failed for ${at.root}`, error);

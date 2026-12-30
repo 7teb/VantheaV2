@@ -162,12 +162,12 @@ test("invalid_client and other client errors keep the tokens and name the code",
   assert.equal(chatgpt_account().status, "signed_in");
 });
 
-test("a network failure or a server error keeps everything and reports provider_unavailable", async () => {
+test("a network failure or a server error keeps everything and tells a missing connection from an outage", async () => {
   const kit = await signed_in_kit(root, "network");
   const old = kit.vault.stored;
   kit.advance(hour);
   kit.fake.token_replies.push("network", { status: 503, body: "busy" });
-  await assert.rejects(access_token(), plan_error("provider_unavailable", /could not be reached/));
+  await assert.rejects(access_token(), plan_error("unreachable", /could not be reached/));
   await assert.rejects(access_token(), (error: unknown) => error instanceof ModelError && error.kind === "provider_unavailable" && error.status === 503);
   assert.equal(kit.vault.stored, old);
   assert.equal(chatgpt_account().status, "signed_in");

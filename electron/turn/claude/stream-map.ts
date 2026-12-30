@@ -14,9 +14,10 @@ import type { TurnSession } from "../session.ts";
 import type { CallRegistry } from "./calls.ts";
 import { is_aborted_result } from "./cut.ts";
 import type { CompactionTracker } from "./compaction.ts";
-import { blocked_limit, extra_usage, type ClaudeFacts } from "./errors.ts";
+import { retry_kind, stops_on_limit, type ClaudeFacts } from "./errors.ts";
 import type { InputChannel } from "./input.ts";
 import { bare_name, silent_tools } from "./names.ts";
+import { create_responses, type Response } from "./responses.ts";
 import type { Round, Rounds } from "./rounds.ts";
 
 export type MapAction =
@@ -37,19 +38,7 @@ type StreamMapDeps = {
 
 export type StreamMap = { feed: (message: SDKMessage) => MapAction; facts: () => ClaudeFacts };
 
-type TextKind = "text" | "thinking";
-
-type Shown = "text" | "reasoning";
-
-type TextBlock = { kind: TextKind; shown: Shown; delivered: string };
-
-type Block = TextBlock | { kind: "tool"; position: number } | { kind: "redacted" } | { kind: "other" };
-
-type Response = { round: Round; blocks: Map<number, Block>; streamed: Record<TextKind, TextBlock[]>; seen: Record<TextKind, number> };
-
 type StreamEvent = SDKPartialAssistantMessage["event"];
-
-type DeltaUsage = Extract<StreamEvent, { type: "message_delta" }>["usage"];
 
 type AssistantBlock = SDKAssistantMessage["message"]["content"][number];
 
@@ -59,13 +48,7 @@ type ToolResultContent = Extract<Exclude<SDKUserMessage["message"]["content"], s
 
 const synthetic_model = "<synthetic>";
 
-const replaced_reason = "response replaced";
-
 const none: MapAction = { kind: "none" };
-
-const block_shown = (kind: TextKind, follows_block: boolean): Shown => (kind === "text" || follows_block ? "text" : "reasoning");
-
-const follows_block = (response: Response): boolean => [...response.blocks.values()].some((block) => block.kind !== "redacted");
 
 const block_text = (content: AssistantBlock[]): string => content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
 
@@ -88,13 +71,10 @@ const command_lifecycle = (message: unknown): CommandLifecycle | null =>
 
 export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
   const { session, rounds, calls, input, compaction } = deps;
-  const responses = new Map<string, Response>();
-  const uuid_rounds = new Map<string, number>();
+  const responses = create_responses(session, rounds);
   const facts: ClaudeFacts = { assistant_error: null, assistant_text: "", limit: null };
   const unhandled = new Set<string>();
   let streaming: Response | null = null;
-
-  const response_for = (round: Round): Response => ({ round, blocks: new Map(), streamed: { text: [], thinking: [] }, seen: { text: 0, thinking: 0 } });
 
   const start_tool = (round: Round, id: string, name: string): number => {
     const position = round.next_tool;
@@ -107,9 +87,7 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
   const block_start = (response: Response, event: Extract<StreamEvent, { type: "content_block_start" }>) => {
     const block = event.content_block;
     if (block.type === "text" || block.type === "thinking") {
-      const entry: TextBlock = { kind: block.type, shown: block_shown(block.type, follows_block(response)), delivered: "" };
-      response.blocks.set(event.index, entry);
-      response.streamed[block.type].push(entry);
+      response.blocks.set(event.index, responses.open_text(response, block.type));
       return;
     }
     if (block.type === "tool_use") {
@@ -120,28 +98,18 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     response.blocks.set(event.index, { kind: block.type === "redacted_thinking" ? "redacted" : "other" });
   };
 
-  const show = (round: Round, shown: Shown, delta: string) => {
-    if (shown === "reasoning") {
-      round.callbacks.on_reasoning(delta);
-    } else if (delta) {
-      round.callbacks.on_text(delta);
-    }
-  };
-
   const block_delta = (response: Response, event: Extract<StreamEvent, { type: "content_block_delta" }>) => {
     const block = response.blocks.get(event.index);
     const round = response.round;
     const delta = event.delta;
     if (delta.type === "text_delta" && block?.kind === "text") {
       round.drafts.flush(true);
-      block.delivered += delta.text;
-      show(round, block.shown, delta.text);
+      responses.append(response, block, delta.text);
       return;
     }
     if (delta.type === "thinking_delta" && block?.kind === "thinking") {
       round.drafts.flush(true);
-      block.delivered += delta.thinking;
-      show(round, block.shown, delta.thinking);
+      responses.append(response, block, delta.thinking);
       return;
     }
     if (delta.type === "input_json_delta" && block?.kind === "tool") {
@@ -154,15 +122,6 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     }
   };
 
-  const show_lone_note = (response: Response, usage: DeltaUsage) => {
-    const [block, ...others] = response.streamed.thinking;
-    if (usage.output_tokens_details?.thinking_tokens !== 0 || response.round.next_tool === 0 || block?.shown !== "reasoning" || others.length > 0 || !block.delivered.trim()) {
-      return;
-    }
-    block.shown = "text";
-    rounds.reasoning_to_text();
-  };
-
   const on_stream = (message: SDKPartialAssistantMessage) => {
     if (message.parent_tool_use_id !== null) {
       return;
@@ -171,9 +130,7 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     const event = message.event;
     if (event.type === "message_start") {
       calls.streaming(true);
-      const response = response_for(rounds.begin(event.message.usage));
-      responses.set(event.message.id, response);
-      streaming = response;
+      streaming = responses.enter(event.message.id, event.message.usage);
       return;
     }
     if (!streaming || streaming.round.cut) {
@@ -186,7 +143,9 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     } else if (event.type === "message_delta") {
       rounds.usage(event.usage);
       if (event.delta.stop_reason) {
-        show_lone_note(streaming, event.usage);
+        if (event.usage.output_tokens_details?.thinking_tokens === 0) {
+          responses.show_lone_note(streaming);
+        }
         rounds.complete(event.delta.stop_reason);
         calls.streaming(false);
       }
@@ -196,25 +155,6 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
       return;
     }
     streaming.round.drafts.flush(false);
-  };
-
-  const complete_text = (response: Response, kind: TextKind, text: string) => {
-    const order = response.seen[kind];
-    response.seen[kind] += 1;
-    const streamed = response.streamed[kind][order];
-    const delivered = streamed?.delivered ?? "";
-    if (!text.startsWith(delivered)) {
-      console.warn(`[claude] a ${kind} block of round ${response.round.number} in chat ${session.chat_id} differs from its streamed text, keeping the streamed text`);
-      return;
-    }
-    const rest = text.slice(delivered.length);
-    if (!rest) {
-      return;
-    }
-    if (streamed) {
-      streamed.delivered = text;
-    }
-    show(response.round, streamed?.shown ?? block_shown(kind, order > 0), rest);
   };
 
   const announce_tool = (response: Response, block: ToolUseBlock) => {
@@ -228,13 +168,6 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     calls.announce(block.id, is_record(block.input) ? block.input : {});
   };
 
-  const supersede = (uuids: string[]) => {
-    const replaced = new Set(uuids.flatMap((uuid) => (uuid_rounds.has(uuid) ? [uuid_rounds.get(uuid) ?? 0] : [])));
-    for (const round of replaced) {
-      rounds.retry(round, 1, 1, replaced_reason, 0);
-    }
-  };
-
   const on_assistant = (message: SDKAssistantMessage) => {
     if (message.parent_tool_use_id !== null) {
       return;
@@ -243,27 +176,25 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
     if (message.error) {
       facts.assistant_error = message.error;
     }
-    if (message.supersedes?.length) {
-      supersede(message.supersedes);
-    }
+    const superseded = message.supersedes ?? [];
     if (message.message.model === synthetic_model) {
+      responses.supersede(superseded);
       facts.assistant_text = block_text(message.message.content) || facts.assistant_text;
       return;
     }
-    const known = responses.get(message.message.id);
-    const response = known ?? response_for(rounds.open_round());
-    if (!known) {
-      responses.set(message.message.id, response);
-    }
+    const aborted = message.aborted === true;
+    const known = responses.find(message.message.id);
+    const response = known && !(aborted && known.gone) ? known : responses.enter(message.message.id, null);
+    responses.supersede(superseded);
     if (response.round.cut) {
       return;
     }
-    uuid_rounds.set(message.uuid, response.round.number);
+    responses.name(message.uuid, response);
     for (const block of message.message.content) {
       if (block.type === "text") {
-        complete_text(response, "text", block.text);
+        responses.complete_text(response, "text", block.text, aborted);
       } else if (block.type === "thinking") {
-        complete_text(response, "thinking", block.thinking);
+        responses.complete_text(response, "thinking", block.thinking, aborted);
       } else if (block.type === "tool_use") {
         announce_tool(response, block);
       }
@@ -284,7 +215,14 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
 
   const on_limit = (info: SDKRateLimitInfo): MapAction => {
     facts.limit = info;
-    return blocked_limit(info) || extra_usage(info) ? { kind: "limit", info } : none;
+    return stops_on_limit(info) ? { kind: "limit", info } : none;
+  };
+
+  const on_thinking_tokens = (tokens: number) => {
+    const round = rounds.current();
+    if (round && !round.completed) {
+      session.emit({ type: "thinking_tokens", round: round.number, tokens });
+    }
   };
 
   const log_unhandled = (message: SDKMessage) => {
@@ -338,8 +276,11 @@ export const create_stream_map = (deps: StreamMapDeps): StreamMap => {
         return { kind: "compacted" };
       }
       if (message.subtype === "api_retry") {
-        const current = rounds.current();
-        rounds.retry(current && !current.completed ? current.number : rounds.number() + 1, message.attempt, message.max_retries, message.error, message.retry_delay_ms);
+        responses.request_retried(message.attempt, message.max_retries, retry_kind(message.error), message.retry_delay_ms);
+        return none;
+      }
+      if (message.subtype === "thinking_tokens") {
+        on_thinking_tokens(message.estimated_tokens);
         return none;
       }
       if (message.subtype === "permission_denied") {

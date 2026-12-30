@@ -63,7 +63,9 @@ test("the remaining API errors map to the engine's kinds in the documented order
   assert.equal(classify({ errors: ["too long"], terminal_reason: "prompt_too_long" }).kind, "context_limit");
   assert.equal(classify_success({ result: "prompt is too long: 1200000 tokens" }).kind, "context_limit");
   assert.equal(classify_success({ result: "bad field" }, { assistant_error: "invalid_request" }).kind, "bad_request");
-  assert.deepEqual(classify_success({ result: "" }, { assistant_text: "API Error: something odd" }), { kind: "internal", message: "API Error: something odd" });
+  assert.deepEqual(classify_success({ result: "" }, { assistant_text: "API Error: something odd" }), { kind: "claude_error", message: "API Error: something odd" });
+  assert.equal(classify_success({ result: "cut" }, { assistant_error: "max_output_tokens" }).kind, "incomplete");
+  assert.equal(classify_success({ result: "big", api_error_status: 413 }, { assistant_error: "invalid_request" }).kind, "too_large");
   assert.equal(classify({ errors: [] }).message, "Claude Code ended the turn with error_during_execution.");
 });
 

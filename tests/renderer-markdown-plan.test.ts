@@ -25,7 +25,7 @@ const modules: Record<string, string> = {
   "composer-hooks.ts": 'export const use_chat_busy=()=>globalThis.composer_runtime.busy; export const use_model_context=()=>({model:{id:"m",vision:true},setting:undefined}); export const use_model_choice=()=>({model:"m",pro:false});export const use_shown_context=()=>({usage:null});',
   "use-command-context.ts": 'export const use_command_context=(input)=>input;',
   "use-slash-menu.ts": 'export const use_slash_menu=()=>({open:false,items:[],active:0,on_key_down:()=>false,track:()=>{}});',
-  "model-choice.ts": 'export const choice_for=()=>({model:"m",effort:"",pro:false});export const set_choice=async()=>{};export const take_new_chat_choice=choice_for;',
+  "model-choice.ts": 'export const choice_for=()=>({model:"m",effort:"",pro:false});export const set_choice=async()=>{};',
   "chat-busy.ts": 'export const chat_busy=()=>globalThis.composer_runtime.busy;',
   "chat-view.ts": 'import {create_store} from "./src/state/create-store.ts";export const chat_view_store=create_store({entries:{}});export const compact_chat_now=async()=>"done";export const on_steer_taken=()=>()=>{};export const on_turn_end=(handler)=>{globalThis.composer_runtime.end=handler;return()=>{}};',
   "command-registry.ts": 'export const start_typed_review=()=>false;',

@@ -41,6 +41,17 @@
     --chatgpt-button-bg: #ffffff;
     --chatgpt-button-fg: #000000;
     --claude-logo: #d97757;
+    --provider-ink: #f4f4f5;
+    --provider-deepseek: #6281ff;
+    --provider-qwen: #7385ff;
+    --provider-google-blue: #4285f4;
+    --provider-google-green: #34a853;
+    --provider-google-yellow: #fbbc05;
+    --provider-google-red: #eb4335;
+    --provider-minimax-from: #e2167e;
+    --provider-minimax-to: #fe603c;
+    --provider-xiaomi: #ff6900;
+    --provider-xiaomi-letters: #ffffff;
     --surface-accent: hsl(from var(--accent) calc(h - 1) calc(s * 0.9) calc(l - 7));
     --surface-accent-hover: hsl(from var(--accent) calc(h - 1) calc(s * 0.98) calc(l - 3));
     --surface-accent-disabled: color-mix(in srgb, var(--accent) 24%, transparent);

@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { estimate_tokens, result_cap_tokens } from "../../context/estimate.ts";
 import { file_sha256 } from "../../permissions/source-read.ts";
 import { max_walk_entries, project_index, walk_project } from "../../project/index.ts";
 import { record_read } from "../../project/read-ledger.ts";
@@ -13,8 +14,6 @@ import { secret_read_refused } from "./secret-read.ts";
 const max_listed_files = 1000;
 
 const max_read_lines = 50_000;
-
-const read_max_tokens = 25_000;
 
 export const read_profiles: ToolProfile[] = ["main", "plan", "explore", "worker"];
 
@@ -92,9 +91,16 @@ type ReadArgs = { path: string; start_line: number; limit: number };
 
 const window_note = (end_line: number, total: number, truncated: boolean) => {
   if (truncated) {
-    return `[Truncated at the ${read_max_tokens}-token read limit after line ${end_line} of ${total}. Continue with start_line ${end_line + 1}, or find the relevant region with grep_files or get_file_outline and read only that window.]`;
+    return `[Truncated at the ${result_cap_tokens}-token read limit after line ${end_line} of ${total}. Continue with start_line ${end_line + 1}, or find the relevant region with grep_files or get_file_outline and read only that window.]`;
   }
   return end_line < total ? `[File continues: ${total} lines in total.]` : "";
+};
+
+const window_header = (relative: string, start_line: number, end_line: number, total: number) => `${relative} lines ${start_line}-${end_line} of ${total}`;
+
+const frame_tokens = (relative: string) => {
+  const widest = Number.MAX_SAFE_INTEGER;
+  return estimate_tokens(`${window_header(relative, widest, widest, widest)}\n\n${window_note(widest, widest, true)}`);
 };
 
 export const read_file_tool = define_tool<ReadArgs>({
@@ -128,7 +134,7 @@ export const read_file_tool = define_tool<ReadArgs>({
         return refused;
       }
       const sha256 = await file_sha256(scoped.target);
-      const window = await read_text_window(scoped.target, args.start_line, args.limit, read_max_tokens);
+      const window = await read_text_window(scoped.target, args.start_line, args.limit, result_cap_tokens - frame_tokens(scoped.relative));
       if (window.binary) {
         return failed(`${scoped.relative} is a binary file and cannot be read as text`);
       }
@@ -143,7 +149,7 @@ export const read_file_tool = define_tool<ReadArgs>({
       const note = window_note(window.end_line, window.total_lines, window.truncated);
       return {
         status: "done",
-        text: [`${scoped.relative} lines ${window.start_line}-${window.end_line} of ${window.total_lines}`, window.content, note].filter(Boolean).join("\n"),
+        text: [window_header(scoped.relative, window.start_line, window.end_line, window.total_lines), window.content, note].filter(Boolean).join("\n"),
         view: {
           kind: "read",
           path: scoped.relative,

@@ -170,7 +170,7 @@ export const show_turn = (chat_id: string, messages: Message[] | null) =>
           last_id: messages.at(-1)?.id ?? "",
           busy: false,
           last_plan_id: null,
-          accepted: new Set(),
+          accepted: new Map(),
           undoable_id: null,
           summary_after: null,
         }),

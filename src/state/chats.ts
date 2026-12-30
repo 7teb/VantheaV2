@@ -6,6 +6,8 @@ import { start_new_chat, ui_store } from "./ui.ts";
 
 export type ChatsState = { status: "loading" | "ready" | "failed"; list: ChatMeta[] };
 
+type ChatPatch = Partial<Pick<ChatMeta, "title" | "pinned" | "archived" | "choice">>;
+
 type ChatChange = { kind: "changed"; meta: ChatMeta } | { kind: "removed"; chat_id: string };
 
 export const chats_store = create_store<ChatsState>({ status: "loading", list: [] });
@@ -39,6 +41,8 @@ const set_list = (list: ChatMeta[]) => {
 
 const early: ChatChange[] = [];
 
+const event_counts = new Map<string, number>();
+
 const receive = (change: ChatChange) => {
   const current = chats_store.get();
   if (current.status !== "ready") {
@@ -59,30 +63,38 @@ export const load_chats = async () => {
   }
 };
 
+const receive_event = (change: ChatChange) => {
+  const chat_id = change.kind === "removed" ? change.chat_id : change.meta.id;
+  event_counts.set(chat_id, (event_counts.get(chat_id) ?? 0) + 1);
+  receive(change);
+};
+
+const update_chat = async (chat_id: string, patch: ChatPatch) => {
+  const seen = event_counts.get(chat_id);
+  const meta = await api.invoke("chats:update", chat_id, patch);
+  if (event_counts.get(chat_id) === seen) {
+    receive({ kind: "changed", meta });
+  }
+};
+
 export const init_chats = (): (() => void) => {
   void load_chats();
-  const stop_changed = api.on("chats:changed", (meta) => receive({ kind: "changed", meta }));
-  const stop_removed = api.on("chats:removed", ({ chat_id }) => receive({ kind: "removed", chat_id }));
+  const stop_changed = api.on("chats:changed", (meta) => receive_event({ kind: "changed", meta }));
+  const stop_removed = api.on("chats:removed", ({ chat_id }) => receive_event({ kind: "removed", chat_id }));
   return () => {
     stop_changed();
     stop_removed();
   };
 };
 
-export const rename_chat = async (chat_id: string, title: string) => {
-  receive({ kind: "changed", meta: await api.invoke("chats:update", chat_id, { title }) });
-};
+export const rename_chat = (chat_id: string, title: string) => update_chat(chat_id, { title });
 
-export const set_chat_pinned = async (chat_id: string, pinned: boolean) => {
-  receive({ kind: "changed", meta: await api.invoke("chats:update", chat_id, { pinned }) });
-};
+export const set_chat_pinned = (chat_id: string, pinned: boolean) => update_chat(chat_id, { pinned });
 
-export const set_chat_choice = async (chat_id: string, choice: ModelChoice) => {
-  receive({ kind: "changed", meta: await api.invoke("chats:update", chat_id, { choice }) });
-};
+export const set_chat_choice = (chat_id: string, choice: ModelChoice) => update_chat(chat_id, { choice });
 
 export const set_chat_archived = async (chat_id: string, archived: boolean) => {
-  receive({ kind: "changed", meta: await api.invoke("chats:update", chat_id, { archived }) });
+  await update_chat(chat_id, { archived });
   const ui = ui_store.get();
   if (archived && ui.active_chat_id === chat_id) {
     start_new_chat(ui.project_path);

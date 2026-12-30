@@ -78,4 +78,4 @@ A hand-copied skill is used as it is: the executable check of install_skill does
 
 ## Skills that refer to files outside their folder
 
-On install, VantheaX copies only SKILL.md and flat text files (see above). If a skill tells the agent to use files that are not in its own folder, VantheaX does not provide them. The user has to put those files into the open project; the agent then reads them with read_file, list_files or grep_files, which take project-relative paths. In a chat without a project that root is `%APPDATA%\VantheaX\v2\workspaces\<chat id>`.
+On install, VantheaX copies only SKILL.md and flat text files (see above). If a skill tells the agent to use files that are not in its own folder, VantheaX does not provide them. The user has to put those files into the open project; the agent then reads them with read_file, list_files or grep_files, which take project-relative paths. In a chat without a project that root is `%APPDATA%\VantheaX\v2\workspaces\<chat id>`; a fork of such a chat uses the folder of the chat it was forked from.

@@ -2,7 +2,7 @@ import type { AccountInfo, Options, SDKControlGetUsageResponse, SDKMessage, SDKU
 
 export type ClaudeSessionSource = { session_id: string; cwd: string };
 
-export type ClaudeSessionRef = ClaudeSessionSource & { through_message_id: string };
+export type ClaudeSessionRef = ClaudeSessionSource & { through_message_id: string; unread?: { turn_id: string; texts: string[] } };
 
 export type ClaudeQueryInput = { prompt: string | AsyncIterable<SDKUserMessage>; options: Options };
 

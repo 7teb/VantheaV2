@@ -42,9 +42,11 @@ const extensions: Record<string, string> = {
   conf: "ini",
 };
 
+const known = (names: Record<string, string>, key: string): string | null => (Object.hasOwn(names, key) ? names[key] : null);
+
 export const language_name = (raw: string) => {
   const key = raw.toLowerCase();
-  return aliases[key] ?? key;
+  return known(aliases, key) ?? key;
 };
 
 export const file_language = (file: string): string => {
@@ -60,7 +62,7 @@ export const file_language = (file: string): string => {
     return "";
   }
   const extension = name.slice(dot + 1);
-  return extensions[extension] ?? language_name(extension);
+  return known(extensions, extension) ?? language_name(extension);
 };
 
 export const highlightable = (language: string) => language !== "" && language !== "plaintext";

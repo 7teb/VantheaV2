@@ -1,7 +1,7 @@
 import type { PermissionMode } from "../../shared/chat.ts";
 import { compact_fraction } from "../../shared/chat.ts";
 import { empty_hooks } from "../../shared/hooks.ts";
-import { default_model_id, flex_base } from "../../shared/models.ts";
+import { first_start_model_id, flex_base } from "../../shared/models.ts";
 import { billing_modes, claude_billing_modes, compact_percent_range, review_routes, is_accent_color, min_context_limit, type Language, type McpServerConfig, type McpToolOverride, type ModelContext, type Personality, type ProjectEntry, type Settings } from "../../shared/settings.ts";
 import { normalize_hooks } from "../hooks/validate.ts";
 import { as_array, as_boolean, as_record, as_string, clamp_int, is_record, pick } from "../storage/coerce.ts";
@@ -27,8 +27,8 @@ const accent_color = (value: unknown, fallback: string): string => {
 
 export const default_settings = (): Settings => ({
   language: "en",
-  model: default_model_id,
-  effort: "high",
+  model: first_start_model_id,
+  effort: "medium",
   major: false,
   mode: "auto",
   projects: [],

@@ -1,4 +1,5 @@
-import { watch, type WatchEventType } from "node:fs";
+import { existsSync, watch, type FSWatcher, type WatchEventType } from "node:fs";
+import path from "node:path";
 import { error_text } from "../storage/coerce.ts";
 import { ignored_dirs } from "./index.ts";
 import { to_posix } from "./scope.ts";
@@ -80,18 +81,61 @@ export const collect_changes = (flush: (change: TreeChange) => void, timing: Wat
   };
 };
 
+export const watch_folder = (dir: string, recursive: boolean, on_event: (event: WatchEventType, relative: string | null) => void, on_gone: () => void): FSWatcher => {
+  const watcher = watch(dir, { recursive }, (event, filename) => {
+    if (filename === null || !path.isAbsolute(filename)) {
+      on_event(event, filename);
+      return;
+    }
+    watcher.close();
+    on_gone();
+  });
+  return watcher;
+};
+
+const missing_child = (dir: string): string => {
+  const parent = path.dirname(dir);
+  return parent === dir || existsSync(parent) ? dir : missing_child(parent);
+};
+
 export const watch_tree = (root: string, on_change: (change: TreeChange) => void, timing: WatchTiming = default_timing, tap?: TreeTap): TreeWatcher => {
   const collector = collect_changes(on_change, timing);
-  const watcher = watch(root, { recursive: true }, (event, filename) => {
-    collector.add(filename);
-    tap?.path(event, filename);
-  });
-  watcher.on("error", (error) => {
+  const failed = (error: unknown) => {
     console.error(`[files] watching ${root} failed: ${error_text(error)}`);
     watcher.close();
     collector.add(null);
     tap?.failed();
-  });
+  };
+  const report = (event: WatchEventType, relative: string | null) => {
+    collector.add(relative);
+    tap?.path(event, relative);
+  };
+  const follow_root = (): FSWatcher =>
+    watch_folder(root, true, report, () => {
+      report("rename", null);
+      await_root();
+    }).on("error", failed);
+  const await_root = () => {
+    try {
+      if (existsSync(root)) {
+        watcher = follow_root();
+        report("rename", null);
+        return;
+      }
+      const missing = missing_child(root);
+      const look = () => {
+        if (existsSync(missing)) {
+          watcher.close();
+          await_root();
+        }
+      };
+      watcher = watch_folder(path.dirname(missing), false, look, await_root).on("error", failed);
+      look();
+    } catch (error) {
+      failed(error);
+    }
+  };
+  let watcher = follow_root();
   return {
     close: () => {
       watcher.close();

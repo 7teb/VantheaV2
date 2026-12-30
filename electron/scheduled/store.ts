@@ -6,9 +6,13 @@ import { parse_stored_file, stored_file } from "./records.ts";
 
 const tasks = new Map<string, ScheduledTask>();
 
+const removing = new Map<string, ScheduledTask>();
+
 const listeners = new Set<() => void>();
 
 let data_file: string | null = null;
+
+let saving: Promise<void> = Promise.resolve();
 
 const current_file = (): string => {
   if (!data_file) {
@@ -19,10 +23,13 @@ const current_file = (): string => {
 
 const save = (): Promise<void> => {
   const file = current_file();
-  return write_json(file, stored_file(tasks.values())).catch((error: unknown) => {
+  saving = write_json(file, stored_file(tasks.values()));
+  return saving.catch((error: unknown) => {
     console.error(`[scheduled] saving ${file} failed: ${error_text(error)}`);
   });
 };
+
+export const tasks_saved = (): Promise<void> => saving;
 
 const changed = () => {
   void save();
@@ -38,6 +45,7 @@ const changed = () => {
 export const load_scheduled = async (file: string): Promise<void> => {
   data_file = file;
   tasks.clear();
+  removing.clear();
   const stored = await read_json(file);
   if (stored.status === "missing") {
     return;
@@ -76,6 +84,10 @@ export const put_task = (task: ScheduledTask): void => {
 export const patch_task = (id: string, patch: (task: ScheduledTask) => ScheduledTask): ScheduledTask | null => {
   const task = tasks.get(id);
   if (!task) {
+    const leaving = removing.get(id);
+    if (leaving) {
+      removing.set(id, patch(leaving));
+    }
     return null;
   }
   const next = patch(task);
@@ -89,6 +101,19 @@ export const drop_task = (id: string): boolean => {
   }
   changed();
   return true;
+};
+
+export const begin_removal = (task: ScheduledTask): void => {
+  removing.set(task.id, task);
+  drop_task(task.id);
+};
+
+export const end_removal = (id: string, restore: boolean): void => {
+  const task = removing.get(id);
+  removing.delete(id);
+  if (restore && task) {
+    put_task(task);
+  }
 };
 
 export const forget_scheduled_chat = (chat_id: string): void => {

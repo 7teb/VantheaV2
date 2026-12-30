@@ -4,6 +4,7 @@ import { wire_messages, type ApiMessage, type RoundUsage } from "../model/types.
 import { is_record } from "../storage/coerce.ts";
 import type { ToolSpec } from "../tools/types.ts";
 import { estimate_messages, estimate_request, estimate_tools } from "./usage.ts";
+import { full_window, type WindowedModel } from "./window.ts";
 
 export type StoredContext = { calibration: ContextCalibration | null; floor: number };
 
@@ -14,6 +15,8 @@ export const sent_estimate = (messages: ApiMessage[], specs: ToolSpec[], model: 
 
 const prompt_margin = 1.05;
 
+const counted_margin = 1.02;
+
 const min_output_budget = 1024;
 
 export const calibration_scale = (calibration: ContextCalibration | null): number => (calibration ? calibration.prompt_tokens / calibration.estimate : 1);
@@ -21,13 +24,18 @@ export const calibration_scale = (calibration: ContextCalibration | null): numbe
 export const measure_request = (messages: ApiMessage[], specs: ToolSpec[], model: ModelEntry, calibration: ContextCalibration | null): number =>
   Math.ceil(sent_estimate(messages, specs, model) * calibration_scale(calibration));
 
-export const budget_for_estimate = (estimate: number, model: ModelEntry, calibration: ContextCalibration | null): number | undefined => {
-  const room = model.context_length - Math.ceil(Math.ceil(estimate * calibration_scale(calibration)) * prompt_margin);
+export const budget_for_estimate = (estimate: number, model: WindowedModel, calibration: ContextCalibration | null): number | undefined => {
+  const scale = calibration_scale(calibration);
+  const measured = Math.ceil(estimate * scale);
+  const uncounted = Math.ceil(Math.min(estimate, Math.abs(estimate - (calibration?.estimate ?? 0))) * scale);
+  const limit_room = model.context_length - Math.ceil(measured * prompt_margin);
+  const window_room = full_window(model).context_length - Math.ceil(measured * counted_margin) - uncounted;
+  const room = Math.max(limit_room, window_room);
   const budget = Math.min(model.max_output, room);
   return budget >= min_output_budget ? budget : undefined;
 };
 
-export const output_budget = (messages: ApiMessage[], specs: ToolSpec[], model: ModelEntry, calibration: ContextCalibration | null): number | undefined =>
+export const output_budget = (messages: ApiMessage[], specs: ToolSpec[], model: WindowedModel, calibration: ContextCalibration | null): number | undefined =>
   budget_for_estimate(sent_estimate(messages, specs, model), model, calibration);
 
 export const calibrate = (usage: RoundUsage | null, estimate: number): ContextCalibration | null =>

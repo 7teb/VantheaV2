@@ -35,6 +35,30 @@ test("failed, interrupted, stopped and unfinished calls rerun, skipped calls rep
   assert.equal(create_replay(journal(record(0, "a", "completed"))).match(1, "a"), null);
 });
 
+test("a failed call reruns alone: calls that ran beside it and skipped ones replay, completed ones started after it failed rerun", () => {
+  const records = parse_journal([
+    { type: "call", index: 0, kind: "agent", key: "a" },
+    { type: "call", index: 1, kind: "agent", key: "b" },
+    { type: "call", index: 2, kind: "agent", key: "c" },
+    { type: "end", index: 1, status: "completed", rank: 0, result: "rb" },
+    { type: "end", index: 0, status: "failed", rank: 1, result: null },
+    { type: "call", index: 3, kind: "agent", key: "d" },
+    { type: "call", index: 4, kind: "agent", key: "e" },
+    { type: "end", index: 2, status: "completed", rank: 2, result: "rc" },
+    { type: "end", index: 3, status: "completed", rank: 3, result: "rd" },
+    { type: "end", index: 4, status: "skipped", rank: 4, result: null },
+  ]);
+  const replay = create_replay(records);
+  assert.equal(replay.match(0, "a"), null);
+  assert.deepEqual(replay.match(1, "b"), { status: "completed", rank: 0, result: "rb" });
+  assert.deepEqual(replay.match(2, "c"), { status: "completed", rank: 2, result: "rc" });
+  assert.equal(replay.match(3, "d"), null);
+  assert.deepEqual(replay.match(4, "e"), { status: "skipped", rank: 4, result: null });
+  assert.equal(replay.is_live(), false);
+  assert.equal(replay.match(5, "new"), null);
+  assert.equal(replay.is_live(), true);
+});
+
 test("hits are delivered one at a time in their old completion order, each after its ack", () => {
   const replay = create_replay(journal(record(0, "a", "completed", 2), record(1, "b", "completed", 0), record(2, "c", "completed", 1)));
   const delivered: number[] = [];

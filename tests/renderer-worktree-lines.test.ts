@@ -67,6 +67,16 @@ test("deleting a dirty worktree chat warns about uncommitted changes and names c
   ]);
 });
 
+test("commits of a detached HEAD are named with the branch that keeps them", () => {
+  const entry = work({ unpushed: 2, kept_on: "vx/fix-login-2" });
+  assert.deepEqual(texts(warning_lines(t, { kind: "chats", chat_ids: ["c1"] }, [entry])), [
+    "Its worktree folder is deleted. The branch vx/fix-login stays.",
+    "2 commits are on no remote. They stay on the branch vx/fix-login-2.",
+  ]);
+  assert.match(texts(warning_lines(t, { kind: "all" }, [entry]))[1] ?? "", /: vx\/fix-login-2\. /);
+  assert.match(texts(warning_lines(t, { kind: "all" }, [work({ changed: 1, kept_on: "main" })]))[1] ?? "", /: vx\/fix-login\. /);
+});
+
 test("a missing worktree only reports its unpushed commits, and a worktree a fork keeps is not mentioned", () => {
   assert.deepEqual(texts(warning_lines(t, { kind: "chats", chat_ids: ["c1"] }, [work({ missing: true, unpushed: 4 })])), ["4 commits are on no remote. They stay on the branch vx/fix-login."]);
   assert.deepEqual(warning_lines(t, { kind: "chats", chat_ids: ["c1"] }, [work({ shared: true, changed: 5 })]), []);

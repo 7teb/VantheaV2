@@ -8,7 +8,9 @@ import { retained_line, type RetainedScript } from "./script-retention.ts";
 
 export type ReviewPart = { text: string; marker: boolean };
 
-type ChatState = { key: string; tag: string; text: string; profile: ProjectProfile; generation: number };
+type ChatState = { tag: string; text: string; profile: ProjectProfile; generation: number };
+
+type ChatFolders = { key: string; roots: Map<string, ChatState> };
 
 type InstanceState = {
   generation: number;
@@ -31,7 +33,7 @@ export type StateInput = {
   retained: RetainedScript[];
 };
 
-const chats = new Map<string, ChatState>();
+const chats = new Map<string, ChatFolders>();
 
 const instances = new Map<string, InstanceState>();
 
@@ -46,9 +48,9 @@ export const chat_fold_key = (humans: HumanRequest[], custom_instructions: strin
     .update(JSON.stringify([custom_instructions, humans.map((entry) => [entry.id, entry.text, entry.assistant_reference?.text ?? ""])]))
     .digest("hex");
 
-export const stored_profile = (chat_id: string, key: string): ProjectProfile | null => {
-  const state = chats.get(chat_id);
-  return state?.key === key ? state.profile : null;
+export const stored_profile = (chat_id: string, root: string, key: string): ProjectProfile | null => {
+  const folders = chats.get(chat_id);
+  return folders?.key === key ? (folders.roots.get(root)?.profile ?? null) : null;
 };
 
 export const feed_id = (chat_id: string, key: string): string => {
@@ -76,14 +78,18 @@ export const clear_review_instance = (chat_id: string, actor_id: string): void =
 };
 
 const chat_state = (input: StateInput, new_tag: () => string): ChatState => {
-  const existing = chats.get(input.chat.chat_id);
-  if (existing?.key === input.chat_key) {
+  const { chat_id, project_root } = input.chat;
+  const known = chats.get(chat_id);
+  const folders = known?.key === input.chat_key ? known : { key: input.chat_key, roots: new Map<string, ChatState>() };
+  const existing = folders.roots.get(project_root);
+  if (existing) {
     return existing;
   }
   const tag = new_tag();
   generations += 1;
-  const state: ChatState = { key: input.chat_key, tag, text: chat_part(input.chat, tag, 0, 0), profile: input.chat.profile, generation: generations };
-  chats.set(input.chat.chat_id, state);
+  const state: ChatState = { tag, text: chat_part(input.chat, tag, 0, 0), profile: input.chat.profile, generation: generations };
+  folders.roots.set(project_root, state);
+  chats.set(chat_id, folders);
   return state;
 };
 

@@ -133,7 +133,7 @@ export const attempt_failure = (error: unknown, watchdog: Watchdog, phase: "conn
 const request_headers = (): Record<string, string> => {
   const key = current_key();
   if (!key) {
-    throw new ModelError("auth", "No OpenRouter API key is set. Add one in Settings.");
+    throw new ModelError("no_key", "No OpenRouter API key is set. Add one in Settings.");
   }
   return {
     Authorization: `Bearer ${key}`,

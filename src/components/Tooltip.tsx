@@ -9,6 +9,7 @@ export type TooltipDetail = { name: string; value: string; mono?: boolean };
 type TooltipProps = {
   label: string;
   hint?: string;
+  note?: string;
   details?: TooltipDetail[];
   placement?: Placement;
   children: ReactNode;
@@ -16,7 +17,7 @@ type TooltipProps = {
 
 const show_delay_ms = 450;
 
-export const Tooltip = ({ label, hint, details = [], placement = "bottom-center", children }: TooltipProps) => {
+export const Tooltip = ({ label, hint, note, details = [], placement = "bottom-center", children }: TooltipProps) => {
   const anchor = useRef<HTMLSpanElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
@@ -79,9 +80,11 @@ export const Tooltip = ({ label, hint, details = [], placement = "bottom-center"
             className="tooltip raised-surface"
             data-placed={placed ? "true" : "false"}
             data-card={details.length > 0 || undefined}
+            data-note={note !== undefined || undefined}
             style={{ left: placed?.left ?? 0, top: placed?.top ?? 0 }}
           >
             <span className="tooltip-label">{label}</span>
+            {note && <span className="tooltip-note">{note}</span>}
             {hint && <kbd className="tooltip-hint">{hint}</kbd>}
             {details.length > 0 && (
               <dl className="tooltip-details">

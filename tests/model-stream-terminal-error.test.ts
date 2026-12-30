@@ -59,3 +59,11 @@ test("an explicit stream error overrides a native refusal with a buffered tool",
   assert.equal(failed.result, null);
   assert.equal(failed.error?.kind, "stream_interrupted");
 });
+
+test("a finish event that ends with bare carriage returns at the end of the stream completes the round", async () => {
+  const last = chunk({}, "stop").replaceAll("\n", "\r");
+  const completed = await run([{ frames: [{ data: chunk({ content: "whole answer" }) }, { data: last }] }], { transport: { max_attempts: 1 } });
+  assert.equal(completed.error, null);
+  assert.equal(completed.result?.content, "whole answer");
+  assert.equal(completed.result?.finish_reason, "stop");
+});

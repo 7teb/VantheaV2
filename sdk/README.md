@@ -154,7 +154,7 @@ A session is a chat bound to a project folder: `sessions.create({ cwd, model?, e
 
 `client.prompt(session_id, body)` only starts the run and returns `PromptStarted`. `client.wait(session_id, run_id, options)` waits for a run started earlier and takes the same options as `run` except `on_started`. `client.result(session_id, run_id)` reads a run's current state without waiting. Both `run` and `wait` follow the event stream and keep no HTTP request open while they wait. When the instance shuts down while they wait (its turns end `interrupted` with error kind `app_closed`), they reject with a `VantheaxError` with code `shutting_down`.
 
-What a prompt uses, highest first: the fields of the prompt, the options given at `sessions.create`, then the defaults. The defaults are the session's last model and effort (else the default model and effort of the data dir's settings), mode `auto` and approvals `reject`. An unknown model is refused with `unknown_model`; `mode` must be `ask`, `auto` or `full` and `approvals` must be `reject` or `client`. The resulting mode, model and approval policy stay with the session, so turns that start on their own afterwards (for example when a sub-agent reports back), question answers and plan accepts use the same ones.
+What a prompt uses, highest first: the fields of the prompt, the options given at `sessions.create`, then the defaults. The defaults are the session's last model and effort (else the default model and effort of the data dir's settings), mode `auto` and approvals `reject`. An unknown model is refused with `unknown_model`; `mode` must be `ask`, `auto` or `full` and `approvals` must be `reject` or `client`. The resulting mode, model and approval policy stay with the session, so turns that start on their own afterwards (for example when a sub-agent reports back), question answers and plan accepts use the same ones. Both the options given at `sessions.create` and the ones last used are stored in the data dir, so they still hold after the instance restarts.
 
 A prompt is refused with `409 session_busy` while the session has a running turn. `client.steer(session_id, { text })` sends a message into the running turn instead, and `client.stop(session_id)` stops it. `stop` ends the main turn and its workflows; sub-agents and background tasks of the session keep running, and a sub-agent that finishes afterwards still reports back and starts a new turn in the run.
 
@@ -174,7 +174,7 @@ A run starts with a prompt, an accepted plan or a question answer that starts a 
 | `needs_input.plan_message_id` | The message id when the last message presented a plan that waits to be accepted, else null. |
 | `active` | What still runs in the session: `{ turn, agents, workflows, background, queued }`. |
 | `changed_files` | Files the file tools of the main turns changed: `{ path, added, removed, created }`. Edits made by sub-agents and workflow agents are not in it; `client.diff(session_id)` lists every changed file of the session. |
-| `usage` | Prompt, completion and reasoning tokens and the number of model rounds of the run's main-turn messages. Sub-agent and workflow agent rounds are not counted. |
+| `usage` | Prompt, completion and reasoning tokens and the number of model rounds of the run's main-turn messages. On the API and on the ChatGPT plan the model calls that compact the context are included. Sub-agent and workflow agent rounds are not counted. |
 | `started_at`, `ended_at` | ISO times; `ended_at` is null while the run is open. |
 
 ### Events and resume
@@ -210,7 +210,7 @@ const result = await client.run(session.id, { text: "Clean the build folder", ap
 
 `ask_user` does not stop a turn: the model asks and keeps working, and the run can end `done` with the open questions in `needs_input.questions`. `client.questions.answer(session_id, [{ id, answer }])` delivers answers. When no turn runs, the answer starts a new run and the call returns its `PromptStarted`; during a turn the answer goes into the running turn and the call returns null. `client.questions.dismiss(session_id, ids)` closes questions without an answer.
 
-A prompt with `plan: true` runs in plan mode: the agent only reads and ends with a plan. When `needs_input.plan_message_id` is set, `client.plan.accept(session_id, message_id)` starts a run that carries the plan out, with the session's mode, model and approval policy:
+A prompt with `plan: true` runs in plan mode: the agent only reads and ends with a plan. When `needs_input.plan_message_id` is set, `client.plan.accept(session_id, message_id)` starts a run that carries the plan out, with the session's mode, model and approval policy. When the message presented more than one plan, the newest one is taken; pass the `call_id` of another `present_plan` step in the options (`{ call_id }`) to pick that one. A message that presented no plan gives `404 not_found`:
 
 ```ts
 const planned = await client.run(id, { text: "Plan the migration to the new config format", plan: true });
@@ -431,7 +431,7 @@ Bodies and answers:
 - `POST .../steer`: `{ "text": "...", "attachment_ids"? }`, answers 204.
 - `POST .../approvals/:approval_id`: `{ "approved": true, "grant"?, "feedback"? }`, answers 204.
 - `POST .../questions`: `{ "answers"?: [{ "id", "answer" }], "dismiss"?: ["<question id>"] }`, answers 204, or `202` with `PromptStarted` when an answer started a new run.
-- `POST .../plan/accept`: `{ "message_id": "..." }`, answers `202` with `PromptStarted`.
+- `POST .../plan/accept`: `{ "message_id": "...", "call_id"? }`, answers `202` with `PromptStarted`.
 - `GET .../diff`: the turn diff summaries of the session; `?path=<file>` gives one file diff.
 - `POST /v1/attachments`: the raw bytes as the body, `Content-Type` as the file type and `X-Vx-Name` as the URI-encoded file name; answers the attachment with its `id`.
 - `POST /v1/shutdown`: answers 202, then the instance quits.

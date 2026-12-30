@@ -56,9 +56,6 @@ const run_error = (answer: AssistantMessage | null, result: RunResult, message_i
 
 const finish = async (task_id: string, chat_id: string, message_id: string, started_at: string, expected: TaskRun) => {
   const message = (await get_chat(chat_id))?.messages.find((entry) => entry.id === message_id);
-  if (!scheduled_task(task_id)) {
-    return;
-  }
   const answer = message?.role === "assistant" ? message : null;
   const result = answer ? run_outcome(answer.status, answer.error, answer.steps) : "failed";
   const error = run_error(answer, result, message_id);

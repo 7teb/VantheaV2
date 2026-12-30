@@ -1,6 +1,6 @@
 import { apply_event, apply_events } from "../../shared/apply-event.ts";
 import type { AgentEvent, TranscriptState } from "../../shared/events.ts";
-import type { AgentApproval, AgentRun } from "../../shared/ipc/work.ts";
+import type { AgentApproval, AgentRun, AgentRunStatus } from "../../shared/ipc/work.ts";
 import type { ContextUsage } from "../../shared/chat.ts";
 import type { StoredContext } from "../context/calibration.ts";
 import { pending_approvals } from "../permissions/approvals.ts";
@@ -27,6 +27,7 @@ export type LiveRun = {
   roster_seen: Map<string, string>;
   overlaps_seen: Set<string>;
   resendable: Set<string>;
+  media_calls: Set<string>;
   kept_reports: string[];
   stop_reason: StopReason | null;
   finish_reason: string;
@@ -43,7 +44,13 @@ const lives = new Map<string, LiveRun>();
 
 const event_listeners = new Set<EventListener>();
 
-const journal_entry = (event: StoredEvent): StoredEvent => {
+const journal_entry = (event: StoredEvent, media_calls: Set<string>): (StoredEvent & { carried_media?: true }) | null => {
+  if (event.type === "thinking_tokens") {
+    return null;
+  }
+  if (event.type === "tool_end" && media_calls.has(event.call_id)) {
+    return { ...event, carried_media: true };
+  }
   if (event.type !== "tool_draft") {
     return event;
   }
@@ -92,6 +99,7 @@ export const create_live = (agent_id: string, run_id: string, chat_id: string, w
     roster_seen: new Map(),
     overlaps_seen: new Set(),
     resendable: new Set(),
+    media_calls: new Set(),
     kept_reports: [],
     stop_reason: null,
     finish_reason: "",
@@ -107,7 +115,13 @@ export const create_live = (agent_id: string, run_id: string, chat_id: string, w
       if (live.removed) {
         return;
       }
-      append_journal(file, journal_entry(event));
+      const entry = journal_entry(event, live.media_calls);
+      if (entry) {
+        append_journal(file, entry);
+      }
+      if (event.type === "tool_decision") {
+        void flush_journal(file);
+      }
       publish({ ...event, agent_id, run_id });
     },
   };
@@ -200,6 +214,23 @@ export const final_report = (live: LiveRun): string => {
   return parts.filter((part, index) => part && part !== parts[index - 1]).join(`\n\n${late_label}\n\n`);
 };
 
+export const final_status = (live: LiveRun): Exclude<AgentRunStatus, "running"> => {
+  if (live.stop_reason === "cancelled") {
+    return "cancelled";
+  }
+  if (live.stop_reason) {
+    return "interrupted";
+  }
+  const status = live.transcript.status;
+  if (status === "done") {
+    return "completed";
+  }
+  if (status === "interrupted") {
+    return "interrupted";
+  }
+  return status === "stopped" ? "cancelled" : "failed";
+};
+
 const settled = (transcript: TranscriptState, run: RunRecord): TranscriptState => {
   if (transcript.status !== "streaming" || run.status === "running") {
     return transcript;
@@ -222,7 +253,8 @@ const run_view = (agent: AgentRecord, run: RunRecord, transcript: TranscriptStat
 export const read_agent_run = async (agent: AgentRecord, run: RunRecord): Promise<AgentRun> => {
   const live = lives.get(run.run_id);
   if (live) {
-    return run_view(agent, run, live.transcript);
+    const { status, ended_at } = live.transcript;
+    return run_view(agent, status === "streaming" || run.status !== "running" ? run : { ...run, status: final_status(live), ended_at }, live.transcript);
   }
   const file = run_file(agent.agent_id, run.run_id);
   await flush_journal(file);

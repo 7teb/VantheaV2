@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import { build, type Plugin } from "esbuild";
 import { no_new_activity, type ScheduledTask } from "../shared/scheduled.ts";
 import type { StreamEventBody } from "../shared/events.ts";
@@ -189,6 +189,46 @@ test("a task deleted during its run ends without a record and without a notifica
   main.script.release();
   await start.settled;
   assert.equal(main.scheduled_task(task.id), null);
+  assert.equal(main.toasts.length, 0);
+});
+
+test("a run that ends while its task cannot be deleted is recorded on the task that comes back", async () => {
+  const task = await make_task();
+  main.script.next.push(answer("Something new.", { hold: true }));
+  const start = await main.start_task_run(task.id, "schedule");
+  const active = main.scheduled_task(task.id).last_run;
+  const write_file = fs.writeFile;
+  const blocked = mock.method(fs, "writeFile", async (...args: Parameters<typeof write_file>) => {
+    if (path.basename(String(args[0])).startsWith("scheduled-")) {
+      await start.settled;
+      throw new Error("the file is locked");
+    }
+    return write_file(...args);
+  });
+  try {
+    const removing = main.dispatch_invoke("client-a", "scheduled:remove", [task.id]);
+    assert.equal(main.scheduled_task(task.id), null);
+    main.script.release();
+    await assert.rejects(removing, /the file is locked/);
+  } finally {
+    blocked.mock.restore();
+  }
+  const stored = main.scheduled_task(task.id);
+  assert.equal(stored.last_run.message_id, active.message_id);
+  assert.equal(stored.last_run.result, "new");
+  assert.deepEqual(stored.runs.map((mark: { result: string }) => mark.result), ["new"]);
+  assert.equal(main.toasts.length, 0);
+});
+
+test("a run that ends while its task is deleted for good leaves no record and no notification", async () => {
+  const task = await make_task();
+  main.script.next.push(answer("Something new.", { hold: true }));
+  const start = await main.start_task_run(task.id, "schedule");
+  const removing = main.dispatch_invoke("client-a", "scheduled:remove", [task.id]);
+  main.script.release();
+  await Promise.all([removing, start.settled]);
+  assert.equal(main.scheduled_task(task.id), null);
+  main.patch_task(task.id, () => assert.fail("the deleted task is still held"));
   assert.equal(main.toasts.length, 0);
 });
 

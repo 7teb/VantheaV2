@@ -109,9 +109,9 @@ test("rounds count per API response, an api_retry targets the next round and a r
   await done;
   const retries = h.events.filter((event) => event.type === "retry");
   assert.deepEqual(retries, [
-    { type: "retry", round: 0, attempt: 1, max: 10, reason: "overloaded", wait_ms: 500 },
-    { type: "retry", round: 0, attempt: 1, max: 1, reason: "response restarted", wait_ms: 0 },
-    { type: "retry", round: 1, attempt: 2, max: 10, reason: "server_error", wait_ms: 1000 },
+    { type: "retry", round: 0, attempt: 1, max: 10, reason: "provider_unavailable", wait_ms: 500 },
+    { type: "retry", round: 0, attempt: 1, max: 1, reason: "stream_interrupted", wait_ms: 0 },
+    { type: "retry", round: 1, attempt: 2, max: 10, reason: "provider_unavailable", wait_ms: 1000 },
   ]);
   const texts = transcript(h.events).steps.flatMap((step) => (step.kind === "text" ? [`${step.round}:${step.text}`] : []));
   assert.deepEqual(texts, ["0:Complete", "1:Second round"]);
@@ -133,7 +133,7 @@ test("an api_retry inside an unfinished round is the only retry for that round w
   await done;
   assert.deepEqual(
     h.events.filter((event) => event.type === "retry"),
-    [{ type: "retry", round: 0, attempt: 1, max: 3, reason: "server_error", wait_ms: 200 }],
+    [{ type: "retry", round: 0, attempt: 1, max: 3, reason: "provider_unavailable", wait_ms: 200 }],
   );
   assert.deepEqual(transcript(h.events).steps.flatMap((step) => (step.kind === "text" ? [step.text] : [])), ["Whole"]);
 });
@@ -160,7 +160,7 @@ test("supersedes drops the replaced round and keeps the replacement", async () =
     result(),
   );
   await done;
-  assert.deepEqual(h.events.filter((event) => event.type === "retry"), [{ type: "retry", round: 0, attempt: 1, max: 1, reason: "response replaced", wait_ms: 0 }]);
+  assert.deepEqual(h.events.filter((event) => event.type === "retry"), [{ type: "retry", round: 0, attempt: 1, max: 1, reason: "stream_interrupted", wait_ms: 0 }]);
   assert.deepEqual(transcript(h.events).steps.flatMap((step) => (step.kind === "text" ? [`${step.round}:${step.text}`] : [])), ["1:Fallback answer"]);
   assert.equal(ends(h.events)[0].type === "end" && ends(h.events)[0].status, "done");
   assert.deepEqual(h.api_messages.slice(2), [{ role: "assistant", content: "Fallback answer" }]);
@@ -300,9 +300,9 @@ test("an unhandled message type is logged once per query by type and subtype", a
   const info = t.mock.method(console, "info", () => undefined);
   const { fake, h, done } = begin();
   const query = await fake.opened();
-  query.send(init(), system("thinking_tokens", { estimated_tokens: 5, estimated_tokens_delta: 5 }), system("thinking_tokens", { estimated_tokens: 9, estimated_tokens_delta: 4 }), ...text_response("m1", "x"), result());
+  query.send(init(), system("session_state_changed", { state: "running" }), system("session_state_changed", { state: "idle" }), ...text_response("m1", "x"), result());
   await done;
-  const lines = info.mock.calls.map((call) => String(call.arguments[0])).filter((line) => line.includes("system/thinking_tokens"));
+  const lines = info.mock.calls.map((call) => String(call.arguments[0])).filter((line) => line.includes("system/session_state_changed"));
   assert.equal(lines.length, 1);
   assert.equal(ends(h.events).length, 1);
 });

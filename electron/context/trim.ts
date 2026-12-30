@@ -15,14 +15,14 @@ const min_trimmable_tokens = 200;
 
 const trimmable_text = (message: ApiMessage) => message.role === "tool" && message.content !== trimmed_stub && estimate_tokens(message.content) >= min_trimmable_tokens;
 
-export const trim_tool_messages = (messages: ApiMessage[], model: ModelEntry, fraction = trim_fraction, scale = 1): boolean => {
+export const trim_tool_messages = (messages: ApiMessage[], model: ModelEntry, fraction = trim_fraction, scale = 1, end = messages.length): boolean => {
   const fits = () => Math.ceil(estimate_messages(messages) * scale) <= model.context_length * fraction;
   if (model.context_length <= 0 || fits()) {
     return false;
   }
   const carrier_slots = image_slots(messages).filter((slot) => slot.carrier);
   let first = -1;
-  for (const [index, message] of messages.entries()) {
+  for (const [index, message] of messages.slice(0, end).entries()) {
     const slots = carrier_slots.filter((slot) => slot.message === index);
     if (!trimmable_text(message) && !slots.length) {
       continue;

@@ -7,7 +7,7 @@ import { ModelError } from "../electron/model/errors.ts";
 import type { ApiMessage } from "../electron/model/types.ts";
 import { run_compaction_turn } from "../electron/turn/loop.ts";
 import { compaction_steps, recording, setup, small } from "./turn-compaction-harness.ts";
-import { completed, ends, tool_call } from "./turn-loop-harness.ts";
+import { completed, ends, tool_call, transcript } from "./turn-loop-harness.ts";
 
 const output = (index: number, chars: number): ApiMessage[] => [
   { role: "assistant", content: null, tool_calls: [{ id: `t${index}`, type: "function", function: { name: "read_file", arguments: "{}" } }] },
@@ -135,4 +135,15 @@ test("a request that never fits ends after a few tries, not after one per tool o
   assert.deepEqual(h.messages, before);
   assert.deepEqual(saved, []);
   assert.deepEqual(sleeps, []);
+});
+
+test("every model call of a compaction counts into the usage of the turn", async () => {
+  const usage = { prompt_tokens: 100, completion_tokens: 20, reasoning_tokens: 5, cached_tokens: 40, cache_write_tokens: 3 };
+  const { stream, calls } = recording((_request, call) =>
+    call === 1 ? completed({ tool_calls: [tool_call("read_file")], finish_reason: "tool_calls", usage }) : completed({ content: "TASK: t", usage }),
+  );
+  const { h } = setup(stream, "");
+  await run_compaction_turn(h.session, h.messages);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(transcript(h.events).usage, { prompt_tokens: 200, completion_tokens: 40, reasoning_tokens: 10, cached_tokens: 80, cache_write_tokens: 6, rounds: 2 });
 });

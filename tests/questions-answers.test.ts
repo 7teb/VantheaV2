@@ -3,10 +3,13 @@ import fs from "node:fs/promises";
 import { after, test } from "node:test";
 import type { AssistantMessage, ToolStep } from "../shared/chat.ts";
 import type { ModelEntry } from "../shared/models.ts";
+import type { ApiMessage } from "../electron/model/types.ts";
+import type { TurnSession } from "../electron/turn/session.ts";
 import { open_questions, type AskQuestion } from "../shared/questions.ts";
 import type { Settings } from "../shared/settings.ts";
 import { append_message, create_chat, flush_all_sync, flush_chat, get_chat } from "../electron/chats/store.ts";
 import { answer_group, answer_request, begin_answer, dismiss_questions, drop_sending, forget_answers, mark_dismissed, settle_answers, take_main_steer } from "../electron/questions/answers.ts";
+import { inject_steers } from "../electron/turn/loop.ts";
 import { active_turn, push_steer, register_active, steer_target, unregister_active } from "../electron/turn/active.ts";
 import { assistant_message, boot_chats, make_root, read_disk_chat, user_message } from "./fixtures/legacy/harness.ts";
 
@@ -234,4 +237,39 @@ test("an answer with no running turn becomes a user request that keeps plan mode
   const chosen = { ...(await loaded(plain.chat_id)), choice: { model: "openai/gpt-6.1-sol", effort: "xhigh", pro: true } };
   const answered = answer_request(chosen, "t", settings);
   assert.deepEqual([answered.model, answered.effort, answered.pro], ["openai/gpt-6.1-sol", "xhigh", true]);
+});
+
+test("an answer after a manual compaction keeps the plan mode of the turn that asked", async () => {
+  for (const plan of [true, false]) {
+    const { chat_id } = await fresh(plan);
+    await append_message(chat_id, { ...assistant_message("a2", ""), plan: !plan });
+    const chat = await loaded(chat_id);
+    const group = answer_group(chat, [{ id: first, answer: "vitest" }]);
+    assert.equal(answer_request(chat, group.text, { mode: "auto", model: "m", effort: "" } as Settings, undefined, group.answered).plan, plan);
+  }
+});
+
+test("an answer steer that a hook blocks reopens its question instead of marking it answered", async () => {
+  const { chat_id } = await fresh();
+  const turn = register_active(chat_id, "a2", () => undefined, model, "high");
+  const steer_id = begin_answer(chat_id, "a2", answer_group(await loaded(chat_id), [{ id: first, answer: "vitest" }]));
+  push_steer(chat_id, "runner answer", steer_id);
+  const session = {
+    signal: turn.controller.signal,
+    emit: () => undefined,
+    model,
+    hooks: { steer: async () => ({ kind: "blocked" }) },
+    steers: {
+      next: () => turn.steers[0] ?? null,
+      noted: async () => [],
+      take: (id: string, state: "answered" | null) => void take_main_steer(chat_id, id, state),
+    },
+  } as unknown as TurnSession;
+  const messages: ApiMessage[] = [];
+  assert.equal(await inject_steers(session, 1, messages), false);
+  assert.deepEqual([messages, turn.steers], [[], []]);
+  assert.deepEqual(await states(chat_id), {});
+  const chat = await loaded(chat_id);
+  assert.deepEqual(open_questions(chat.messages, chat.questions).map((question) => question.id), [first, second]);
+  finish(chat_id, "a2");
 });

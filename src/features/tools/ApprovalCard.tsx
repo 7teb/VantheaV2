@@ -1,5 +1,5 @@
 import { memo, useRef } from "react";
-import type { ApprovalDecision, PendingApprovalRequest } from "../../../shared/approval.ts";
+import { skips_unanswered, type ApprovalDecision, type PendingApprovalRequest } from "../../../shared/approval.ts";
 import { QuestionForm } from "../../components/QuestionForm.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { answer_agent_approval, hold_agent_approval } from "../../state/agents.ts";
@@ -24,8 +24,8 @@ export const ApprovalCard = memo(({ chat_id, request, run, actor = "" }: Approva
     const result = run ? await answer_agent_approval(run, request_id, decision) : await answer_approval(chat_id, request_id, decision);
     return result ?? { ok: false, error: t("approval.no_longer_pending") };
   };
-  const hold = (text: string) => {
-    if (held.current || request.expires_at === undefined || !text.trim()) {
+  const hold = () => {
+    if (held.current || !skips_unanswered(request)) {
       return;
     }
     held.current = true;
@@ -42,7 +42,8 @@ export const ApprovalCard = memo(({ chat_id, request, run, actor = "" }: Approva
       options={options.map((option) => t(option.label, option.vars))}
       on_choose={(index) => answer({ approved: true, grant: options[index].grant, feedback: "" })}
       on_other={(feedback) => answer({ approved: false, grant: "once", feedback })}
-      on_edit={hold}
+      on_commit={hold}
+      on_edit={(text) => text.trim() && hold()}
       skip_at={request.expires_at}
     />
   );

@@ -33,6 +33,7 @@ type Kit = {
   usage_reads: number;
   launches: { chat_id: string; plan: boolean }[];
   during_check: () => void;
+  lookup: () => Promise<void>;
   pending: () => AutoResume | undefined;
 };
 
@@ -60,6 +61,7 @@ const make_kit = (messages: Chat["messages"]): Kit => {
     usage_reads: 0,
     launches: [],
     during_check: () => undefined,
+    lookup: async () => undefined,
     pending: () => made.chat.auto_resume,
   } as unknown as Kit;
   made.resumer = create_resumer({
@@ -70,6 +72,7 @@ const make_kit = (messages: Chat["messages"]): Kit => {
     usage: async () => {
       made.usage_reads += 1;
       made.during_check();
+      await made.lookup();
       if (made.limits instanceof Error) {
         throw made.limits;
       }
@@ -267,4 +270,28 @@ test("a weekly limit of another model does not hold the chat back", () => {
   assert.equal(blocked_until(usage([week(100, start_ms + hour, "Fable")]), opus, start_ms), null);
   assert.equal(blocked_until(usage([week(100, start_ms + hour, "Opus"), five_hours(99, start_ms + 3 * hour)]), opus, start_ms), start_ms + hour);
   assert.equal(blocked_until(usage([five_hours(100, start_ms - hour)]), opus, start_ms), start_ms + minute);
+});
+
+test("turning the switch off while the reset time is looked up saves no resume", async () => {
+  for (const back_on of [false, true]) {
+    kit.resumer.stop();
+    kit = make_kit([asked("u1"), limited("a1", null)]);
+    kit.limits = [five_hours(100, Date.now() + hour)];
+    let release: () => void = () => undefined;
+    const answer = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    kit.lookup = () => answer;
+    const ended = kit.resumer.turn_ended("chat-1", "a1");
+    await flush();
+    assert.equal(kit.usage_reads, 1);
+    kit.on = false;
+    await kit.resumer.clear_all();
+    kit.on = back_on;
+    release();
+    await ended;
+    assert.equal(kit.pending(), undefined);
+    await pass(2 * hour);
+    assert.deepEqual(kit.launches, []);
+  }
 });

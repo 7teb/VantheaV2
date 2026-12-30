@@ -53,7 +53,7 @@ test("message_peer reaches the recipient as Name#id, short id and full id, and r
     assert.equal(main.text, "The main agent is not a peer; reach it with message_main_agent.");
     const foreign = await send_peer(sender_of(a), peer_request(label(elsewhere), "info", "across chats"));
     assert.equal(foreign.status, "failed");
-    assert.match(foreign.text, /^No agent Elsewhere#[0-9a-f]{8} exists in this chat\.$/);
+    assert.match(foreign.text, /^No agent Elsewhere#[0-9a-f]{8} exists in this chat\. Agents are addressed by their id, not by their name/);
     const bare = await send_peer(sender_of(a), peer_request("Target", "info", "by name"));
     assert.equal(bare.status, "failed");
     assert.equal(live_run(elsewhere.run.run_id)?.inbox.length, 0);

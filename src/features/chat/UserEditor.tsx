@@ -3,6 +3,7 @@ import type { UserMessage } from "../../../shared/chat.ts";
 import { Button } from "../../components/Button.tsx";
 import { use_t } from "../../i18n/index.ts";
 import { edit_message } from "../../state/chat-actions.ts";
+import { layout_store } from "../../state/layout.ts";
 
 type UserEditorProps = { chat_id: string; message: UserMessage; on_done: () => void };
 
@@ -54,7 +55,8 @@ export const UserEditor = ({ chat_id, message, on_done }: UserEditorProps) => {
       on_done();
       return;
     }
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    const { touch, fine_pointer } = layout_store.get();
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && (!touch || fine_pointer)) {
       event.preventDefault();
       void resend();
     }

@@ -31,9 +31,15 @@ export type ProviderError = {
   raw: string;
 };
 
-const retryable_kinds = new Set<ModelErrorKind>(["rate_limited", "provider_unavailable", "stream_interrupted", "timeout", "empty_answer"]);
+const retryable_kinds = new Set<ModelErrorKind>(["rate_limited", "provider_unavailable", "unreachable", "stream_interrupted", "timeout", "empty_answer"]);
 
-const policy_types = new Set(["content_policy_violation", "refusal", "permission_denied"]);
+const policy_types = new Set(["content_policy_violation", "refusal"]);
+
+const size_types = new Set(["payload_too_large", "string_too_long"]);
+
+const bare_reason = /^(?:bad request|no detail returned)?\.?$/i;
+
+export const gives_no_reason = (text: string): boolean => bare_reason.test(text.trim());
 
 const unavailable_types = new Set(["provider_overloaded", "provider_unavailable", "server", "unmapped"]);
 
@@ -128,7 +134,7 @@ export const parse_error_body = (text: string): ProviderError | null => {
 
 export const context_limit_message = (detail: string) => `The conversation is larger than the model's context window. Compact the chat or start a new one. (${detail})`;
 
-const kind_for = (status: number | null, error: ProviderError | null, retry_after_ms: number): ModelErrorKind => {
+const kind_for = (status: number | null, error: ProviderError | null, fallback_text: string, retry_after_ms: number): ModelErrorKind => {
   const type = error?.error_type ?? "";
   const provider_code = error?.provider_code ?? "";
   if (type === "context_length_exceeded" || provider_code === "context_length_exceeded" || context_phrase.test(error?.message ?? "")) {
@@ -143,8 +149,11 @@ const kind_for = (status: number | null, error: ProviderError | null, retry_afte
   if (status === 403 && error?.limit_source) {
     return "credits";
   }
-  if (status === 403 || policy_types.has(type) || provider_code === "cyber_policy" || error?.moderation) {
+  if (policy_types.has(type) || provider_code === "cyber_policy" || error?.moderation) {
     return "policy";
+  }
+  if (status === 403 || type === "permission_denied") {
+    return "access";
   }
   if (status === 429 || type === "rate_limit_exceeded") {
     return "rate_limited";
@@ -155,8 +164,15 @@ const kind_for = (status: number | null, error: ProviderError | null, retry_afte
   if ((status !== null && status >= 500) || unavailable_types.has(type)) {
     return "provider_unavailable";
   }
+  if (status === 413 || size_types.has(type)) {
+    return "too_large";
+  }
+  if ((status === 404 && !type) || type === "not_found") {
+    return "not_found";
+  }
   if ((status !== null && status >= 400) || type) {
-    return "bad_request";
+    const explained = type || provider_code || error?.raw || !gives_no_reason(error?.message || fallback_text);
+    return explained ? "bad_request" : "unexplained";
   }
   return status === null ? "stream_interrupted" : "internal";
 };
@@ -168,7 +184,7 @@ export const classify_provider_error = (
   retry_after_ms = 0,
 ): ModelError => {
   const effective_status = status ?? error?.code ?? null;
-  const kind = kind_for(effective_status, error, retry_after_ms);
+  const kind = kind_for(effective_status, error, fallback_text, retry_after_ms);
   const detail = redact_key(error_detail(error, fallback_text)).slice(0, 1200);
   const prefix = effective_status === null ? "OpenRouter" : `OpenRouter ${effective_status}`;
   const message = kind === "context_limit" ? context_limit_message(detail) : `${prefix}: ${detail}`;
@@ -184,6 +200,6 @@ export const network_error = (error: unknown, phase: "connect" | "read", provide
   const code = network_code(error);
   const detail = redact_key(`${error instanceof Error ? error.message : String(error)}${code ? ` (${code})` : ""}`).slice(0, 240);
   return phase === "connect"
-    ? new ModelError("provider_unavailable", `Lost the connection to ${provider} before it answered: ${detail}`)
+    ? new ModelError("unreachable", `Lost the connection to ${provider} before it answered: ${detail}`)
     : new ModelError("stream_interrupted", `The ${provider} stream broke off before the answer was complete: ${detail}`);
 };

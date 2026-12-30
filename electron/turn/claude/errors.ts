@@ -13,6 +13,18 @@ const blocked_errors: ReadonlySet<SDKAssistantMessageError> = new Set(["account_
 
 const unavailable_errors: ReadonlySet<SDKAssistantMessageError> = new Set(["overloaded", "server_error"]);
 
+const retry_kinds: Partial<Record<SDKAssistantMessageError, ModelError["kind"]>> = {
+  rate_limit: "rate_limited",
+  overloaded: "provider_unavailable",
+  server_error: "provider_unavailable",
+  invalid_request: "bad_request",
+  model_not_found: "claude_model",
+  authentication_failed: "claude_auth",
+  max_output_tokens: "incomplete",
+};
+
+export const retry_kind = (error: SDKAssistantMessageError): ModelError["kind"] => retry_kinds[error] ?? "claude_error";
+
 const pad = (value: number) => String(value).padStart(2, "0");
 
 const local_time = (seconds: number): string => {
@@ -40,6 +52,8 @@ export const blocked_limit = (info: SDKRateLimitInfo): boolean =>
   info.status === "rejected" && info.isUsingOverage !== true && info.overageInUse !== true && info.overageStatus !== "allowed" && info.overageStatus !== "allowed_warning";
 
 export const extra_usage = (info: SDKRateLimitInfo): boolean => info.isUsingOverage === true || info.overageInUse === true;
+
+export const stops_on_limit = (info: SDKRateLimitInfo): boolean => blocked_limit(info) || extra_usage(info);
 
 export const limit_error = (text: string, info: SDKRateLimitInfo | null): ModelError => {
   const details = [info?.rateLimitType ? `limit ${info.rateLimitType}` : "", info?.resetsAt ? `resets at ${local_time(info.resetsAt)}` : ""].filter(Boolean).join(", ");
@@ -86,8 +100,14 @@ export const result_error = (result: SDKResultMessage, facts: ClaudeFacts, prefi
   if (result.terminal_reason === "prompt_too_long" || texts.some((entry) => context_phrase.test(entry))) {
     return new ModelError("context_limit", text, status);
   }
+  if (status === 413) {
+    return new ModelError("too_large", text, status);
+  }
+  if (error === "max_output_tokens") {
+    return new ModelError("incomplete", text, status);
+  }
   if (error === "invalid_request") {
     return new ModelError("bad_request", text, status);
   }
-  return new ModelError("internal", text, status);
+  return new ModelError("claude_error", text, status);
 };

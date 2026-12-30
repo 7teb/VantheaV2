@@ -28,6 +28,7 @@ export const billing = {
   "billing.cancel": "Cancel",
   "billing.connected": "Connected",
   "billing.manage_usage": "Manage usage",
+  "billing.manage_credits": "Manage credits",
   "billing.manage_usage_aria": "Manage ChatGPT usage (opens in browser)",
   "billing.sign_out": "Sign out",
   "billing.reconnect": "Reconnect to ChatGPT",

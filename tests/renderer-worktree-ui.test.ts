@@ -283,7 +283,69 @@ test("a pending deletion check blocks Delete, allows Cancel and cannot unlock a 
   assert.match(dialog.warning().textContent, /2 uncommitted changes/);
   assert.equal(dialog.confirm().hasAttribute("disabled"), false);
   press(dialog.confirm());
+  await settled();
   assert.deepEqual(asked("chats:delete"), [["one"]]);
+});
+
+const clean_work = { chat_id: "one", title: "Chat one", branch: tree.branch, changed: 0, unpushed: 0, missing: false, shared: false };
+
+const checked_dialog = async (t: TestContext) => {
+  with_dialog_dom(t);
+  const dialog = await archive_dialog([meta("one", tree)]);
+  answers.set("worktrees:work", () => [clean_work]);
+  dialog.open();
+  await settled();
+  const check = deferred_check();
+  answers.set("worktrees:work", () => check.promise);
+  return { dialog, check };
+};
+
+test("Delete reads the worktree again and deletes once when nothing changed", async (t) => {
+  const { dialog, check } = await checked_dialog(t);
+  press(dialog.confirm());
+  assert.deepEqual(asked("chats:delete"), []);
+  assert.ok(dialog.confirm().hasAttribute("disabled"));
+  press(dialog.confirm());
+  assert.equal(asked("worktrees:work").length, 2);
+  check.resolve([clean_work]);
+  await settled();
+  assert.deepEqual(asked("chats:delete"), [["one"]]);
+});
+
+test("files that appeared since the check stop the deletion and show the new warning until it is confirmed", async (t) => {
+  const { dialog, check } = await checked_dialog(t);
+  const dirty = { ...clean_work, changed: 2 };
+  press(dialog.confirm());
+  check.resolve([dirty]);
+  await settled();
+  assert.deepEqual(asked("chats:delete"), []);
+  assert.match(dialog.warning().textContent, /2 uncommitted changes/);
+  assert.equal(dialog.confirm().hasAttribute("disabled"), false);
+  answers.set("worktrees:work", () => [dirty]);
+  press(dialog.confirm());
+  await settled();
+  assert.deepEqual(asked("chats:delete"), [["one"]]);
+});
+
+test("a check that fails at Delete never deletes, keeps the dialog open and says the changes were not checked", async (t) => {
+  const { dialog, check } = await checked_dialog(t);
+  const logged = t.mock.method(console, "error", () => {});
+  press(dialog.confirm());
+  check.reject(new Error("git status failed"));
+  await settled();
+  assert.deepEqual(asked("chats:delete"), []);
+  assert.match(String(logged.mock.calls[0]?.arguments[0]), /worktrees:work failed/);
+  assert.match(dialog.warning().textContent, /Could not check the worktree/);
+  assert.equal(dialog.confirm().hasAttribute("disabled"), false);
+});
+
+test("Cancel while Delete checks the worktree again drops the deletion", async (t) => {
+  const { dialog, check } = await checked_dialog(t);
+  press(dialog.confirm());
+  dialog.cancel();
+  check.resolve([clean_work]);
+  await settled();
+  assert.deepEqual(asked("chats:delete"), []);
 });
 
 test("sharing changes invalidate a completed check and a failure becomes visible before confirmation", async (t) => {

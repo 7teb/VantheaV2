@@ -360,3 +360,22 @@ test("bodies are capped and parsed at the boundary", async () => {
   assert.deepEqual(await read_json(fake_request([Buffer.from('{"a":1}')], { "content-type": "application/json; charset=utf-8" })), { a: 1 });
   await assert.rejects(read_json(fake_request([Buffer.from("{}")], {})), (error: unknown) => error instanceof RequestError && error.status === 400);
 });
+
+test("accepting a plan carries the picked call and refuses a message that presented none", async () => {
+  reset();
+  const view = { kind: "plan", text: "1. Do it" };
+  const steps = [{ kind: "tool", name: "present_plan", call_id: "c1_0", status: "done", view }];
+  state.results.set("chats:get", () => ({ messages: [{ id: "m1", role: "assistant", steps }, { id: "m2", role: "assistant", steps: [] }] }));
+  state.results.set("turn:accept_plan", () => ({ user_message_id: "u", message_id: "m3" }));
+  const accept = (body: unknown) => send("POST", "/v1/sessions/chat-1/plan/accept", body);
+  for (const body of [{ message_id: "m2" }, { message_id: "m1", call_id: "c2_0" }, { message_id: "gone" }]) {
+    const refused = await accept(body);
+    assert.equal(refused.status, 404, JSON.stringify(body));
+    assert.equal(await error_code(refused), "not_found");
+  }
+  assert.equal((await accept({ message_id: "m1", call_id: 7 })).status, 400);
+  assert.equal(state.calls.some((call) => call.name === "turn:accept_plan"), false);
+  assert.equal((await accept({ message_id: "m1" })).status, 202);
+  assert.equal((await accept({ message_id: "m1", call_id: "c1_0" })).status, 202);
+  assert.deepEqual(state.calls.filter((call) => call.name === "turn:accept_plan").map((call) => call.args), [["chat-1", "m1", null], ["chat-1", "m1", "c1_0"]]);
+});

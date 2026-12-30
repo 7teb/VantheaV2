@@ -1,4 +1,4 @@
-import type { JournalRecord } from "./records.ts";
+import { replayable, type JournalRecord } from "./records.ts";
 
 export type Hit = { status: "completed" | "skipped"; rank: number; result: unknown };
 
@@ -12,9 +12,8 @@ export type Replay = {
   go_live: () => void;
 };
 
-const cacheable = (record: JournalRecord | undefined, key: string): Hit | null => {
-  const end = record?.end;
-  if (!record || record.key !== key || !end || (end.status !== "completed" && end.status !== "skipped")) {
+const cacheable = ({ end, after_failure }: JournalRecord): Hit | null => {
+  if (!end || !replayable(end.status) || (after_failure && end.status === "completed")) {
     return null;
   }
   return { status: end.status, rank: end.rank, result: end.result };
@@ -47,13 +46,14 @@ export const create_replay = (journal: Map<number, JournalRecord> | null): Repla
       if (live) {
         return null;
       }
-      const hit = cacheable(journal?.get(index), key);
-      if (!hit) {
-        live = true;
-        awaited = null;
-        pump();
+      const record = journal?.get(index);
+      if (record?.key === key) {
+        return cacheable(record);
       }
-      return hit;
+      live = true;
+      awaited = null;
+      pump();
+      return null;
     },
     hold: (rank) => {
       const entry: Waiting = { rank, deliver: null };

@@ -39,6 +39,8 @@ const listeners = new Set<Listener>();
 
 let root: string | null = null;
 
+let loaded = false;
+
 const agents_root = (): string => {
   if (!root) {
     throw new Error("agent store used before init_agent_store");
@@ -51,6 +53,8 @@ const index_file = () => path.join(agents_root(), "index.json");
 const agent_dir = (agent_id: string) => path.join(agents_root(), agent_id);
 
 const context_file = (agent_id: string) => path.join(agent_dir(agent_id), "context.json");
+
+export const context_log_file = (agent_id: string) => path.join(agent_dir(agent_id), "context.jsonl");
 
 export const run_file = (agent_id: string, run_id: string) => path.join(agent_dir(agent_id), `${run_id}.jsonl`);
 
@@ -76,15 +80,18 @@ const changed = (record: AgentRecord) => {
 
 export const init_agent_store = async (dir: string): Promise<void> => {
   root = dir;
+  loaded = false;
   agents.clear();
   starting.clear();
   const file = index_file();
   const stored = await read_json(file);
-  if (stored.status === "missing") {
-    return;
-  }
   if (stored.status === "corrupt") {
     console.error(`[agents] ${file} is not valid JSON (${stored.error}), keeping a copy at ${await keep_corrupt(file)}`);
+    loaded = true;
+    return;
+  }
+  loaded = true;
+  if (stored.status === "missing") {
     return;
   }
   const parsed = parse_index(stored.value, now_iso());
@@ -97,7 +104,7 @@ export const init_agent_store = async (dir: string): Promise<void> => {
 };
 
 export const save_index_sync = (): void => {
-  if (!root) {
+  if (!loaded) {
     return;
   }
   const file = index_file();
@@ -139,7 +146,7 @@ export const find_agent = (id: string, chat_id: string): AgentLookup => {
   if (matches.length > 1) {
     return { agent: null, error: `${id} matches ${matches.length} agents (${matches.slice(0, 5).map((record) => record.agent_id).join(", ")}); pass more of the id.` };
   }
-  return { agent: null, error: `No agent ${id} exists in this chat.` };
+  return { agent: null, error: `No agent ${id} exists in this chat. Agents are addressed by their id, not by their name: use the id list_agents shows, or its short form Name#xxxxxxxx.` };
 };
 
 const drop_claude_session = (record: AgentRecord) => {
@@ -324,14 +331,16 @@ const valid_message = (entry: unknown): entry is ApiMessage => {
   return entry.role === "tool" && typeof entry.tool_call_id === "string" && typeof entry.content === "string";
 };
 
-const parse_context = (value: unknown): ApiMessage[] => as_array(value).filter(valid_message);
+export const parse_context = (value: unknown): ApiMessage[] => as_array(value).filter(valid_message);
 
-export const save_context = async (agent_id: string, messages: ApiMessage[]): Promise<void> => {
+export const save_context = async (agent_id: string, messages: ApiMessage[]): Promise<boolean> => {
   const file = context_file(agent_id);
   try {
     await write_json(file, messages);
+    return true;
   } catch (error) {
     console.error(`[agents] saving the context of agent ${agent_id} to ${file} failed: ${error_text(error)}`);
+    return false;
   }
 };
 

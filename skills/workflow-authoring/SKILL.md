@@ -96,7 +96,7 @@ Options, all optional:
 - `schema`: a JSON Schema object for a structured result.
 - `model`: a catalog model id (list_models shows them). Default: the role's model, else the chat's model. Leave it out unless a stage clearly needs another model.
 - `effort`: a reasoning effort of that model, for example `low` for mechanical stages and `high` only for the hardest verify or judge stages. Default: the role's effort, else the chat's.
-- `isolation: 'worktree'`: the agent works in its own git worktree on its own branch, created from the project's current commit. Use it only for agents that edit files in parallel and would otherwise conflict. A worktree the agent leaves unchanged is removed afterwards; a changed one is kept and the agent is told its path and branch, so ask the agent to commit and to return its branch name. Uncommitted work in the main folder is not in the worktree.
+- `isolation: 'worktree'`: the agent works in its own git worktree on its own branch, created from the project's current commit. Use it only for agents that edit files in parallel and would otherwise conflict. A worktree the agent leaves unchanged is removed afterwards (files Git ignores count as changes too); a changed one is kept and the agent is told its path and branch, so ask the agent to commit and to return its branch name. Uncommitted work in the main folder is not in the worktree.
 
 ### parallel(thunks) returns a Promise of an array
 
@@ -176,7 +176,7 @@ const FINDINGS = {
 
 ## Determinism and resume
 
-Every run saves its script, its args and a journal of every `agent()` call with its result. Resume with `resume_from`: the script runs again, and the longest unchanged prefix of `agent()` calls (same prompt, same options, same role and model, in the same order) returns the journaled results at once without starting agents; the first changed or new call and everything after it runs live. Same script and same args give a full cache hit. Agents that failed, were interrupted or were stopped run again; skipped agents stay skipped.
+Every run saves its script, its args and a journal of every `agent()` call with its result. Resume with `resume_from`: the script runs again, and the longest unchanged prefix of `agent()` calls (same prompt, same options, same role and model, in the same order) returns the journaled results at once without starting agents; the first changed or new call and everything after it runs live. Same script and same args give a full cache hit. Agents that failed, were interrupted or were stopped run again, and so does every completed agent that started after one of them had ended, because it may have worked with what that agent left behind; completed agents that ran beside it keep their results. Skipped agents stay skipped.
 
 - To change a script after a run, edit the saved `script.js` (its path is in the run_workflow result, under %APPDATA%; change it with run_command and `[IO.File]::WriteAllText`) and call run_workflow with `script_path` and `resume_from`, or pass the edited script inline together with `resume_from`.
 - The run you resume from must have ended; stop it with stop_workflow first.
